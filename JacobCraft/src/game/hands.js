@@ -1,0 +1,307 @@
+// First-person arm + held item rig with per-item-type animations.
+import { mat4 } from '../core/math.js';
+import { ITEMS, I } from './items.js';
+import { PAT } from '../mobs/models.js';
+import { heldModel, pushHeldModel } from '../gfx/heldModels.js';
+
+const SKIN = [0.82, 0.62, 0.47], SKIN2 = [0.74, 0.54, 0.40];
+const SLEEVE = [0.20, 0.36, 0.62], SLEEVE2 = [0.14, 0.26, 0.48];
+const CUFF = [0.86, 0.80, 0.64];
+
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+function easeOut(t) { return 1 - (1 - t) * (1 - t); }
+function easeInOut(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+
+// how an item is held / animated
+export function holdKind(it) {
+  if (!it) return 'empty';
+  const tool = it.tool;
+  if (tool) {
+    if (tool.type === 'sword' || tool.type === 'dagger') return 'sword';
+    if (tool.type === 'mace') return 'mace';
+    if (['pickaxe', 'axe', 'shovel', 'hoe', 'shears'].includes(tool.type)) return 'tool';
+    if (tool.type === 'spear') return 'spear';
+    if (tool.type === 'bow') return 'bow';
+    if (tool.type === 'crossbow') return 'crossbow';
+    if (tool.type === 'gun') return 'gun';
+    if (tool.type === 'wand' || tool.type === 'rod' || tool.type === 'igniter') return 'wand';
+  }
+  if (it.block >= 0 && !it.flatIcon) return 'block';
+  if (it.block >= 0 && it.flatIcon) return 'flat';
+  return 'item';
+}
+
+// swing keyframes: [t, x, y, z, rx, ry, rz, wristX, wristZ]
+export const SWINGS = {
+  empty: [[0, 0, 0, 0, 0, 0, 0, 0, 0], [0.12, 0.02, 0.02, 0.05, 0.1, 0, 0, 0, 0], [0.38, -0.14, 0.06, -0.24, -0.2, 0.3, 0, 0, 0], [1, 0, 0, 0, 0, 0, 0, 0, 0]],
+  tool: [[0, 0, 0, 0, 0, 0, 0, 0, 0], [0.2, 0.02, 0.07, 0.04, 0.12, 0, 0, 0.6, -0.08], [0.45, -0.12, 0.03, -0.16, -0.1, 0.15, 0.1, -0.4, 0.15], [1, 0, 0, 0, 0, 0, 0, 0, 0]],
+  mace: [[0, 0, 0, 0, 0, 0, 0, 0, 0], [0.28, 0.03, 0.1, 0.06, 0.2, 0, 0, 0.85, -0.1], [0.52, -0.12, -0.08, -0.18, -0.35, 0.15, 0.12, -1.1, 0.2], [1, 0, 0, 0, 0, 0, 0, 0, 0]],
+  sword: [[0, 0, 0, 0, 0, 0, 0, 0, 0], [0.14, 0.06, 0.07, 0.02, 0.1, -0.2, 0, 0.25, -0.45], [0.42, -0.2, 0.0, -0.12, -0.1, 0.25, 0.15, -0.15, 0.55], [1, 0, 0, 0, 0, 0, 0, 0, 0]],
+  spear: [[0, 0, 0, 0, 0, 0, 0, 0, 0], [0.2, 0.01, 0.01, 0.1, 0, 0, 0, 0, 0], [0.42, -0.07, 0.05, -0.48, 0, 0.08, 0, 0, 0], [1, 0, 0, 0, 0, 0, 0, 0, 0]],
+};
+SWINGS.item = SWINGS.flat = SWINGS.block = SWINGS.wand = SWINGS.empty;
+SWINGS.bow = SWINGS.crossbow = SWINGS.gun = [[0, 0, 0, 0, 0, 0, 0, 0, 0], [0.4, -0.05, 0.03, -0.12, -0.15, 0.1, 0, 0, 0], [1, 0, 0, 0, 0, 0, 0, 0, 0]];
+
+function samplePose(KF, t) {
+  let i = 0;
+  while (i < KF.length - 2 && t > KF[i + 1][0]) i++;
+  const a = KF[i], b = KF[i + 1];
+  const u = easeInOut(clamp((t - a[0]) / (b[0] - a[0]), 0, 1));
+  const out = new Array(8);
+  for (let k = 0; k < 8; k++) out[k] = a[k + 1] + (b[k + 1] - a[k + 1]) * u;
+  return out;
+}
+
+export class FirstPerson {
+  constructor(game) {
+    this.g = game;
+    this.equip = 1; this.lastId = -1;
+    this.lagX = 0; this.lagY = 0; this.prevYaw = 0; this.prevPitch = 0;
+    this.kick = 0;
+    this.time = 0;
+    // tuning (view-space metres); exposed for live debugging via jc.game.hands.cfg
+    this.cfg = {
+      A: {
+        empty: [0.3, -0.24, -0.58], block: [0.3, -0.27, -0.62], flat: [0.29, -0.26, -0.6], item: [0.29, -0.26, -0.6],
+        tool: [0.3, -0.29, -0.6], sword: [0.3, -0.29, -0.6], mace: [0.3, -0.29, -0.6], spear: [0.27, -0.27, -0.58], wand: [0.3, -0.28, -0.6],
+        bow: [0.17, -0.15, -0.62], crossbow: [0.17, -0.2, -0.55], gun: [0.18, -0.19, -0.56],
+      },
+      armY: 0.95, armX: 0.75, armYr: 1.25, armXr: 0.9,
+      tool: [0.45, -0.5, -0.3, 0.55, 0.2, 0.17], // rotY, rotX, rotZ, scale, grip x, grip y
+      bowRot: [-0.55, 1.2, 0.2, 0.46, 0.22, -0.22], // rotY, rotZ, rotY per draw, scale, grip x, grip y
+      // 3D held models: aim yaw, pitch, roll, offset x/y/z, scale
+      model: { crossbow: [0.05, 0.03, 0, 0, 0, 0, 1], gun: [0.06, 0.03, 0, 0, 0.02, 0, 1.2], spear: [0.08, 0.06, 0, 0, 0, 0, 1] },
+    };
+  }
+
+  ammoId(kind) {
+    const p = this.g.player;
+    const id = kind === 'gun' ? (I.lead_shot ?? I.arrow) : I.arrow;
+    if (id === undefined) return null;
+    return p.creative || p.inventory.count(id) > 0 ? id : null;
+  }
+
+  update(dt) {
+    const p = this.g.player;
+    this.time += dt;
+    const held = p.held();
+    const id = held ? held.id : 0;
+    if (id !== this.lastId) { this.lastId = id; this.equip = 0; }
+    this.equip = Math.min(1, this.equip + dt * 4.5);
+    // look inertia (item lags behind camera rotation)
+    let dy = p.yaw - this.prevYaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
+    const dp = p.pitch - this.prevPitch;
+    this.prevYaw = p.yaw; this.prevPitch = p.pitch;
+    const k = 1 - Math.exp(-dt * 10);
+    this.lagX += (clamp(dy * 1.6, -0.08, 0.08) - this.lagX) * k;
+    this.lagY += (clamp(-dp * 1.6, -0.08, 0.08) - this.lagY) * k;
+    if (this.kick > 0) this.kick = Math.max(0, this.kick - dt * 3);
+  }
+
+  draw(gl, r, F) {
+    const g = this.g, p = g.player, er = g.er;
+    const held = p.held();
+    const it = held ? ITEMS[held.id] : null;
+    const kind = holdKind(it);
+    const handProj = mat4.perspective(mat4.create(), 70 * Math.PI / 180, r.W / r.H, 0.03, 10);
+    const vp = mat4.multiply(mat4.create(), handProj, r.view);
+    const lt = g.world.getLight(Math.floor(p.x), Math.floor(p.eyeY), Math.floor(p.z));
+    const light = [(lt >> 4) / 15, (lt & 15) / 15, 0, 0];
+
+    // ---- shared motion: equip, bob, idle sway, look lag ----
+    const G = mat4.create();
+    const eq = easeOut(this.equip);
+    const bobX = Math.sin(p.bobPhase) * 0.028 * p.bobAmt, bobY = -Math.abs(Math.cos(p.bobPhase)) * 0.032 * p.bobAmt;
+    const sway = Math.sin(this.time * 1.7) * 0.005;
+    mat4.translate(G, G, bobX - this.lagX, bobY + sway - this.lagY - (1 - eq) * 0.55, 0);
+    if (p.sprinting && p.onGround && !p.swing) { mat4.rotateZ(G, G, -0.08); mat4.translate(G, G, 0.02, -0.03, 0); }
+
+    // swing progress 0..1 (0 = idle)
+    const t = p.swing > 0 ? 1 - p.swing : 0;
+    const eat = g.interaction.eating ? g.interaction.eating.t : 0;
+    const draw = g.interaction.bowDraw || 0;
+
+    // anchor of the grip in view space
+    const A = this.cfg.A[kind];
+
+    const H = mat4.create(); // hand group transform (applied to arm + item)
+    H.set(G);
+    mat4.translate(H, H, A[0], A[1], A[2]);
+
+    // ---- per-kind swing animation ----
+    // keyframed pose: hand offset (x,y,z), hand rotation (rx,ry,rz), wrist rotation of the held item (wx,wz)
+    const Wr = mat4.create();
+    const applyPose = (q) => {
+      mat4.translate(H, H, q[0], q[1], q[2]);
+      if (q[4]) mat4.rotateY(H, H, q[4]);
+      if (q[3]) mat4.rotateX(H, H, q[3]);
+      if (q[5]) mat4.rotateZ(H, H, q[5]);
+      if (q[6]) mat4.rotateX(Wr, Wr, q[6]);
+      if (q[7]) mat4.rotateZ(Wr, Wr, q[7]);
+    };
+    if (eat > 0) {
+      const b = Math.abs(Math.sin(eat * 16)) * 0.035;
+      const e = easeOut(clamp(eat * 4, 0, 1));
+      applyPose([-0.22 * e, (0.13 - b) * e, 0.1 * e, 0.35 * e, 0.55 * e, 0, 0, 0]);
+    } else if (t > 0) {
+      const KF = SWINGS[kind] || SWINGS.empty;
+      applyPose(samplePose(KF, t));
+    } else if (kind === 'bow') {
+      const d = easeOut(clamp(draw / 1.0, 0, 1));
+      const shake = draw > 0.95 ? Math.sin(this.time * 45) * 0.004 * Math.min(1, (draw - 0.95) * 4 + 0.3) : 0;
+      mat4.translate(H, H, -0.12 * d + shake, 0.05 * d + shake * 0.5, 0.06 * d);
+      if (this.kick > 0) mat4.translate(H, H, 0, 0, 0.05 * this.kick);
+    } else if (kind === 'spear' && draw > 0) {
+      // wind the spear back over the shoulder for a throw
+      const d = easeOut(clamp(draw / 0.9, 0, 1));
+      const shake = draw > 0.9 ? Math.sin(this.time * 40) * 0.003 : 0;
+      mat4.translate(H, H, 0.04 * d + shake, 0.17 * d, 0.2 * d);
+      mat4.rotateX(H, H, 0.28 * d);
+    } else if (kind === 'crossbow' || kind === 'gun') {
+      const load = g.interaction.loadT || 0;
+      mat4.translate(H, H, 0, -0.12 * load, 0.06 * load);
+      mat4.rotateX(H, H, -0.6 * load + 0.4 * this.kick);
+      mat4.translate(H, H, 0, 0, 0.12 * this.kick);
+    }
+
+    gl.depthRange(0, 0.04);
+    const model = it ? heldModel(it, { load: g.interaction.loadT || 0, loaded: !!(held && held.loaded) }) : null;
+    // ---- arm ----
+    er.beginBoxes();
+    const showArm = kind !== 'bow' || true;
+    if (showArm) {
+      const AM = mat4.create(); AM.set(H);
+      // forearm goes back, right and down from the fist
+      const C = this.cfg;
+      if (kind === 'bow' || kind === 'crossbow' || kind === 'gun') { mat4.rotateY(AM, AM, C.armYr); mat4.rotateX(AM, AM, C.armXr); }
+      else { mat4.rotateY(AM, AM, C.armY); mat4.rotateX(AM, AM, C.armX); }
+      const box = (x0, y0, z0, x1, y1, z1, col, pat, col2) => {
+        const M = mat4.create(); M.set(AM);
+        mat4.translate(M, M, x0, y0, z0);
+        mat4.scale(M, M, x1 - x0, y1 - y0, z1 - z0);
+        er.pushBox(mat4.multiply(mat4.create(), r.invView, M), col, pat, col2, 0, (x1 - x0) * 16, (y1 - y0) * 16, (z1 - z0) * 16, 3, light);
+      };
+      const fs = kind === 'empty' ? 0.07 : 0.065;
+      box(-fs, -fs, -0.05, fs, fs, 0.1, SKIN, PAT.noise, SKIN2);               // fist
+      box(-0.075, -0.06, -0.075, -0.035, 0.0, -0.035, SKIN2, PAT.noise, SKIN);  // thumb knuckle
+      box(-0.058, -0.058, 0.1, 0.058, 0.058, 0.3, SKIN, PAT.noise, SKIN2);      // forearm
+      box(-0.07, -0.07, 0.28, 0.07, 0.07, 0.33, CUFF, PAT.cloth, CUFF);         // cuff
+      box(-0.068, -0.068, 0.33, 0.068, 0.068, 0.85, SLEEVE, PAT.cloth, SLEEVE2); // sleeve
+      if (model) {
+        const Q = this.cfg.model[kind] || this.cfg.model.gun;
+        const MM = mat4.create(); MM.set(H);
+        mat4.translate(MM, MM, Q[3], Q[4], Q[5]);
+        mat4.rotateY(MM, MM, Q[0]); mat4.rotateX(MM, MM, Q[1]); if (Q[2]) mat4.rotateZ(MM, MM, Q[2]);
+        if (Q[6] !== 1) mat4.scale(MM, MM, Q[6], Q[6], Q[6]);
+        pushHeldModel(er, model, MM, r.invView, light);
+      }
+      const vpSave = r.viewProj; r.viewProj = vp;
+      er.drawBoxes(F, false);
+      r.viewProj = vpSave;
+    }
+
+    // ---- held item ----
+    if (it && !(kind === 'empty') && !model) {
+      const M = mat4.create(); M.set(H);
+      mat4.multiply(M, M, Wr);
+      const sprite = !(kind === 'block');
+      if (kind === 'block') {
+        mat4.translate(M, M, -0.05, 0.1, -0.05);
+        mat4.rotateY(M, M, Math.PI / 4 + 0.2);
+        mat4.rotateX(M, M, 0.1);
+        mat4.scale(M, M, 0.22, 0.22, 0.22);
+      } else if (kind === 'tool' || kind === 'sword' || kind === 'mace' || kind === 'wand') {
+        // tool rises up-left from the fist, tilted forward, seen at a 3/4 angle
+        const TC = this.cfg.tool;
+        mat4.rotateY(M, M, TC[0]);
+        mat4.rotateX(M, M, TC[1]);
+        mat4.rotateZ(M, M, TC[2]);
+        const s = TC[3] * (kind === 'mace' ? 0.82 : 1);
+        mat4.scale(M, M, s, s, s);
+        mat4.rotateY(M, M, Math.PI);                 // mirror: handle bottom-right, head top-left
+        if (it.tool && (it.tool.type === 'axe' || it.tool.type === 'hoe')) {
+          // swap across the handle diagonal so the blade faces the target, not the player
+          const sw = mat4.create(); sw[0] = 0; sw[1] = 1; sw[4] = 1; sw[5] = 0;
+          mat4.multiply(M, M, sw);
+        }
+        mat4.translate(M, M, TC[4], TC[5], 0);       // put the handle grip into the fist
+      } else if (kind === 'spear') {
+        mat4.rotateY(M, M, Math.PI / 2 + 0.12);
+        mat4.rotateZ(M, M, -Math.PI / 4 + 0.08);
+        mat4.scale(M, M, 1.1, 1.1, 1.1);
+        mat4.translate(M, M, -0.05, 0.05, 0);
+      } else if (kind === 'bow') {
+        // limbs vertical, bulge pointing away from the player, grip in the fist
+        const d = clamp(draw, 0, 1);
+        const BC = this.cfg.bowRot;
+        mat4.rotateY(M, M, BC[0] + BC[2] * d);
+        mat4.rotateZ(M, M, BC[1]);
+        mat4.scale(M, M, BC[3], BC[3], BC[3]);
+        mat4.translate(M, M, BC[4], BC[5], 0);
+      } else {
+        // small items rest in the open hand
+        mat4.translate(M, M, -0.03, 0.07, -0.05);
+        mat4.rotateY(M, M, 0.5);
+        mat4.rotateX(M, M, -0.25);
+        const s = kind === 'flat' ? 0.36 : 0.3;
+        mat4.scale(M, M, s, s, s);
+        mat4.rotateY(M, M, Math.PI);
+      }
+      void sprite;
+      const W = mat4.multiply(mat4.create(), r.invView, M);
+      er.beginItems(F, { viewProj: vp, noFog: true });
+      gl.disable(gl.CULL_FACE);
+      const glint = held.ench && Object.keys(held.ench).length ? 0.6 : 0;
+      const pulling = kind === 'bow' && draw > 0.04 && I.bow_pulling !== undefined;
+      er.drawItem(pulling ? I.bow_pulling : held.id, W, [light[0], light[1], 0, it.glow ? 0.5 : 0], glint);
+      if (pulling) this.drawBowString(gl, r, F, er, M, H, clamp(draw, 0, 1), light, vp);
+      // nocked arrow / loaded bolt
+      if ((kind === 'bow' && draw > 0.08) || (kind === 'crossbow' && held.loaded)) {
+        const arrowId = this.ammoId(kind);
+        if (arrowId != null) {
+          const AM2 = mat4.create(); AM2.set(H);
+          if (kind === 'bow') mat4.translate(AM2, AM2, -0.015, 0.01, -0.06 + 0.2 * easeOut(clamp(draw, 0, 1)));
+          else mat4.translate(AM2, AM2, 0, 0.04, -0.12);
+          mat4.rotateY(AM2, AM2, Math.PI / 2 + 0.03);
+          mat4.rotateX(AM2, AM2, 0.5); // roll so the fletching is visible
+          mat4.rotateZ(AM2, AM2, -Math.PI / 4);
+          mat4.scale(AM2, AM2, 0.55, 0.55, 0.55);
+          er.drawItem(arrowId, mat4.multiply(mat4.create(), r.invView, AM2), [light[0], light[1], 0, 0], 0);
+        }
+      }
+      gl.enable(gl.CULL_FACE);
+    }
+    gl.depthRange(0, 1);
+  }
+
+  // bent bowstring from both limb tips back to the arrow nock
+  drawBowString(gl, r, F, er, M, H, d, light, vp) {
+    const tipA = [0.34, 0.41, 0, 1], tipB = [-0.41, -0.34, 0, 1];
+    const xf = (m, v) => [m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + m[12], m[1] * v[0] + m[5] * v[1] + m[9] * v[2] + m[13], m[2] * v[0] + m[6] * v[1] + m[10] * v[2] + m[14]];
+    const a = xf(M, tipA), b = xf(M, tipB);
+    const n = xf(H, [-0.015, 0.01, 0.23 + 0.2 * easeOut(d), 1]);
+    er.beginBoxes();
+    const seg = (p0, p1) => {
+      const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
+      const len = Math.hypot(dx, dy, dz) || 1;
+      // two perpendicular axes for a thin square cord
+      let ux = -dz, uy = 0, uz = dx; let ul = Math.hypot(ux, uy, uz);
+      if (ul < 1e-4) { ux = 1; uy = 0; uz = 0; ul = 1; }
+      const th = 0.006;
+      ux = ux / ul * th; uy = uy / ul * th; uz = uz / ul * th;
+      const vx = (dy * uz - dz * uy) / len, vy = (dz * ux - dx * uz) / len, vz = (dx * uy - dy * ux) / len;
+      const S = mat4.create();
+      S[0] = dx; S[1] = dy; S[2] = dz;
+      S[4] = ux; S[5] = uy; S[6] = uz;
+      S[8] = vx; S[9] = vy; S[10] = vz;
+      S[12] = p0[0] - (ux + vx) / 2; S[13] = p0[1] - (uy + vy) / 2; S[14] = p0[2] - (uz + vz) / 2;
+      er.pushBox(mat4.multiply(mat4.create(), r.invView, S), [0.86, 0.84, 0.78], PAT.flat, [0.86, 0.84, 0.78], 0, 1, 1, 1, 3, light);
+    };
+    seg(a, n); seg(b, n);
+    const vpSave = r.viewProj; r.viewProj = vp;
+    er.drawBoxes(F, false);
+    r.viewProj = vpSave;
+    er.beginItems(F, { viewProj: vp, noFog: true });
+    gl.disable(gl.CULL_FACE);
+  }
+}
