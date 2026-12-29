@@ -6,6 +6,7 @@ import {
 import { buildPadded } from './mesher.js';
 import { Terrain } from './terrain.js';
 import { BIOMES } from './biomes.js';
+import { AutoWorker } from '../workers/spawn.js';
 
 export class Chunk {
   constructor(cx, cz, d) {
@@ -47,7 +48,7 @@ export class World {
     this.genWorkers = [];
     this.genLoad = [];
     for (let i = 0; i < nGen; i++) {
-      const w = new Worker(new URL('../workers/genWorker.js', import.meta.url), { type: 'module' });
+      const w = new AutoWorker('gen');
       w.onmessage = (e) => this._onGen(e.data, i);
       w.onerror = (e) => console.error('gen worker error', e.message || e);
       w.postMessage({ type: 'init', seed: this.seed });
@@ -57,7 +58,7 @@ export class World {
     this.meshWorkers = [];
     this.meshLoad = [];
     for (let i = 0; i < nMesh; i++) {
-      const w = new Worker(new URL('../workers/meshWorker.js', import.meta.url), { type: 'module' });
+      const w = new AutoWorker('mesh');
       w.onmessage = (e) => this._onMesh(e.data, i);
       w.onerror = (e) => console.error('mesh worker error', e.message || e);
       this.meshWorkers.push(w); this.meshLoad.push(0);
