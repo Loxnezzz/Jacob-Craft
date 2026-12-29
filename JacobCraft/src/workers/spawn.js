@@ -2,9 +2,12 @@
 // workers or never start them, which used to leave the world empty. Each worker answers a ping first;
 // until it does, messages are buffered. If it errors or stays silent, the next strategy is tried:
 //   1. module worker from its URL   2. module worker from a blob that imports that URL   3. main thread
+// In the one-file build the workers' code is inside the page (EMBEDDED), so 1 is a blob made from that text and 2 the same
+// text as a data: address.
+const EMBEDDED = globalThis.__JC_WORKERS || null;
 const SOURCES = {
-  gen: { url: new URL('./genWorker.js', import.meta.url), core: () => import('./genCore.js').then(m => m.createGenHandler) },
-  mesh: { url: new URL('./meshWorker.js', import.meta.url), core: () => import('./meshCore.js').then(m => m.createMeshHandler) },
+  gen: { url: EMBEDDED ? null : new URL('./genWorker.js', import.meta.url), core: () => import('./genCore.js').then(m => m.createGenHandler) },
+  mesh: { url: EMBEDDED ? null : new URL('./meshWorker.js', import.meta.url), core: () => import('./meshCore.js').then(m => m.createMeshHandler) },
 };
 const STRATEGIES = ['url', 'blob', 'inline'];
 const PING_TIMEOUT = 12000;
@@ -58,7 +61,8 @@ export class AutoWorker {
     let w;
     try {
       const src = SOURCES[this.kind].url;
-      if (how === 'url') w = new Worker(src, { type: 'module' });
+      if (EMBEDDED) w = new Worker(how === 'url' ? URL.createObjectURL(new Blob([EMBEDDED[this.kind]], { type: 'text/javascript' })) : 'data:text/javascript;charset=utf-8,' + encodeURIComponent(EMBEDDED[this.kind]));
+      else if (how === 'url') w = new Worker(src, { type: 'module' });
       else w = new Worker(URL.createObjectURL(new Blob([`import ${JSON.stringify(src.href)};`], { type: 'text/javascript' })), { type: 'module' });
     } catch (err) {
       this._fail(si, err);
