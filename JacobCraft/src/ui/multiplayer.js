@@ -6,6 +6,9 @@ import { ClientSession, HostSession, MAX_PLAYERS, PROTO } from '../net/session.j
 
 const HOW = { local: 'on this computer', wifi: 'same Wi-Fi', room: 'on this game page' };
 
+// the shared game page blocks direct connections, so Wi-Fi codes are only offered in the one-file game
+const hosted = () => !!(globalThis.claude && globalThis.claude.use);
+
 export class Multiplayer {
   constructor(app) {
     this.app = app; this.local = null; this.room = null; this.view = null; this.invites = [];
@@ -84,9 +87,9 @@ export class Multiplayer {
       }
     };
     list.refresh();
-    el('p', '', d, '<b>Same computer:</b> open the game in another tab or window and it finds your world by itself.<br><b>Same Wi-Fi:</b> the friend who hosts sends you an invite code.');
+    el('p', '', d, '<b>Same computer:</b> open the game in another tab or window and it finds your world by itself.<br>' + (hosted() ? '<b>Another computer:</b> a friend you share this page with sees your world here too. Same Wi-Fi codes need the one-file version of the game.' : '<b>Same Wi-Fi:</b> the friend who hosts sends you an invite code.'));
     const b = el('div', 'btns', d);
-    this.btn(b, 'Join With a Code', () => { name.onchange(); this.leaveField(); this.enterCode(); });
+    if (!hosted()) this.btn(b, 'Join With a Code', () => { name.onchange(); this.leaveField(); this.enterCode(); });
     this.btn(b, 'Host One of My Worlds', () => { name.onchange(); this.leaveField(); app.hostNext = true; app.menus.worlds(); });
     this.btn(b, 'Back', () => { this.leaveField(); app.menus.title(); });
   }
@@ -148,11 +151,11 @@ export class Multiplayer {
     };
     list.refresh();
     if (s.host) {
-      el('p', '', d, '<b>Same computer:</b> open the game in another tab or window, then Multiplayer, then Join.<br><b>Same Wi-Fi:</b> press Invite a Friend.');
+      el('p', '', d, '<b>Same computer:</b> open the game in another tab or window, then Multiplayer, then Join.<br>' + (hosted() ? '<b>Another computer:</b> share this page with your friend, then they do the same.' : '<b>Same Wi-Fi:</b> press Invite a Friend.'));
       this.rules(d);
     }
     const b = el('div', 'btns', d);
-    if (s.host) { this.btn(b, 'Invite a Friend', () => this.invite()); this.btn(b, 'Close to Friends', () => { this.stop('The host closed the world.').then(() => this.hosting()); }); }
+    if (s.host) { if (!hosted()) this.btn(b, 'Invite a Friend', () => this.invite()); this.btn(b, 'Close to Friends', () => { this.stop('The host closed the world.').then(() => this.hosting()); }); }
     this.btn(b, 'Back', back);
   }
   rules(d) {
