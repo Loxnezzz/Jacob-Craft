@@ -171,7 +171,7 @@ export function installFirearms(game) {
   function trace(ox, oy, oz, d, range) {
     const p = game.player;
     let best = null;
-    const eh = game.entities.raycast(ox, oy, oz, d[0], d[1], d[2], range, (e) => e !== p && e !== p.riding && e.type === 'mob' && !(e.deathT >= 0));
+    const eh = game.entities.raycast(ox, oy, oz, d[0], d[1], d[2], range, (e) => e !== p && e !== p.riding && (e.type === 'mob' || e.isPlayer) && !(e.deathT >= 0));
     if (eh) best = { entity: eh.e, t: eh.t };
     for (const e of game.entities.list) {
       if (!e.weakPoint || e.dead || e.deathT >= 0) continue;
@@ -217,7 +217,10 @@ export function installFirearms(game) {
       else if (bd.name === 'tnt') game.primeTNT(b.x, b.y, b.z, 0.15);
     }
     layer().tracer(m, [hx, hy, hz], col);
+    if (game.net) game.net.tracer(m, [hx, hy, hz], col);
   }
+  // somebody else's shot
+  W.show = (a, b, col) => layer().tracer(a.slice(0, 3), b.slice(0, 3), Array.isArray(col) && col.length === 3 ? col.map(v => Math.max(0, Math.min(4, +v || 0))) : [1, 0.82, 0.45]);
   // machine guns fixed to a plane
   W.burst = (m, look, dmg) => {
     const P = game.particles, d = jitter(look, 0.012), r = trace(m[0], m[1], m[2], d, 170);

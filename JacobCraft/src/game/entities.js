@@ -174,15 +174,17 @@ export class EntityManager {
     return this.add(e);
   }
   update(dt) {
-    const w = this.game.world;
+    const w = this.game.world, net = this.game.net;
     for (const e of this.list) {
       if (e.dead) continue;
-      if (e.type === 'decor') { e.update(dt); continue; } // world-wide effect layers have no position of their own
+      // world-wide effect layers have no position of their own, and what another computer moves needs no ground here
+      if (e.type === 'decor' || e.type === 'player' || e._copy) { e.update(dt); continue; }
+      if (e.leased) { net.step(e, dt); continue; }
       if (!w.isLoaded(e.x, e.z) || !w.isLoaded(e.x + 16, e.z) || !w.isLoaded(e.x - 16, e.z) || !w.isLoaded(e.x, e.z + 16) || !w.isLoaded(e.x, e.z - 16)) {
         e.frozen = true; continue;
       }
       e.frozen = false;
-      e.update(dt);
+      if (net) net.step(e, dt); else e.update(dt);
     }
     if (this.list.some(e => e.dead)) this.list = this.list.filter(e => !e.dead || (e.onRemoved && e.onRemoved(), false));
   }

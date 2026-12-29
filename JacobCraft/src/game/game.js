@@ -17,8 +17,8 @@ import { WorldSaver } from './save.js';
 import { TREES } from '../world/trees.js';
 import { RNG } from '../core/noise.js';
 import { FirstPerson, holdKind } from './hands.js';
+import { TILE_SIZE, tileData } from './tiles.js';
 
-const TILE_SIZE = { chest: 27, furnace: 3, brewing: 5, campfire: 4 };
 
 export const DAY_LENGTH = 1200; // seconds per full day
 
@@ -49,14 +49,16 @@ export class Game {
     this.renderer.shadowHooks.push((gl, r, F) => { if (this.player && F.game) this.er.drawBoxes(F, true); });
     this.renderer.overlays.push((gl, r, F) => { if (this.player && F.game) this.drawOverlays(gl, r, F); });
     this.mobs = null; // set by mob system
+    this.net = null; // the multiplayer session, while playing together (src/net/session.js)
   }
+  get difficulty() { return this.net && this.net.client ? this.net.difficulty : this.settings.difficulty; }
 
   // ------------------------------------------------------------------ session
-  async startWorld(meta, onProgress) {
+  // guest: the session to play in when the world belongs to somebody else
+  async startWorld(meta, onProgress, guest = null) {
     this.stopWorld();
     this.meta = meta;
-    const keys = await this.db.chunkKeys(meta.id);
-    const saver = new WorldSaver(this.db, meta.id, keys);
+    const saver = guest ? guest.saver : new WorldSaver(this.db, meta.id, await this.db.chunkKeys(meta.id));
     const w = this.world = new World(meta.seed, { renderDistance: this.settings.renderDistance, saver });
     w.events.onMesh = (c, d) => this.renderer.uploadChunk(c, d);
     w.events.onUnload = (c) => { this.renderer.deleteChunk(c); this.mobs && this.mobs.onChunkUnload(c); };
@@ -76,6 +78,7 @@ export class Game {
     this.player.armor.onChange = () => { this.ui.hotbarDirty = true; };
     this.mobs && this.mobs.reset();
     this.loadExtra && this.loadExtra(meta);
+    if (guest) { this.net = guest; guest.onWorld(); }
     const p = this.player;
     if (meta.player) {
       p.load(meta.player);
@@ -105,6 +108,7 @@ export class Game {
     const t0 = performance.now();
     await new Promise((resolve) => {
       const check = () => {
+        if (this.world !== w) { resolve(); return; } // left while it was still loading
         w.update(p.x, p.z, 0.016);
         const pcx = Math.floor(p.x / 16), pcz = Math.floor(p.z / 16);
         let need = 0, have = 0;
@@ -119,6 +123,7 @@ export class Game {
       };
       check();
     });
+    if (this.world !== w) throw new Error('left');
     // settle player on the ground for new worlds
     if (!meta.player) {
       const top = this.surfaceAt(p.x, p.z);
@@ -134,9 +139,11 @@ export class Game {
       this.ui.chat('Welcome to Jacob Craft! Press E for inventory & recipes, T for chat, /help for commands.', '#ffe070');
     }
     this.isNewWorld = false;
+    if (guest) guest.ready();
   }
 
   stopWorld() {
+    if (this.net) this.net.end();
     if (this.world) { this.world.destroy(); for (const c of this.world.chunks.values()) this.renderer.deleteChunk(c); }
     this.world = null;
     this.player = null;
@@ -147,7 +154,7 @@ export class Game {
     if (!this.world || !this.meta || this.state !== 'playing' && this.state !== 'paused') return;
     for (const c of this.world.chunks.values()) if (c.modified) this.world.saver.saveChunk(c);
     const tiles = [];
-    for (const [key, t] of this.tiles) tiles.push(Object.assign({}, t, { key, inv: t.inv.toJSON() }));
+    for (const [key, t] of this.tiles) tiles.push(Object.assign(tileData(t), { key }));
     const meta = Object.assign({}, this.meta, {
       player: this.player.serialize(), dayTime: this.dayTime, day: this.day, weather: this.weather.serialize(),
       tiles, entities: this.serializeEntities(), spawn: this.spawn, lastPlayed: Date.now(),
@@ -235,7 +242,7 @@ export class Game {
 
   tickFurnaces(dt) {
     for (const [, t] of this.tiles) {
-      if (t.type !== 'furnace') continue;
+      if (t.type !== 'furnace' || t.leased) continue;
       if (!this.world.isLoaded(t.x, t.z)) continue;
       const inv = t.inv;
       const input = inv.slots[0], fuel = inv.slots[1], out = inv.slots[2];
@@ -304,6 +311,7 @@ export class Game {
     this.ui.sleepEl.style.opacity = 1;
   }
   updateSleep(dt) {
+    if (this.net) { this.net.sleep(dt); return; } // together, everyone has to be in bed
     const s = this.sleeping;
     if (!s) return;
     s.t += dt;
@@ -335,10 +343,11 @@ export class Game {
       }
       p.xp = 0;
     }
-    const msgs = { fall: 'hit the ground too hard', lava: 'tried to swim in lava', drown: 'drowned', fire: 'burned to death', starve: 'starved to death', cactus: 'was pricked to death', void: 'fell out of the world', mob: 'was slain', generic: 'died', lightning: 'was struck by lightning', explosion: 'blew up' };
+    const msgs = { player: 'was slain', fall: 'hit the ground too hard', lava: 'tried to swim in lava', drown: 'drowned', fire: 'burned to death', starve: 'starved to death', cactus: 'was pricked to death', void: 'fell out of the world', mob: 'was slain', generic: 'died', lightning: 'was struck by lightning', explosion: 'blew up' };
     const who = source && source.name ? ` by ${source.name}` : '';
     this.deathMsg = (this.settings.playerName || 'Jacob') + ' ' + (msgs[cause] || msgs.generic) + who;
     this.ui.chat(this.deathMsg, '#f66');
+    if (this.net) this.net.died((msgs[cause] || msgs.generic) + who);
     this.showDeath && this.showDeath(this.deathMsg);
   }
   respawn() {
@@ -466,7 +475,7 @@ export class Game {
     if (input.was('debug')) ui.showDebug = !ui.showDebug;
     if (input.was('hideHud')) { this.hideHud = !this.hideHud; ui.setHudVisible(!this.hideHud); }
 
-    if (this.state === 'paused') return;
+    if (this.state === 'paused' && !this.net) return; // the world goes on for the others
 
     this.time += dt;
     // ---- time of day
@@ -554,6 +563,8 @@ export class Game {
     this.audio.update(dt, this);
     this.hurtFlash = Math.max(0, this.hurtFlash - dt * 2);
     this.camShake = Math.max(0, (this.camShake || 0) - dt);
+
+    if (this.net) this.net.tick(dt);
 
     // autosave
     this.autosaveTimer -= dt;

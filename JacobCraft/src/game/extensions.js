@@ -198,6 +198,7 @@ export function installExtensions(game) {
       p.fallDist = 0;
     }
     updateTelegraphs(game, dt);
+    const far = (m) => (game.net ? game.net.nearDist(m.x, null, m.z) : Math.hypot(m.x - p.x, m.z - p.z));
     game._bossT -= dt;
     if (game._bossT <= 0) {
       game._bossT = 1;
@@ -205,8 +206,7 @@ export function installExtensions(game) {
         const alive = game.bossAlive.get(m.id);
         if (alive && alive.dead) game.bossAlive.delete(m.id);
         if (m.defeated || game.bossAlive.has(m.id)) continue;
-        const d = Math.hypot(m.x - p.x, m.z - p.z);
-        if (d > 80 || !w.isLoaded(m.x, m.z) || !w.isLoaded(m.x + 16, m.z + 16) || !w.isLoaded(m.x - 16, m.z - 16)) continue;
+        if (far(m) > 80 || !w.isLoaded(m.x, m.z) || !w.isLoaded(m.x + 16, m.z + 16) || !w.isLoaded(m.x - 16, m.z - 16)) continue;
         let y = m.y;
         if (m.kind !== 'desert_titan') { const gy = game.mobs.groundAt(m.x, m.z); if (gy > 0) y = gy; }
         const b = createMob(game, m.kind, m.x, y, m.z, { markerId: m.id });
@@ -218,8 +218,7 @@ export function installExtensions(game) {
     if (game._bossT === 1) {
       for (const m of game.dragonMarkers.values()) {
         if (m.spawned) continue;
-        const d = Math.hypot(m.x - p.x, m.z - p.z);
-        if (d > 96 || !w.isLoaded(m.x, m.z)) continue;
+        if (far(m) > 96 || !w.isLoaded(m.x, m.z)) continue;
         const dr = createMob(game, 'dragon', m.x, m.y + 12, m.z, { data: { roost: [m.x, m.y, m.z] } });
         game.entities.add(dr);
         m.spawned = true;

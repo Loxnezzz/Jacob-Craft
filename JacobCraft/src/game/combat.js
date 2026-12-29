@@ -52,7 +52,7 @@ export class ThrownSpear extends Entity {
       for (let s = 0; s < steps; s++) {
         const nx = this.x + this.vx * dt / steps, ny = this.y + this.vy * dt / steps, nz = this.z + this.vz * dt / steps;
         for (const e of g.entities.list) {
-          if (e === this.owner || e.dead || !e.hittable || e.type !== 'mob' || (e.deathT !== undefined && e.deathT >= 0)) continue;
+          if (e === this.owner || e.dead || !e.hittable || (e.type !== 'mob' && !e.isPlayer) || (e.deathT !== undefined && e.deathT >= 0)) continue;
           const hw = e.hw + 0.2;
           if (nx > e.x - hw && nx < e.x + hw && ny > e.y - 0.1 && ny < e.y + e.h + 0.1 && nz > e.z - hw && nz < e.z + hw) {
             const l = Math.hypot(this.vx, this.vz) || 1;
@@ -197,7 +197,7 @@ export function installCombat(game) {
 
   function traceShot(ox, oy, oz, dir, range) {
     const p = game.player;
-    const eh = game.entities.raycast(ox, oy, oz, dir[0], dir[1], dir[2], range, (e) => e !== p && e !== p.riding && e.type === 'mob' && !(e.deathT >= 0));
+    const eh = game.entities.raycast(ox, oy, oz, dir[0], dir[1], dir[2], range, (e) => e !== p && e !== p.riding && (e.type === 'mob' || e.isPlayer) && !(e.deathT >= 0));
     const bh = game.world.raycast(ox, oy, oz, dir[0], dir[1], dir[2], range, game.interaction.selectFn(false));
     if (eh && (!bh || eh.t < bh.dist)) return { entity: eh.e, t: eh.t };
     if (bh) return { block: bh, t: bh.dist };
@@ -352,7 +352,7 @@ export function installCombat(game) {
     // ---- blocks
     const destroyed = [];
     const chain = [];
-    if (!inWater && opts.breakBlocks !== false) {
+    if (!inWater && opts.breakBlocks !== false && !opts.fxOnly) {
       const R = Math.ceil(power);
       for (let dx = -R; dx <= R; dx++) for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) {
         const d = Math.hypot(dx, dy * 1.1, dz);
@@ -394,7 +394,13 @@ export function installCombat(game) {
     }
     // ---- entities
     const reach = power * 2;
-    const targets = [p, ...g.entities.list];
+    const blast = (p, impact, dir) => {
+      if (p.creative) return;
+      const shell = p.blessings && p.blessings.includes('reefmaw') ? 0.5 : 1;
+      p.damage(Math.round(((impact * impact + impact) / 2 * 7 * power + 1) * shell) * (p.effects.resist ? 0.6 : 1), 'explosion', false, opts.source || null);
+      p.knockX += dir[0] * impact * 18; p.knockZ += dir[2] * impact * 18; p.vy = Math.max(p.vy, dir[1] * impact * 14 + 3 * impact);
+    };
+    const targets = opts.fxOnly ? [] : g.net ? [...g.net.alive(), ...g.entities.list.filter(e => !e.isPlayer)] : [p, ...g.entities.list];
     for (const e of targets) {
       if (!e || e.dead || e === opts.source) continue;
       // giants are measured from their nearest side, not their distant middle
@@ -404,13 +410,9 @@ export function installCombat(game) {
       if (d > reach) continue;
       const impact = (1 - d / reach);
       const dir = norm([ex - x, ey - y + 0.4, ez - z]);
-      if (e === p) {
-        if (p.creative) continue;
-        const shell = p.blessings && p.blessings.includes('reefmaw') ? 0.5 : 1;
-        const dmg = Math.round(((impact * impact + impact) / 2 * 7 * power + 1) * shell);
-        if (p.damage(dmg * (p.effects.resist ? 0.6 : 1), 'explosion', false, opts.source || null)) { /* hurt feedback handled by player */ }
-        p.knockX += dir[0] * impact * 18; p.knockZ += dir[2] * impact * 18; p.vy = Math.max(p.vy, dir[1] * impact * 14 + 3 * impact);
-      } else if (e.type === 'mob' && e.hurt) {
+      if (e === p) blast(p, impact, dir);
+      else if (g.net && (e.isPlayer || e === g.net.me)) { if (g.net.pvp || !opts.owner || !(opts.owner.isPlayer || opts.owner === g.net.me)) g.net.as(e, () => blast(e, impact, dir)); }
+      else if (e.type === 'mob' && e.hurt) {
         const dmg = ((impact * impact + impact) / 2 * 7 * power + 1) * (opts.mobMul || 1);
         e.hurtT = 0;
         e.hurt(dmg, { type: 'explosion', dir, knock: impact * 2.4, entity: opts.owner });

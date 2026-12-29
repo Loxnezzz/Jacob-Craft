@@ -113,6 +113,8 @@ export class Menus {
     const b = el('div', 'mbtns', m);
     const btn = (parent, label, fn, cls = '') => { const x = el('button', 'btn ' + cls, parent, label); x.onclick = () => { this.app.audio.init(); this.app.audio.play('click'); fn(); }; return x; };
     btn(b, '<span class="ico">▶</span> Play', () => this.worlds(), 'primary big');
+    this.app.hostNext = false;
+    btn(b, 'Multiplayer', () => this.app.mp.title());
     const row = el('div', 'brow', b);
     btn(row, 'Customize Character', () => openCustomizer(this, () => this.title()));
     btn(row, 'Settings', () => this.settings(() => this.title()));
@@ -325,13 +327,23 @@ export class Menus {
     this.clear();
     const m = this.el = el('div', '', this.root); m.id = 'menu';
     m.style.background = 'rgba(0,0,0,0.45)';
-    const d = el('div', 'mbtns', m); d.style.marginTop = '22vh';
-    el('h2', '', d, 'Game Paused').style.cssText = 'font:28px Silkscreen,monospace;text-align:center;margin:0 0 10px;text-shadow:2px 2px 0 #000';
+    const d = el('div', 'mbtns', m); d.style.marginTop = '18vh';
+    const net = this.app.game.net;
+    el('h2', '', d, net ? 'Menu' : 'Game Paused').style.cssText = 'font:28px Silkscreen,monospace;text-align:center;margin:0 0 10px;text-shadow:2px 2px 0 #000';
+    if (net) el('p', 'mpGoesOn', d, 'The world keeps going while this menu is open.');
     el('button', 'btn', d, 'Back to Game').onclick = () => this.app.resume();
+    el('button', 'btn', d, net ? `Players (${net.players.size + 1})` : 'Play With Friends').onclick = () => this.app.mp.hosting();
     el('button', 'btn', d, 'Customize Character').onclick = () => openCustomizer(this, () => this.pause());
     el('button', 'btn', d, 'Settings').onclick = () => this.settings(() => this.pause());
     el('button', 'btn', d, 'How to Play').onclick = () => this.help(() => this.pause());
-    el('button', 'btn', d, 'Save & Quit to Title').onclick = () => this.app.quitToTitle();
+    el('button', 'btn', d, net && net.client ? 'Leave Game' : 'Save & Quit to Title').onclick = () => this.app.quitToTitle();
+  }
+
+  // a short notice with one way on
+  message(title, text, back) {
+    const m = this.base(false), d = el('div', 'dialog', m);
+    el('h2', '', d).textContent = title; el('p', '', d).textContent = text; d.lastChild.style.textAlign = 'center';
+    el('button', 'btn', el('div', 'btns', d), 'OK').onclick = back;
   }
 
   death(msg) {

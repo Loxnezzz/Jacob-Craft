@@ -792,6 +792,7 @@ export class UI {
         if (v) {
           (this.chatHist = this.chatHist || []).push(v);
           if (v.startsWith('/')) this.g.runCommand(v.slice(1));
+          else if (this.g.net) this.g.net.say(v);
           else this.chat(`<${this.g.settings.playerName || 'Jacob'}> ` + v);
         }
         this.closeChat();

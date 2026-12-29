@@ -55,8 +55,7 @@ export class Boulder extends Entity {
     this.vy -= 22 * dt;
     const nx = this.x + this.vx * dt, ny = this.y + this.vy * dt, nz = this.z + this.vz * dt;
     const id = g.world.getBlock(Math.floor(nx), Math.floor(ny), Math.floor(nz));
-    const p = g.player;
-    const hitP = Math.hypot(p.x - nx, p.y + 0.9 - ny, p.z - nz) < this.size;
+    const hitP = (g.net ? g.net.alive() : [g.player]).some(p => Math.hypot(p.x - nx, p.y + 0.9 - ny, p.z - nz) < this.size);
     if ((id && BLOCKS[id].solid) || hitP || this.age > 6) { this.explode(nx, ny, nz); return; }
     this.x = nx; this.y = ny; this.z = nz;
     if (this.fire) { g.particles.flame(this.x, this.y, this.z); if (Math.random() < 0.3) g.particles.smoke(this.x, this.y, this.z, 1, 0.2); }
@@ -83,18 +82,20 @@ export class Boulder extends Entity {
 
 // damage everything (player + non-boss mobs) in radius
 export function aoe(g, x, y, z, r, dmg, owner, opts = {}) {
-  const p = g.player;
-  const d = Math.hypot(p.x - x, (p.y + 0.9) - y, p.z - z);
-  if (d < r + 0.5 && !(opts.groundOnly && !p.onGround)) {
-    const f = 1 - Math.min(1, d / (r + 0.5)) * 0.5;
-    if (p.damage(dmg * f, 'mob', false, owner)) {
-      const l = Math.hypot(p.x - x, p.z - z) || 1;
-      p.knockX = (p.x - x) / l * (opts.knock || 6); p.knockZ = (p.z - z) / l * (opts.knock || 6);
-      p.vy = Math.max(p.vy, opts.up || 6);
-      if (opts.fire) p.fireTime = Math.max(p.fireTime, 4);
-      if (opts.slow) p.effects.slow = opts.slow;
+  const hit = (p) => {
+    const d = Math.hypot(p.x - x, (p.y + 0.9) - y, p.z - z);
+    if (d < r + 0.5 && !(opts.groundOnly && !p.onGround)) {
+      const f = 1 - Math.min(1, d / (r + 0.5)) * 0.5;
+      if (p.damage(dmg * f, 'mob', false, owner)) {
+        const l = Math.hypot(p.x - x, p.z - z) || 1;
+        p.knockX = (p.x - x) / l * (opts.knock || 6); p.knockZ = (p.z - z) / l * (opts.knock || 6);
+        p.vy = Math.max(p.vy, opts.up || 6);
+        if (opts.fire) p.fireTime = Math.max(p.fireTime, 4);
+        if (opts.slow) p.effects.slow = opts.slow;
+      }
     }
-  }
+  };
+  if (g.net) g.net.eachPlayer(hit); else hit(g.player);
   for (const e of g.entities.list) {
     if (e === owner || e.dead || e.type !== 'mob' || e.isBoss || !e.hurt) continue;
     if (Math.hypot(e.x - x, e.y - y, e.z - z) < r) e.hurt(dmg * 0.5, { entity: owner, dir: [e.x - x, 0, e.z - z] });
@@ -115,12 +116,13 @@ export function updateTelegraphs(g, dt) {
         const a = Math.random() * Math.PI * 2;
         g.particles.add({ x: t.x + Math.cos(a) * r, y: t.y + 0.2, z: t.z + Math.sin(a) * r, vx: Math.cos(a) * 2, vy: 1.5 + Math.random(), vz: Math.sin(a) * 2, size: 0.35, size0: 0.35, grow: 1, r: t.color[0], g: t.color[1], b: t.color[2], a: 0.7, a0: 0.7, fade: true, layer: -1, life: 0.6, drag: 2, light: 1, emis: t.emis || 0, add: !!t.emis });
       }
-      const p = g.player;
-      const d = Math.hypot(p.x - t.x, p.z - t.z);
-      if (!t.hit && Math.abs(d - r) < 1.1 && Math.abs(p.y - t.y) < 2.5 && p.onGround) {
-        t.hit = true;
+      const hit = (p) => {
+        const d = Math.hypot(p.x - t.x, p.z - t.z);
+        if (t.hit || (t.hits && t.hits.has(p)) || Math.abs(d - r) >= 1.1 || Math.abs(p.y - t.y) >= 2.5 || !p.onGround) return;
+        (t.hits || (t.hits = new Set())).add(p);
         if (p.damage(t.dmg, 'mob', false, t.owner)) { const l = d || 1; p.knockX = (p.x - t.x) / l * 8; p.knockZ = (p.z - t.z) / l * 8; p.vy = 7; if (t.fire) p.fireTime = 4; if (t.slow) p.effects.slow = t.slow; }
-      }
+      };
+      if (g.net) g.net.eachPlayer(hit); else hit(g.player);
     } else {
       // warning circle: particles on the perimeter, intensifying
       const k = t.t / t.dur;
@@ -131,13 +133,14 @@ export function updateTelegraphs(g, dt) {
         const rr = t.r * (0.85 + Math.random() * 0.15);
         g.particles.add({ x: t.x + Math.cos(a) * rr, y: t.y + 0.15, z: t.z + Math.sin(a) * rr, vx: 0, vy: 0.4 + k * 2, vz: 0, size: 0.12 + k * 0.1, r: t.color[0], g: t.color[1], b: t.color[2], a: 1, a0: 1, fade: true, layer: -2, life: 0.4, emis: 2.5, add: true });
       }
-      if (t.t >= t.dur && !t.fired) { t.fired = true; t.onDone && t.onDone(); }
+      if (t.t >= t.dur && !t.fired) { t.fired = true; if (t.onDone) { if (g.net && g.net.host) g.net.as(t.who, t.onDone); else t.onDone(); } }
     }
   }
   g.telegraphs = list.filter(t => t.kind === 'ring' ? t.t < t.dur : !t.fired);
 }
-export function warn(g, x, y, z, r, dur, color, onDone) { (g.telegraphs || (g.telegraphs = [])).push({ kind: 'warn', x, y, z, r, dur, t: 0, color, onDone }); }
-export function ring(g, owner, x, y, z, r0, r1, dur, dmg, color, extra = {}) { (g.telegraphs || (g.telegraphs = [])).push(Object.assign({ kind: 'ring', owner, x, y, z, r0, r1, dur, t: 0, dmg, color }, extra)); }
+function telegraph(g, t) { t.t = 0; t.who = g.player; (g.telegraphs || (g.telegraphs = [])).push(t); if (g.net) g.net.telegraph(t); }
+export function warn(g, x, y, z, r, dur, color, onDone) { telegraph(g, { kind: 'warn', x, y, z, r, dur, color, onDone }); }
+export function ring(g, owner, x, y, z, r0, r1, dur, dmg, color, extra = {}) { telegraph(g, Object.assign({ kind: 'ring', owner, x, y, z, r0, r1, dur, dmg, color }, extra)); }
 
 // ---------------------------------------------------------------- Boss base
 export class Boss extends Mob {
@@ -187,6 +190,7 @@ export class Boss extends Mob {
     g.ui.toast('Boss defeated!', this.def.name + ' has fallen.');
     g.ui.subtitle('Victory!', this.def.name + ' defeated', 4);
     g.audio.play('victory');
+    if (g.net) g.net.bossFell(this);
     if (g.slowMo) g.slowMo(1.4);
     g.camShake = Math.max(g.camShake || 0, 0.5);
     if (g.hitStop) g.hitStop(0.25);

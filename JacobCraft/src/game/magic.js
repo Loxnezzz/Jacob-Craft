@@ -194,7 +194,7 @@ export function installMagic(game) {
   // ---------------------------------------------------------- brewing tick
   game.tickBrewing = (dt) => {
     for (const [, t] of game.tiles) {
-      if (t.type !== 'brewing' || !game.world.isLoaded(t.x, t.z)) continue;
+      if (t.type !== 'brewing' || t.leased || !game.world.isLoaded(t.x, t.z)) continue;
       const inv = t.inv;
       const ing = inv.slots[3], fuel = inv.slots[4];
       t.charges = t.charges || 0;

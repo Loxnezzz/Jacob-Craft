@@ -75,6 +75,7 @@ export class World {
     this.tickQueue = new Map(); // tick -> [x,y,z,...]
     this.randomTickSpeed = 3;
     this.stats = { genReq: 0, meshReq: 0 };
+    this.anchors = null; this.anchorR = 4; // where friends playing in this world are: land is kept ready around them too
   }
 
   destroy() {
@@ -145,7 +146,7 @@ export class World {
       this.centerCX = pcx; this.centerCZ = pcz;
       this.wantTimer = 0.5;
       this._rebuildWanted(pcx, pcz);
-      this._unloadFar(pcx, pcz);
+      this._unloadFar();
     }
     // dispatch generation
     for (let k = 0; k < this.wanted.length; k++) {
@@ -167,17 +168,29 @@ export class World {
       if (d > (R + 0.5) * (R + 0.5)) continue;
       list.push({ cx: pcx + dx, cz: pcz + dz, key: chunkKey(pcx + dx, pcz + dz), d });
     }
+    if (this.anchors && this.anchors.length) {
+      const have = new Set(list.map(w => w.key)), r = this.anchorR;
+      for (const a of this.anchors) {
+        const ax = Math.floor(a.x / 16), az = Math.floor(a.z / 16);
+        for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+          const d = dx * dx + dz * dz, key = chunkKey(ax + dx, az + dz);
+          if (d > (r + 0.5) * (r + 0.5) || have.has(key)) continue;
+          have.add(key); list.push({ cx: ax + dx, cz: az + dz, key, d });
+        }
+      }
+    }
     list.sort((a, b) => a.d - b.d);
     this.wanted = list;
   }
-
-  _unloadFar(pcx, pcz) {
-    const R = this.renderDistance + 3;
-    for (const c of this.chunks.values()) {
-      const dx = c.cx - pcx, dz = c.cz - pcz;
-      if (dx * dx + dz * dz > R * R) this._unload(c);
-    }
+  // close enough to somebody to stay loaded
+  _keep(cx, cz) {
+    const R = this.renderDistance + 3, dx = cx - this.centerCX, dz = cz - this.centerCZ;
+    if (dx * dx + dz * dz <= R * R) return true;
+    if (this.anchors) for (const a of this.anchors) { const ax = cx - Math.floor(a.x / 16), az = cz - Math.floor(a.z / 16), r = this.anchorR + 2; if (ax * ax + az * az <= r * r) return true; }
+    return false;
   }
+
+  _unloadFar() { for (const c of this.chunks.values()) if (!this._keep(c.cx, c.cz)) this._unload(c); }
 
   _unload(c) {
     if (c.modified && this.saver) this.saver.saveChunk(c);
@@ -210,9 +223,7 @@ export class World {
     if (d.type === 'error') { console.error('generation worker error', d.error); return; }
     if (this.chunks.has(key)) return;
     // discard if now far away
-    const dx = d.cx - this.centerCX, dz = d.cz - this.centerCZ;
-    const R = this.renderDistance + 3;
-    if (dx * dx + dz * dz > R * R) return;
+    if (!this._keep(d.cx, d.cz)) return;
     const c = new Chunk(d.cx, d.cz, d);
     this.chunks.set(key, c);
     this._mergeLight(c);
@@ -661,11 +672,15 @@ export class World {
 
   _randomTicks(px, pz) {
     if (!this.randomTickSpeed) return;
-    const pcx = Math.floor(px / 16), pcz = Math.floor(pz / 16);
-    const R = Math.min(6, this.renderDistance);
+    const R = Math.min(6, this.renderDistance), done = this.anchors && this.anchors.length ? new Set() : null;
+    this._randomTicksAt(Math.floor(px / 16), Math.floor(pz / 16), R, done);
+    if (done) for (const a of this.anchors) this._randomTicksAt(Math.floor(a.x / 16), Math.floor(a.z / 16), Math.min(R, this.anchorR), done);
+  }
+  _randomTicksAt(pcx, pcz, R, done) {
     for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
       const c = this.getChunk(pcx + dx, pcz + dz);
       if (!c) continue;
+      if (done) { if (done.has(c)) continue; done.add(c); }
       for (let s = 0; s < HEIGHT / 16; s++) {
         for (let k = 0; k < this.randomTickSpeed; k++) {
           const r = (Math.random() * 4096) | 0;

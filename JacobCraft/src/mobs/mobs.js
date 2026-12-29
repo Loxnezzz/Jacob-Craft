@@ -807,10 +807,12 @@ export class Projectile extends Entity {
     for (let s = 0; s < steps; s++) {
       const nx = this.x + this.vx * dt / steps, ny = this.y + this.vy * dt / steps, nz = this.z + this.vz * dt / steps;
       // entity hits
-      const targets = this.owner === g.player ? g.entities.list : [g.player, ...g.entities.list.filter(e => e.type === 'mob' && e !== this.owner && e.isHostile === false && false)];
+      const byPlayer = this.owner === g.player || this.owner.isPlayer;
+      // a shot from another computer (_ghost) only has to stop where the real one does
+      const targets = this._ghost ? (this.age < 0.12 ? [] : [g.player, ...g.entities.list]) : byPlayer ? g.entities.list : g.net ? g.net.alive() : [g.player];
       for (const e of targets) {
         if (!e || e === this.owner || e.dead || (e.deathT !== undefined && e.deathT >= 0)) continue;
-        if (e !== g.player && !e.hittable) continue;
+        if (e !== g.player && !e.hittable && (byPlayer || this._ghost)) continue;
         if (this.hitSet && this.hitSet.has(e)) continue;
         const hw = e.hw + 0.15;
         if (nx > e.x - hw && nx < e.x + hw && ny > e.y - 0.1 && ny < e.y + e.h + 0.1 && nz > e.z - hw && nz < e.z + hw) {
@@ -835,7 +837,10 @@ export class Projectile extends Entity {
     if (this.root && e.hurt && e !== g.player && !e.isBoss) { e.staggerT = Math.max(e.staggerT || 0, 1.6); for (let k = 0; k < 6; k++) g.particles.add({ x: e.x + (Math.random() - 0.5), y: e.y + 0.1, z: e.z + (Math.random() - 0.5), vx: 0, vy: 1.5, vz: 0, size: 0.1, r: 0.35, g: 0.6, b: 0.2, a: 1, a0: 1, fade: true, layer: -3, life: 0.8, light: 1 }); }
     const dir = [this.vx, this.vy, this.vz];
     const l = Math.hypot(...dir) || 1;
-    if (e === g.player) {
+    if (e.isPlayer && !this.owner.isPlayer && this.owner !== g.player) {
+      const { dmg, owner, kind } = this;
+      g.net.as(e, () => { if (e.damage(dmg, 'mob', false, owner)) { e.knockX = dir[0] / l * 3; e.knockZ = dir[2] / l * 3; if (kind === 'ice') e.effects.slow = 4; if (kind === 'fire') e.fireTime = 4; } });
+    } else if (e === g.player) {
       if (g.player.damage(this.dmg, 'mob', false, this.owner)) {
         g.player.knockX = this.vx / l * 3; g.player.knockZ = this.vz / l * 3;
         if (this.kind === 'ice') g.player.effects.slow = 4;
@@ -1050,16 +1055,17 @@ export class MobSystem {
   update(dt) {
     const g = this.game, p = g.player, w = g.world;
     if (!p) return;
+    const near = (e) => (g.net ? g.net.nearDist(e.x, e.y, e.z) : e.distTo(p.x, p.y, p.z));
     // despawn
     for (const e of g.entities.list) {
       if (e.type !== 'mob' || e.dead || e.persistent || e.def.giant) continue; // giants decide for themselves when to leave
-      const d = e.distTo(p.x, p.y, p.z);
+      const d = near(e);
       if (d > 96 || (d > 40 && Math.random() < dt * 0.02)) e.dead = true;
       if (e.def.burnsInDay && g.isDay && d > 32 && Math.random() < dt * 0.05) e.dead = true;
-      if (g.settings.difficulty === 'peaceful' && e.def.type === 'hostile') { e.dead = true; g.particles.poof(e.x, e.y, e.z, 6); }
+      if (g.difficulty === 'peaceful' && e.def.type === 'hostile') { e.dead = true; g.particles.poof(e.x, e.y, e.z, 6); }
     }
     // separation
-    const mobs = g.entities.list.filter(e => e.type === 'mob' && !e.dead && e.distTo(p.x, p.y, p.z) < 48);
+    const mobs = g.entities.list.filter(e => e.type === 'mob' && !e.dead && near(e) < 48);
     for (let i = 0; i < mobs.length; i++) for (let j = i + 1; j < mobs.length; j++) {
       const a = mobs[i], b = mobs[j];
       const dx = b.x - a.x, dz = b.z - a.z, min = a.hw + b.hw;
@@ -1067,28 +1073,21 @@ export class MobSystem {
       const d = Math.hypot(dx, dz) || 0.01;
       if (d < min) { const push = (min - d) * 2 * dt; a.vx -= dx / d * push * 4; a.vz -= dz / d * push * 4; b.vx += dx / d * push * 4; b.vz += dz / d * push * 4; }
     }
-    if (p.creative && !g.spawnInCreative) return;
-    // hostile spawning
-    this.spawnT -= dt;
-    if (this.spawnT <= 0) {
-      this.spawnT = 1;
-      const hostiles = mobs.filter(e => e.def.type === 'hostile').length;
-      if (hostiles < 14) for (let k = 0; k < 4; k++) this.trySpawnHostile();
-    }
-    this.animalT -= dt;
-    if (this.animalT <= 0) {
-      this.animalT = 15;
-      const animals = g.entities.list.filter(e => e.type === 'mob' && e.def.type === 'animal' && e.distTo(p.x, p.y, p.z) < 80).length;
-      if (animals < 12) this.trySpawnAnimal();
-    }
-    this.waterT -= dt;
-    if (this.waterT <= 0) {
-      this.waterT = 3;
-      const fish = mobs.filter(e => e.def.aquatic).length;
-      if (fish < 8) this.trySpawnWater();
-      const bats = mobs.filter(e => e.kind === 'bat').length;
-      if (bats < 3 && Math.random() < 0.3) this.trySpawnBat();
-    }
+    // spawning, around each player in turn
+    const due = (k, every) => { this[k] -= dt; if (this[k] > 0) return false; this[k] = every; return true; };
+    const hostile = due('spawnT', 1), animal = due('animalT', 15), water = due('waterT', 3);
+    if (!hostile && !animal && !water) return;
+    const around = (p) => {
+      if (p.creative && !g.spawnInCreative) return;
+      const mine = g.net ? mobs.filter(e => e.distTo(p.x, p.y, p.z) < 48) : mobs;
+      if (hostile && mine.filter(e => e.def.type === 'hostile').length < 14) for (let k = 0; k < 4; k++) this.trySpawnHostile();
+      if (animal && g.entities.list.filter(e => e.type === 'mob' && e.def.type === 'animal' && e.distTo(p.x, p.y, p.z) < 80).length < 12) this.trySpawnAnimal();
+      if (water) {
+        if (mine.filter(e => e.def.aquatic).length < 8) this.trySpawnWater();
+        if (mine.filter(e => e.kind === 'bat').length < 3 && Math.random() < 0.3) this.trySpawnBat();
+      }
+    };
+    if (g.net) g.net.eachPlayer(around); else around(p);
   }
 
   randomSpot(minD, maxD) {
@@ -1115,7 +1114,7 @@ export class MobSystem {
         const b = w.getBlock(Math.floor(x), ty - 1, Math.floor(z)), a1 = w.getBlock(Math.floor(x), ty, Math.floor(z)), a2 = w.getBlock(Math.floor(x), ty + 1, Math.floor(z));
         if (b && BLOCKS[b].solid && !a1 && !a2) {
           const l = w.getLight(Math.floor(x), ty, Math.floor(z));
-          if ((l >> 4) < 4 && (l & 15) < 4 && g.settings.difficulty !== 'peaceful') { y = ty; table = CAVE_SPAWNS; }
+          if ((l >> 4) < 4 && (l & 15) < 4 && g.difficulty !== 'peaceful') { y = ty; table = CAVE_SPAWNS; }
           break;
         }
       }
@@ -1125,13 +1124,13 @@ export class MobSystem {
       const below = w.getBlock(Math.floor(x), surface - 1, Math.floor(z));
       if (IS_LIQUID[below] && biome !== BIOME.SWAMP) return;
       const stormDark = g.weather.storm > 0.6 && Math.random() < 0.3;
-      if (g.settings.difficulty === 'peaceful') return;
+      if (g.difficulty === 'peaceful') return;
       if (night || stormDark) table = NIGHT_SPAWNS[biome] || NIGHT_SPAWNS.default;
       else if (DAY_SPAWNS[biome] && Math.random() < 0.15) table = DAY_SPAWNS[biome];
       y = surface;
     }
     if (!table || y < 0) return;
-    if (Math.hypot(x - p.x, y - p.y, z - p.z) < 20) return;
+    if (Math.hypot(x - p.x, y - p.y, z - p.z) < 20 || (g.net && g.net.nearDist(x, y, z) < 20)) return;
     const pick = weighted(table);
     if (!pick) return;
     const [kind, , mn, mx] = pick;

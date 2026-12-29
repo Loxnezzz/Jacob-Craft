@@ -318,3 +318,22 @@ body.gunHud #captions { bottom: 150px; }
 #planeHud .thr, #planeHud .hp { position: relative; width: 12px; height: 48px; background: rgba(255, 255, 255, 0.14); }
 #planeHud i { position: absolute; left: 0; right: 0; bottom: 0; background: #ffc84a; }
 #planeHud .hp i { background: #6fd06a; }
+
+/* ---------- multiplayer ---------- */
+#nameTags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#nameTags div { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; color: #fff; background: rgba(0, 0, 0, 0.42); padding: 0 6px 2px; font-family: var(--font-ui); line-height: 1.1; }
+.dialog.mp { gap: 8px; }
+.dialog.mp .wlist { min-height: 86px; max-height: 26vh; }
+.dialog.mp .w { cursor: default; }
+.dialog.mp .w .btn { flex: 0 0 auto; min-width: 100px; }
+.dialog.mp p b { color: #ffe070; font-weight: normal; }
+.dialog.mp .mpName { flex-direction: row; align-items: center; gap: 10px; }
+.dialog.mp .mpName input { flex: 1; min-width: 0; }
+.dialog.mp .mpHead { color: #ffe070; }
+.dialog.mp .mpCheck { flex-direction: row; align-items: flex-start; gap: 8px; font-size: 18px; line-height: 19px; cursor: pointer; }
+.dialog.mp .mpCheck input { flex: none; width: 17px; height: 17px; margin: 1px 0 0; }
+.dialog.mp .mpRules { display: flex; flex-wrap: wrap; gap: 4px 22px; }
+.dialog.mp .mpCode { width: 100%; box-sizing: border-box; resize: none; font: 14px/17px monospace; background: #000; color: #9fe89f; border: 2px solid #6a6a7a; padding: 6px 8px; word-break: break-all; }
+.dialog.mp .mpStep { display: flex; flex-direction: column; gap: 6px; }
+.dialog.mp .mpNote { min-height: 22px; color: #ffcf80; }
+.mpGoesOn { margin: -6px 0 6px; font-size: 18px; color: #ccc; text-align: center; }

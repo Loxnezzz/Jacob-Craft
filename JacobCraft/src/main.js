@@ -13,6 +13,7 @@ import { World } from './world/world.js';
 import { computeSkyLighting } from './gfx/sky.js';
 import { hashString } from './core/noise.js';
 import { installExtensions } from './game/extensions.js';
+import { Multiplayer } from './ui/multiplayer.js';
 import { DEFAULT_BINDS } from './game/input.js';
 import { PerfKeeper, suggestGraphics } from './game/perf.js';
 
@@ -28,7 +29,7 @@ const DEFAULT_SETTINGS = {
 class App {
   constructor() {
     this.settings = Object.assign({}, DEFAULT_SETTINGS);
-    try { Object.assign(this.settings, JSON.parse(localStorage.getItem('jc_settings') || '{}')); } catch (e) { /* ignore */ }
+    try { Object.assign(this.settings, JSON.parse(localStorage.getItem('jc_settings') || '{}'), JSON.parse(sessionStorage.getItem('jc_me') || '{}')); } catch (e) { /* ignore */ }
     this.mode = 'boot';
     this.last = performance.now();
   }
@@ -69,6 +70,7 @@ class App {
     this.game.onChatClose = () => { if (this.mode === 'game') this.input.lock(); };
     installExtensions(this.game);
     this.perf = new PerfKeeper(this);
+    this.mp = new Multiplayer(this);
     this.ui.setHudVisible(false);
 
     this.input.onLockChange = (locked) => {
@@ -94,7 +96,11 @@ class App {
     this.loop();
   }
 
-  saveSettings() { localStorage.setItem('jc_settings', JSON.stringify(this.settings)); }
+  // two tabs share the saved settings, but each remembers who is playing in it
+  saveSettings() {
+    localStorage.setItem('jc_settings', JSON.stringify(this.settings));
+    try { sessionStorage.setItem('jc_me', JSON.stringify({ playerName: this.settings.playerName, look: this.settings.look })); } catch (e) { /* storage off */ }
+  }
   applySettings(changed) {
     const S = this.settings;
     if (this.renderer.quality !== S.quality) this.renderer.setQuality(S.quality);
@@ -205,17 +211,28 @@ class App {
   }
 
   async playWorld(meta) {
-    this.audio.init();
-    if (this.settings.displayMode !== 'windowed' && !document.fullscreenElement) this.applyDisplayMode();
     this.menus.loading('Generating terrain…');
     this.stopMenuWorld();
+    if (await this.enterWorld(meta, null) && this.hostNext) { this.hostNext = false; this.mp.host(); }
+  }
+  // play in a friend's world: say hello, then build it here from its seed and whatever has been changed since
+  async joinWorld(net, me) {
+    let h; try { h = await net.connect(me); } catch (e) { this.menus.message('Could not join', e.message, () => this.mp.title()); return; }
+    this.stopMenuWorld();
+    this.menus.loading('Building terrain…');
+    await this.enterWorld({ id: null, name: h.world, seed: h.seed >>> 0, seedText: String(h.seedText).slice(0, 60), gamemode: h.gamemode, player: h.player, spawn: h.spawn, dayTime: h.time && h.time.t, day: h.time && h.time.d }, net);
+  }
+  async enterWorld(meta, net) {
+    this.audio.init();
+    if (this.settings.displayMode !== 'windowed' && !document.fullscreenElement) this.applyDisplayMode();
     this.mode = 'loading';
     try {
-      await this.game.startWorld(meta, (f, n) => this.menus.setLoading(f, `Building terrain… (${n} chunks)`));
+      await this.game.startWorld(meta, (f, n) => this.menus.setLoading(f, `Building terrain… (${n} chunks)`), net);
     } catch (e) {
+      if (e.message === 'left') return false;
       console.error(e);
       this.menus.setLoading(0, 'Failed to load world: ' + e.message);
-      return;
+      return false;
     }
     this.menus.clear();
     this.mode = 'game';
@@ -224,6 +241,21 @@ class App {
     this.perf.reset();
     if (this.picked) { this.picked = false; this.ui.toast('Chromebook graphics on', 'Picked to keep the game smooth. You can change it in Settings, Video.'); }
     this.input.lock();
+    return true;
+  }
+  // the connection to the host ended
+  kicked(why) {
+    if (this.mode === 'menu') return;
+    this.leaveGame();
+    this.menus.message('Back to the title screen', why, () => this.menus.title());
+  }
+  leaveGame() {
+    this.ui.closeChat();
+    this.ui.closeScreen(true);
+    this.game.stopWorld();
+    this.ui.setHudVisible(false);
+    this.input.unlock();
+    this.startMenuWorld();
   }
 
   pause() {
@@ -245,30 +277,30 @@ class App {
   }
   async quitToTitle() {
     this.menus.loading('Saving world…');
+    await this.mp.stop('The host closed the world.');
     await this.game.saveWorld(true).catch(e => console.warn(e));
-    this.ui.closeScreen(true);
-    this.game.stopWorld();
-    this.ui.setHudVisible(false);
-    this.input.unlock();
-    this.startMenuWorld();
+    this.leaveGame();
     this.menus.title();
   }
 
   // ---------------- loop ----------------
   loop() {
     let lastRaf = 0;
-    const tick = () => {
+    const tick = this.tick = () => {
       const now = performance.now();
       const dt = Math.min(0.1, (now - this.last) / 1000);
       this.rawDt = (now - this.last) / 1000; this.last = now;
       try { this.frame(dt); } catch (e) { console.error(e); }
       this.input.endFrame();
     };
-    const raf = () => { lastRaf = performance.now(); tick(); requestAnimationFrame(raf); };
+    const raf = () => { this.lastRaf = lastRaf = performance.now(); tick(); requestAnimationFrame(raf); };
     requestAnimationFrame(raf);
     // fallback when rAF is throttled (hidden preview panes)
     setInterval(() => { if (performance.now() - lastRaf > 250) tick(); }, 33);
   }
+
+  // friends are still playing when this tab is hidden and the browser has stopped drawing it
+  backgroundTick() { const now = performance.now(); if (this.mode === 'game' && now - (this.lastRaf || 0) > 250 && now - this.last > 40) this.tick(); }
 
   frame(dt) {
     this.fpsAcc = (this.fpsAcc || 0) + dt; this.fpsN = (this.fpsN || 0) + 1;
@@ -280,9 +312,10 @@ class App {
     if (this.mode === 'game') {
       const g = this.game;
       g.update(dt);
-      g.render(dt);
+      if (!(g.net && document.hidden)) g.render(dt);
       if (g.state === 'playing') this.perf.frame(this.rawDt);
       this.ui.updateHUD(dt);
+      if (g.net) g.net.labels();
       this.ui.setFPS(`${Math.round(this.fps || 0)} fps`, this.settings.showFps);
       if (this.ui.showDebug) this.ui.setDebug(this.debugText());
     }

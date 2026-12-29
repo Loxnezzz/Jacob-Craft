@@ -319,7 +319,7 @@ export class Player {
     if (this.effects.fireres && (cause === 'fire' || cause === 'lava')) return false;
     let dmg = amount;
     if ((cause === 'fire' || cause === 'lava') && ((this.blessings || []).includes('volcanic_behemoth') || this.armor.slots.some(s => s && ITEMS[s.id].armor && ITEMS[s.id].armor.emberHalf))) dmg *= 0.5;
-    if (cause === 'mob' || cause === 'explosion') dmg *= ({ peaceful: 0.5, easy: 0.6, normal: 1, hard: 1.4 })[this.game.settings.difficulty] ?? 1;
+    if (cause === 'mob' || cause === 'explosion') dmg *= ({ peaceful: 0.5, easy: 0.6, normal: 1, hard: 1.4 })[this.game.difficulty] ?? 1;
     if (cause === 'fall') dmg *= 1 - Math.min(0.6, enchLevel(this.armor.slots[3], 'feather') * 0.15);
     if (!bypassArmor && cause !== 'fall') {
       const pts = this.armorPoints();

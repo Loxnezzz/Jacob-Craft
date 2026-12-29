@@ -3,7 +3,7 @@ import { Entity } from './entities.js';
 import { BLOCKS, B } from '../world/blocks.js';
 import { ITEMS } from './items.js';
 import { smeltResult } from './recipes.js';
-import { mat4 } from '../core/math.js';
+import { CampfireFood } from './tiles.js';
 
 // invisible seat the player rides while sitting
 class Seat extends Entity {
@@ -30,26 +30,6 @@ class Seat extends Entity {
     p.riding = null; this.rider = null;
     p.y = this.block[1] + 1.05;
     this.dead = true;
-  }
-}
-
-// food sizzling on a campfire
-class CampfireFood extends Entity {
-  constructor(game, tile) { super(game, tile.x + 0.5, tile.y + 0.4, tile.z + 0.5); this.type = 'decor'; this.tile = tile; }
-  update() { if (!this.tile.inv.slots.some(Boolean) || this.game.tiles.get(this.tile.x + ',' + this.tile.y + ',' + this.tile.z) !== this.tile) { this.dead = true; this.tile.disp = null; } }
-  render(er, F, list) {
-    const t = this.tile;
-    const l = this.game.world.getLight(t.x, t.y + 1, t.z);
-    t.inv.slots.forEach((s, i) => {
-      if (!s) return;
-      const M = mat4.create();
-      const ox = [0.28, 0.72, 0.28, 0.72][i], oz = [0.28, 0.28, 0.72, 0.72][i];
-      mat4.translate(M, M, t.x + ox - F.camPos[0], t.y + 0.36 - F.camPos[1], t.z + oz - F.camPos[2]);
-      mat4.rotateY(M, M, i * 1.57 + 0.4);
-      mat4.rotateX(M, M, -Math.PI / 2);
-      mat4.scale(M, M, 0.36, 0.36, 0.36);
-      list.push([s.id, M, [(l >> 4) / 15, Math.max(0.8, (l & 15) / 15), 0, 0]]);
-    });
   }
 }
 
@@ -89,6 +69,11 @@ export function installFurniture(game) {
     for (const [, t] of game.tiles) {
       if (t.type !== 'campfire' || !game.world.isLoaded(t.x, t.z)) continue;
       if (game.world.getBlock(t.x, t.y, t.z) !== B.campfire) continue;
+      if (t.leased) { // cooking on the host's computer: only the smoke is made here
+        const n = t.inv.slots.filter(Boolean).length;
+        if (Math.random() < dt * 1.5 * n) game.particles.smoke(t.x + 0.5, t.y + 0.6, t.z + 0.5, 1, 0.6);
+        continue;
+      }
       t.cookT = t.cookT || [0, 0, 0, 0];
       let any = false;
       for (let i = 0; i < 4; i++) {
