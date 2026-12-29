@@ -17,6 +17,7 @@ const MAT = {
   ember: [[1.0, 0.55, 0.12], [0.9, 0.25, 0.05], false, 4],
   stone: [[0.62, 0.58, 0.5], [0.42, 0.4, 0.36], false, 0],
   sand: [[0.86, 0.74, 0.5], [0.66, 0.54, 0.34], false, 0],
+  reef: [[0.35, 0.85, 0.8], [0.95, 0.5, 0.62], false, 0.8],
   bone: [[0.9, 0.88, 0.8], [0.7, 0.68, 0.6], false, 0],
 };
 const KIND_MAT = {
@@ -159,7 +160,8 @@ export function installFeedback(game) {
 
 // ---------------------------------------------------------------- sound captions (accessibility)
 const CAPTIONS = {
-  explode: 'Explosion', gunshot: 'Gunshot', blunderbuss: 'Blunderbuss blast', fuse: 'Fuse hisses', hurt: 'You are hurt', death: 'You died',
+  explode: 'Explosion', gunshot: 'Gunshot', rifle: 'Automatic fire', rifle_reef: 'Automatic fire', rocket_launch: 'Rocket launched', rocket_fly: 'Rocket whistles', mag_out: 'Reloading',
+  kaiju_roar: 'Reefmaw roars', kaiju_call: 'Reefmaw bellows', kaiju_hurt: 'Reefmaw howls in pain', kaiju_step: 'Giant footsteps', kaiju_slam: 'The ground shatters', kaiju_charge: 'The lure hums', kaiju_beam: 'Lure beam', tide_horn: 'Tide Horn', timber: 'Trees splinter', blunderbuss: 'Blunderbuss blast', fuse: 'Fuse hisses', hurt: 'You are hurt', death: 'You died',
   bow: 'Bow fires', crossbow_fire: 'Crossbow fires', arrow_hit: 'Arrow hits', hit: 'Something is hit', crit: 'Critical hit', roar: 'Roar', thunder: 'Thunder',
   door_open: 'Door opens', door_close: 'Door closes', chest_open: 'Chest opens', splash: 'Splash', ignite: 'Fire ignites', levelup: 'Level up',
   break_tool: 'Tool breaks', magic: 'Magic shimmers', enchant: 'Runes glow', brew_done: 'Potion bubbles', xp: 'Experience gained', sizzle: 'Food sizzles',

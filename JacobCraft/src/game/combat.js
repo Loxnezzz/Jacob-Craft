@@ -11,7 +11,7 @@ const LOAD_TIME = { crossbow: 1.1, pistol: 1.5, blunderbuss: 2.1 };
 function rnd(a, b) { return a + Math.random() * (b - a); }
 function norm(v) { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
 // random direction inside a cone around d
-function jitter(d, spread) {
+export function jitter(d, spread) {
   if (!spread) return d;
   const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * spread;
   // build a basis around d
@@ -397,21 +397,24 @@ export function installCombat(game) {
     const targets = [p, ...g.entities.list];
     for (const e of targets) {
       if (!e || e.dead || e === opts.source) continue;
-      const ex = e.x, ey = e.y + (e.h || 1.8) * 0.5, ez = e.z;
+      // giants are measured from their nearest side, not their distant middle
+      const big = e.type === 'mob' && e.h > 4, near = (v, a, b) => Math.max(a, Math.min(b, v));
+      const ex = big ? near(x, e.x - e.hw, e.x + e.hw) : e.x, ey = big ? near(y, e.y, e.y + e.h) : e.y + (e.h || 1.8) * 0.5, ez = big ? near(z, e.z - e.hw, e.z + e.hw) : e.z;
       const d = Math.hypot(ex - x, ey - y, ez - z);
       if (d > reach) continue;
       const impact = (1 - d / reach);
       const dir = norm([ex - x, ey - y + 0.4, ez - z]);
       if (e === p) {
         if (p.creative) continue;
-        const dmg = Math.round((impact * impact + impact) / 2 * 7 * power + 1);
+        const shell = p.blessings && p.blessings.includes('reefmaw') ? 0.5 : 1;
+        const dmg = Math.round(((impact * impact + impact) / 2 * 7 * power + 1) * shell);
         if (p.damage(dmg * (p.effects.resist ? 0.6 : 1), 'explosion', false, opts.source || null)) { /* hurt feedback handled by player */ }
         p.knockX += dir[0] * impact * 18; p.knockZ += dir[2] * impact * 18; p.vy = Math.max(p.vy, dir[1] * impact * 14 + 3 * impact);
       } else if (e.type === 'mob' && e.hurt) {
-        const dmg = (impact * impact + impact) / 2 * 7 * power + 1;
+        const dmg = ((impact * impact + impact) / 2 * 7 * power + 1) * (opts.mobMul || 1);
         e.hurtT = 0;
-        e.hurt(dmg, { type: 'explosion', dir, knock: impact * 2.4 });
-        e.vy = Math.max(e.vy, impact * 10);
+        e.hurt(dmg, { type: 'explosion', dir, knock: impact * 2.4, entity: opts.owner });
+        if (!e.isBoss) e.vy = Math.max(e.vy, impact * 10);
       } else if (e.type === 'item' || e.type === 'spear') {
         e.vx += dir[0] * impact * 12; e.vy += dir[1] * impact * 10 + 3; e.vz += dir[2] * impact * 12;
       } else if (e.type === 'tnt') {
@@ -428,6 +431,14 @@ export function installCombat(game) {
       g.particles.add({ x: x + v[0] * 0.8, y: y + v[1] * 0.8, z: z + v[2] * 0.8, vx: v[0] * sp, vy: v[1] * sp + 1, vz: v[2] * sp, size: sz, size0: sz, grow: 3.2, r: dark, g: dark * 0.95, b: dark * 0.9, a: 0.75, a0: 0.75, fade: true, layer: -1, life: rnd(3.5, 6.5), drag: 2.2, grav: -0.3, light: L, lightUpd: false });
     }
     for (let k = 0; k < 30; k++) g.particles.add({ x, y, z, vx: rnd(-9, 9), vy: rnd(2, 11), vz: rnd(-9, 9), size: 0.05, r: 1, g: 0.65, b: 0.2, a: 1, a0: 1, fade: true, layer: -2, life: rnd(0.6, 1.4), emis: 6, add: true, grav: 16, drag: 0.6 });
+    // a hot core, a shock ring racing along the ground, and tall streamers of sparks
+    for (let k = 0; k < 7; k++) { const sz = rnd(1.4, 2.4) * power / 4; g.particles.add({ x: x + rnd(-0.4, 0.4), y: y + rnd(0, 0.8), z: z + rnd(-0.4, 0.4), vx: rnd(-1, 1), vy: rnd(0.5, 2.5), vz: rnd(-1, 1), size: sz, size0: sz, grow: 1.1, r: 1, g: rnd(0.75, 0.92), b: 0.5, a: 1, a0: 1, fade: true, layer: -1, life: rnd(0.1, 0.22), emis: 11, add: true, drag: 3 }); }
+    const ringN = Math.round(22 + power * 6);
+    for (let k = 0; k < ringN; k++) {
+      const a = k / ringN * Math.PI * 2 + rnd(-0.05, 0.05), sp = power * rnd(4.2, 5.4);
+      g.particles.add({ x: x + Math.cos(a) * 0.8, y: y + 0.15, z: z + Math.sin(a) * 0.8, vx: Math.cos(a) * sp, vy: rnd(0.2, 1.2), vz: Math.sin(a) * sp, size: 0.4, size0: 0.4, grow: 2.6, r: 0.74, g: 0.69, b: 0.6, a: 0.45, a0: 0.45, fade: true, layer: -1, life: rnd(0.6, 1), drag: 3.2, light: L });
+    }
+    for (let k = 0; k < 14; k++) { const a = rnd(0, 6.283), s = rnd(3, 9); g.particles.add({ x, y: y + 0.3, z, vx: Math.cos(a) * s, vy: rnd(8, 17), vz: Math.sin(a) * s, size: 0.09, size0: 0.09, grow: -0.6, r: 1, g: 0.5, b: 0.14, a: 1, a0: 1, fade: true, layer: -2, life: rnd(1.1, 2.1), emis: 7, add: true, grav: 13, drag: 0.35 }); }
     // block debris using the destroyed blocks' textures
     for (let k = 0; k < Math.min(40, destroyed.length * 2); k++) {
       const b = destroyed[(Math.random() * destroyed.length) | 0];

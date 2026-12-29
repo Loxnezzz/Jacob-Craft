@@ -5,7 +5,7 @@ import { texLayer } from '../world/blocks.js';
 
 const SPLASHES = [
   'Now with weather!', 'Mammoth-sized!', 'Ray traced-ish!', 'Mind the Frost Wyrm!', 'Made of blocks!', 'Also try fishing!',
-  'Dragons are real!', 'Sunsets included!', '100% original creatures!', 'Watch out for lightning!', 'Village life!',
+  'Dragons are real!', 'Beware the Tide Horn!', 'Now with rockets!', 'Something big is coming!', 'Sunsets included!', '100% original creatures!', 'Watch out for lightning!', 'Village life!',
   'Ancient forests await!', 'Hello, Jacob!', 'Volumetric clouds!', 'Lava glows!', 'Wizards know things!', 'Dig straight down? No!',
 ];
 
@@ -70,6 +70,9 @@ export function makeLogo(texData, text = 'JACOB CRAFT') {
 }
 
 const WHATS_NEW = [
+  ['Modern Firearms', 'The full-auto Ironstorm AR and the Skybreaker RPG. Left click fires, right click aims, R reloads. Type /kit in chat to try them.'],
+  ['Kaiju', 'Blow the Tide Horn under open sky and face Reefmaw, the Walking Reef: twenty blocks of coral, claws and lure-light. Shoot the lure!'],
+  ['Sound', 'Rebuilt gunfire, explosions, creature voices, footsteps and impacts, with muffled distance and rolling echoes.'],
   ['Weapons', 'Crossbows, throwable spears, daggers, maces and fully reworked bows with real draw animations and arrow physics.'],
   ['Flintlocks', 'The Emberlock Pistol and Thunder Blunderbuss — loud, smoky, and fed with Iron Shot and Gunpowder.'],
   ['Gunpowder & TNT', 'Mine Brimstone and Niter, mix your own Gunpowder, and blow things up (responsibly).'],
@@ -140,7 +143,7 @@ export class Menus {
       const info = el('div', '', row);
       el('div', 'nm', info, escapeHtml(w.name));
       el('div', 'meta', info, `${w.gamemode === 'creative' ? 'Creative' : 'Survival'} · seed ${escapeHtml(String(w.seedText))} · ${w.lastPlayed ? new Date(w.lastPlayed).toLocaleString() : 'new'}`);
-      row.onclick = () => { [...list.children].forEach(c => c.classList.remove('sel')); row.classList.add('sel'); sel = w; play.disabled = false; del.disabled = false; };
+      row.onclick = () => { [...list.children].forEach(c => c.classList.remove('sel')); row.classList.add('sel'); if (sel !== w) calm(); sel = w; play.disabled = false; del.disabled = false; };
       row.ondblclick = () => this.app.playWorld(w);
     }
     const btns = el('div', 'btns', d);
@@ -149,9 +152,13 @@ export class Menus {
     el('button', 'btn', btns, 'Create New World').onclick = () => this.create();
     const btns2 = el('div', 'btns', d);
     const del = el('button', 'btn danger', btns2, 'Delete'); del.disabled = true;
+    let armed = null, disarm = 0;
+    const calm = () => { armed = null; clearTimeout(disarm); del.textContent = 'Delete'; };
     del.onclick = async () => {
       if (!sel) return;
-      if (!confirm(`Delete "${sel.name}" forever? This cannot be undone.`)) return;
+      // ask on the button itself: browser pop-ups are blocked when the game runs inside another page
+      if (armed !== sel) { armed = sel; del.textContent = `Really delete "${sel.name}" forever?`; clearTimeout(disarm); disarm = setTimeout(calm, 4000); return; }
+      clearTimeout(disarm);
       await this.app.db.deleteWorld(sel.id);
       this.worlds();
     };
@@ -241,7 +248,7 @@ export class Menus {
       range('Mouse Sensitivity', 'sensitivity', 0.2, 3, 0.05, pct);
       toggle('Invert Mouse', 'invertY');
       const kb = el('div', 'keybinds', d);
-      const NAMES = { forward: 'Walk Forward', back: 'Walk Backward', left: 'Strafe Left', right: 'Strafe Right', jump: 'Jump / Swim', sneak: 'Sneak', sprint: 'Sprint', inventory: 'Inventory', drop: 'Drop Item', chat: 'Chat', command: 'Command', perspective: 'Camera View', hideHud: 'Hide HUD', debug: 'Debug Info' };
+      const NAMES = { forward: 'Walk Forward', back: 'Walk Backward', left: 'Strafe Left', right: 'Strafe Right', jump: 'Jump / Swim', sneak: 'Sneak', sprint: 'Sprint', inventory: 'Inventory', drop: 'Drop Item', reload: 'Reload Gun', aim: 'Aim (hold)', chat: 'Chat', command: 'Command', perspective: 'Camera View', hideHud: 'Hide HUD', debug: 'Debug Info' };
       const binds = this.app.input.binds;
       const pretty = (c) => c.replace(/^Key/, '').replace(/^Digit/, '').replace('ControlLeft', 'L-Ctrl').replace('ShiftLeft', 'L-Shift').replace('Space', 'Space');
       for (const k in NAMES) {

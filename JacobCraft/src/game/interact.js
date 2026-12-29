@@ -71,6 +71,14 @@ export class Interaction {
     this.updateTarget();
     const t = this.target;
 
+    // ---- modern firearms take over both buttons: left fires, right aims ----
+    const gs = p.held(), gi = gs ? ITEMS[gs.id] : null;
+    if (gi && gi.tool && gi.tool.modern && g.firearms && !(p.riding && p.riding.isDragon)) {
+      this.mining = null; this.eating = null; this.bowDraw = 0;
+      g.firearms.control(dt, input, gs, gi, t);
+      return;
+    }
+
     // ---- left button: attack / mine ----
     if (p.riding && p.riding.isDragon) { this.mining = null; }
     else if (input.btn(0)) {
@@ -289,6 +297,7 @@ export class Interaction {
     if (it.fill === 'water' || it.fill === 'lava') return this.placeLiquid(t, it.fill === 'water' ? B.water : B.lava, held);
     if (it.tool && it.tool.type === 'wand') { g.castSpell && g.castSpell(held); return; }
     if (it.throwable) { g.throwItem && g.throwItem(held); return; }
+    if (it.horn) { g.blowTideHorn && g.blowTideHorn(); this._lastUseWasInteract = true; return; }
     if (it.name === 'oak_boat') { g.placeBoat && g.placeBoat(t, held); return; }
     if (!t || t.type !== 'block') return;
     const tid = t.id;

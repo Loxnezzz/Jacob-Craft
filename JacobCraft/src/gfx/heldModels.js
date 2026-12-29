@@ -10,15 +10,90 @@ const IRON = C('#c4c8d0'), IRON_D = C('#6e737c');
 const GUN = C('#3a4048'), GUN_L = C('#5e6670');
 const BRASS = C('#c89a3a'), BRASS_D = C('#8a6420');
 const STRING = C('#dcd8cc'), LEATHER = C('#6a4024'), FEATHER = C('#ece8e0');
+const RED = C('#ff3a24'), POLY = C('#2b3338'), POLY_L = C('#46525a'), OLIVE = C('#4c5a34'), OLIVE_D = C('#35402a'), WARHEAD = C('#a83224'), WARHEAD_D = C('#741c14');
+const REEF = C('#1d6f72'), REEF_L = C('#4cc7b0'), CORAL = C('#e8708c'), CORAL_D = C('#a83c5c'), COPPER = C('#c06a36'), COPPER_D = C('#8c4622');
 const HEADS = { flint_spear: [C('#55555e'), C('#2e2e34')], iron_spear: [C('#d4d6dc'), C('#8a8e96')] };
 
-// st: { load: 0..1 crank/load progress, loaded: bool }
+// the rocket itself, nose along -Z, tail at the origin (shared by the launcher and the rocket in flight)
+export function rocketModel(z = 0, lit = false) {
+  const out = [];
+  const A = (x0, y0, z0, x1, y1, z1, c, p = PAT.metal, c2 = c, e = 0) => out.push({ t: 0, a: [x0, y0, z0 + z], b: [x1, y1, z1 + z], c, p, c2, e });
+  A(-0.022, -0.022, -0.2, 0.022, 0.022, 0, OLIVE, PAT.metal, OLIVE_D);
+  A(-0.05, -0.05, -0.36, 0.05, 0.05, -0.2, WARHEAD, PAT.metal, WARHEAD_D);
+  A(-0.036, -0.036, -0.43, 0.036, 0.036, -0.36, WARHEAD, PAT.metal, WARHEAD_D);
+  A(-0.018, -0.018, -0.48, 0.018, 0.018, -0.43, BRASS, PAT.metal, BRASS_D);
+  A(-0.07, -0.005, -0.06, 0.07, 0.005, 0.02, IRON_D, PAT.metal);
+  A(-0.005, -0.07, -0.06, 0.005, 0.07, 0.02, IRON_D, PAT.metal);
+  if (lit) A(-0.03, -0.03, 0.02, 0.03, 0.03, 0.16, C('#ffc050'), PAT.glow, C('#ffc050'), 5);
+  return out;
+}
+
+// where each modern gun's sights sit, so aiming can bring them exactly to the centre of the screen
+// (hip: how far the gun is held out, right and down when not aiming)
+export const SIGHTS = { rifle: { y: 0.142, z: -0.40, scale: 1.1, hip: [0.02, -0.02, -0.07] }, launcher: { y: 0.21, z: -0.52, scale: 1.0, hip: [0.1, -0.05, -0.2] } };
+
+// st: { load: 0..1 crank/load progress, loaded: bool, ammo: rounds in the magazine, ads: 0..1 aiming }
 export function heldModel(it, st = {}) {
   if (!it || !it.tool) return null;
   const out = [];
   const A = (x0, y0, z0, x1, y1, z1, c, p = PAT.noise, c2 = c) => out.push({ t: 0, a: [x0, y0, z0], b: [x1, y1, z1], c, p, c2 });
   const L = (p0, p1, w, h, c, p = PAT.noise, c2 = c) => out.push({ t: 1, p0, p1, w, h, c, p, c2 });
+  const glow = (x0, y0, z0, x1, y1, z1, c, e) => out.push({ t: 0, a: [x0, y0, z0], b: [x1, y1, z1], c, p: PAT.glow, c2: c, e });
   const type = it.tool.type;
+  if (type === 'gun' && it.tool.gun === 'rifle') {
+    const R = it.tool.reef;
+    const B1 = R ? REEF : POLY, B2 = R ? REEF_L : POLY_L, M1 = R ? CORAL : COPPER, M2 = R ? CORAL_D : COPPER_D;
+    A(-0.023, 0.03, -0.2, 0.023, 0.093, 0.1, GUN, PAT.metal, GUN_L);          // receiver
+    A(0.0232, 0.056, -0.11, 0.0245, 0.08, -0.03, GUN_L, PAT.metal);           // ejection port
+    A(-0.026, 0.036, -0.46, 0.026, 0.088, -0.2, B1, PAT.stripes, B2);         // handguard
+    A(-0.012, 0.088, -0.45, 0.012, 0.1, 0.08, GUN_L, PAT.metal, GUN);         // top rail
+    A(-0.009, 0.054, -0.62, 0.009, 0.072, -0.46, GUN, PAT.metal, GUN_L);      // barrel
+    A(-0.016, 0.047, -0.69, 0.016, 0.079, -0.62, GUN_L, PAT.metal, GUN);      // muzzle brake
+    A(-0.0165, 0.057, -0.675, 0.0165, 0.069, -0.635, C('#101216'), PAT.flat);
+    L([0, 0.04, 0.005], [0, -0.09, 0.055], 0.034, 0.044, B1, PAT.noise, B2);  // grip
+    A(-0.004, 0.0, -0.065, 0.004, 0.01, 0.0, GUN_L, PAT.metal);               // trigger guard
+    A(-0.003, 0.008, -0.036, 0.003, 0.03, -0.026, IRON_D, PAT.metal);         // trigger
+    // magazine: slides out and a fresh one slides in while reloading
+    const k = st.load || 0;
+    const drop = k <= 0 ? 0 : k < 0.32 ? Math.max(0, (k - 0.12) / 0.2) * 0.34 : k < 0.62 ? Math.max(0, 1 - (k - 0.4) / 0.2) * 0.34 : 0;
+    if (!(k > 0.31 && k < 0.41)) {
+      L([0, 0.034 - drop, -0.12], [0, -0.075 - drop, -0.14], 0.029, 0.062, M1, PAT.metal, M2);
+      L([0, -0.07 - drop, -0.139], [0, -0.15 - drop, -0.172], 0.028, 0.06, M1, PAT.metal, M2);
+    }
+    if (!(st.ads > 0.6)) {
+      A(-0.011, 0.05, 0.1, 0.011, 0.076, 0.24, GUN_L, PAT.metal, GUN);        // stock tube
+      A(-0.02, -0.02, 0.2, 0.02, 0.088, 0.27, B1, PAT.noise, B2);             // butt
+    }
+    // red-dot sight
+    A(-0.017, 0.1, -0.085, 0.017, 0.11, -0.01, GUN, PAT.metal);
+    A(-0.027, 0.11, -0.055, -0.022, 0.172, -0.035, GUN, PAT.metal); A(0.022, 0.11, -0.055, 0.027, 0.172, -0.035, GUN, PAT.metal);
+    A(-0.027, 0.167, -0.055, 0.027, 0.173, -0.035, GUN, PAT.metal);
+    glow(-0.0016, 0.1404, -0.0462, 0.0016, 0.1436, -0.045, R ? C('#5affe0') : RED, 7);
+    if (R) { glow(-0.0268, 0.05, -0.42, -0.0262, 0.058, -0.24, REEF_L, 1.6); glow(0.0262, 0.05, -0.42, 0.0268, 0.058, -0.24, REEF_L, 1.6); A(-0.006, 0.1, 0.02, 0.006, 0.122, 0.05, CORAL, PAT.noise, CORAL_D); }
+    return out;
+  }
+  if (type === 'gun' && it.tool.gun === 'launcher') {
+    const back = st.ads > 0.6 ? 0.2 : 0.4;                                    // the tail rests on the shoulder, out of view, when aiming
+    A(-0.046, 0.055, -0.5, 0.046, 0.147, back, OLIVE, PAT.metal, OLIVE_D);    // tube
+    A(-0.054, 0.068, -0.5, 0.054, 0.134, back, OLIVE, PAT.metal, OLIVE_D);
+    A(-0.06, 0.05, -0.14, 0.06, 0.152, 0.14, WOOD, PAT.bark, WOOD_D);         // heat guard
+    A(-0.064, 0.046, -0.16, 0.064, 0.156, -0.14, BRASS, PAT.metal, BRASS_D); A(-0.064, 0.046, 0.14, 0.064, 0.156, 0.16, BRASS, PAT.metal, BRASS_D);
+    A(-0.062, 0.048, -0.53, 0.062, 0.154, -0.5, GUN, PAT.metal, GUN_L);       // front ring
+    if (back > 0.3) A(-0.066, 0.044, 0.4, 0.066, 0.158, 0.43, GUN, PAT.metal, GUN_L);
+    if (back > 0.3) A(-0.08, 0.03, 0.43, 0.08, 0.172, 0.48, GUN, PAT.metal, GUN_L); // back-blast cone
+    L([0, 0.055, 0.0], [0, -0.09, 0.05], 0.036, 0.046, GUN, PAT.metal, GUN_L); // grip
+    A(-0.004, 0.0, -0.06, 0.004, 0.01, 0.0, GUN_L, PAT.metal); A(-0.003, 0.008, -0.034, 0.003, 0.055, -0.024, IRON_D, PAT.metal);
+    L([0, 0.055, -0.26], [0, -0.06, -0.24], 0.034, 0.04, WOOD, PAT.bark, WOOD_D); // fore grip
+    // ring sight with a glowing front post
+    A(-0.028, 0.147, -0.03, -0.022, 0.24, -0.02, GUN, PAT.metal); A(0.022, 0.147, -0.03, 0.028, 0.24, -0.02, GUN, PAT.metal); A(-0.028, 0.234, -0.03, 0.028, 0.24, -0.02, GUN, PAT.metal);
+    A(-0.003, 0.147, -0.44, 0.003, 0.206, -0.434, GUN, PAT.metal); glow(-0.0036, 0.206, -0.441, 0.0036, 0.214, -0.433, RED, 5);
+    const k = st.load || 0;
+    if (st.ammo > 0 || k > 0.35) {
+      const off = st.ammo > 0 ? 0 : -Math.max(0, 1 - (k - 0.35) / 0.35) * 0.5;
+      for (const b of rocketModel(-0.4 + off)) { b.a[1] += 0.101; b.b[1] += 0.101; out.push(b); }
+    }
+    return out;
+  }
   if (type === 'crossbow') {
     A(-0.024, 0.02, -0.40, 0.024, 0.06, 0.10, WOOD, PAT.bark, WOOD_D);       // stock
     A(-0.009, 0.06, -0.40, 0.009, 0.066, -0.03, WOOD_D);                     // bolt groove
@@ -87,8 +162,10 @@ export function heldModel(it, st = {}) {
 // Push a held model's boxes. H = view-space hand matrix, invView converts view -> camera-relative world.
 export function pushHeldModel(er, boxes, H, invView, light) {
   const tmp = mat4.create();
+  const base = light;
   for (const b of boxes) {
     const M = mat4.create();
+    light = b.e ? [base[0], base[1], base[2], b.e] : base;
     if (b.t === 0) {
       M.set(H);
       mat4.translate(M, M, b.a[0], b.a[1], b.a[2]);

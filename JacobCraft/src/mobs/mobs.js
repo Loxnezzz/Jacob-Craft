@@ -138,8 +138,9 @@ export class Mob extends Entity {
     if (g.hurtFX) g.hurtFX(this, amount, src);
     { const hd = src.dir || (src.entity ? [this.x - src.entity.x, 0, this.z - src.entity.z] : null); if (hd) { const l = Math.hypot(hd[0], hd[2]) || 1; this.hurtDir = [hd[0] / l, hd[2] / l]; } }
     const snd = this.def.sounds.hurt;
-    if (snd) g.audio.mob(snd, this, this.baby ? 1.4 : (this.def.scaleSound || 1));
-    g.audio.play('hit', this);
+    const rapid = src.weapon === 'rifle';
+    if (snd && !(rapid && this.age - (this.cryAt ?? -9) < 0.6)) { this.cryAt = this.age; g.audio.mob(snd, this, this.baby ? 1.4 : (this.def.scaleSound || 1)); }
+    g.audio.play(rapid ? 'hit_pierce' : 'hit', this);
     const attacker = src.entity;
     if (src.dir || attacker) {
       let dx, dz;
@@ -1048,7 +1049,7 @@ export class MobSystem {
     if (!p) return;
     // despawn
     for (const e of g.entities.list) {
-      if (e.type !== 'mob' || e.dead || e.persistent) continue;
+      if (e.type !== 'mob' || e.dead || e.persistent || e.def.giant) continue; // giants decide for themselves when to leave
       const d = e.distTo(p.x, p.y, p.z);
       if (d > 96 || (d > 40 && Math.random() < dt * 0.02)) e.dead = true;
       if (e.def.burnsInDay && g.isDay && d > 32 && Math.random() < dt * 0.05) e.dead = true;

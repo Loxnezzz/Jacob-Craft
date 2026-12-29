@@ -307,7 +307,7 @@ export class UI {
   getStack(ref) {
     if (ref.kind === 'craftOut') return this.craftResult ? { id: this.craftResult.result, count: this.craftResult.count, dmg: 0 } : null;
     if (ref.kind === 'creative') return { id: ref.id, count: maxStack(ref.id), dmg: 0 };
-    return ref.inv.slots[ref.i];
+    return ref.inv ? ref.inv.slots[ref.i] : null; // the creative trash slot has no inventory behind it
   }
 
   refreshSlots() {
@@ -337,6 +337,7 @@ export class UI {
     if (it.armor) html += `<div class="sub">+${it.armor.pts} armor · ${it.armor.dur - (s.dmg || 0)} / ${it.armor.dur}</div>`;
     if (it.food) html += `<div class="sub">Restores ${it.food[0] / 2} hunger</div>`;
     if (s.ench && this.g.enchantNames) for (const line of this.g.enchantNames(s.ench)) html += `<div class="ench">${line}</div>`;
+    if (it.tool && it.tool.modern) html += `<div class="sub" style="color:#ffd27a">Magazine: ${s.ammo ?? it.tool.mag} / ${it.tool.mag} · uses ${ITEMS[I[it.tool.ammo]].label}</div>`;
     if (s.loaded) html += `<div class="sub" style="color:#ffd27a">Loaded</div>`;
     if (it.potion && this.g.potionInfo) { const pi = this.g.potionInfo(it.potion); if (pi) html += `<div class="sub" style="color:${pi.color}">${pi.text}</div>`; }
     if (it.desc) html += `<div class="sub desc">${it.desc}</div>`;

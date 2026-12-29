@@ -204,6 +204,75 @@ const ART = {
       return null;
     });
   },
+  rifle(s, pal, it) {
+    const g = PAL.gunmetal, a = it.pal ? pal : PAL.copper, w = it.pal ? pal : PAL.gunmetal;
+    frame(s, 8, 8, (u, v) => {
+      if (u > 7.4 && u < 9.2 && Math.abs(v) < 0.95) return g[3];                             // muzzle brake
+      if (u > 4.2 && u <= 7.4 && Math.abs(v) < 0.55) return g[2];                            // barrel
+      if (u > 0.2 && u <= 4.4 && Math.abs(v) < 1.35) return v > 0.4 ? w[3] : (Math.round(u * 1.2) & 1) ? w[1] : w[2]; // handguard
+      if (u > -4 && u <= 0.2 && Math.abs(v) < 1.6) return v > 0.7 ? g[4] : g[2];             // receiver
+      if (u > -2.4 && u < -0.4 && v >= 1.6 && v < 3) return v > 2.3 ? a[3] : g[1];           // optic
+      const mc = -0.4 - (v + 1.6) * -0.16;                                                    // curved magazine
+      if (v <= -1.6 && v > -5.8 && Math.abs(u - mc - 0.3) < 1.05) return u - mc > 0.5 ? a[2] : a[1];
+      const gc = -3.4 + (v + 1.6) * 0.3;                                                      // grip
+      if (v <= -1.6 && v > -4.8 && Math.abs(u - gc) < 0.8) return g[1];
+      if (u > -7 && u <= -4 && Math.abs(v + 0.1) < 0.75) return g[3];                        // stock tube
+      if (u > -9.4 && u <= -7 && v < 1.4 && v > -2.8) return u < -8.5 ? g[0] : w[2];         // butt
+      return null;
+    });
+  },
+  launcher(s) {
+    const g = PAL.gunmetal, o = PAL.elder, w = PAL.wood, r = PAL.raw_red;
+    frame(s, 8, 8, (u, v) => {
+      if (u > 4.8 && u < 9.6 && Math.abs(v) < 2.1 - Math.abs(u - 6.2) * 0.62) return v > 0.4 ? r[3] : r[2]; // warhead
+      if (u > -7.6 && u <= 5.2 && Math.abs(v) < 1.25) {
+        if (u > -2.2 && u < 2) return (Math.round(u) & 1) ? w[2] : w[3];                      // heat guard
+        return v > 0.35 ? o[2] : o[0];                                                        // tube
+      }
+      if (u <= -7.6 && u > -10 && Math.abs(v) < 1.3 + (-7.6 - u) * 0.5) return g[2];         // back-blast cone
+      if (v <= -1.2 && v > -4.6 && Math.abs(u + 1.6) < 0.8) return g[1];                     // grip
+      if (v <= -1.2 && v > -4 && Math.abs(u - 2.4) < 0.7) return w[1];                       // fore grip
+      if (v >= 1.2 && v < 3 && Math.abs(u - 0.4) < 0.7) return g[4];                         // sight
+      return null;
+    });
+  },
+  rounds(s) {
+    const b = PAL.brass, c = PAL.copper;
+    for (const [ox, oy] of [[2.5, 1], [6, 3], [9.5, 5]]) for (let y = 0; y < 9; y++) for (let x = 0; x < 3; x++) {
+      if (y === 0 && x !== 1) continue;
+      s.set(ox + x, oy + y, y < 3 ? c[x === 0 ? 3 : 1 + (x === 1)] : y === 8 ? b[0] : b[x === 0 ? 4 : x === 1 ? 3 : 1]);
+    }
+  },
+  rocket(s) {
+    const o = PAL.elder, r = PAL.raw_red, g = PAL.gunmetal;
+    frame(s, 8, 8, (u, v) => {
+      if (u > 2 && u < 8.6 && Math.abs(v) < 2.3 - Math.abs(u - 3.8) * 0.48) return v > 0.5 ? r[3] : r[2];
+      if (u > -6 && u <= 2.4 && Math.abs(v) < 1.05) return Math.abs(u + 1) < 0.6 ? g[4] : v > 0.2 ? o[2] : o[1];
+      if (u > -8.4 && u < -4.4 && Math.abs(v) < (-3.4 - u) * 0.75 + 0.4) return g[3];
+      return null;
+    });
+  },
+  tide_horn(s) {
+    // a spiral conch: widening coils with a coral-pink mouth
+    const sh = PAL.gill, k = ['#7a2a44', '#b8486a', '#e87a96', '#ffb4c4'];
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const dx = x - 6.6, dy = y - 8.4, d = Math.hypot(dx * 0.92, dy), a = Math.atan2(dy, dx);
+      if (d < 6) { const coil = (d * 0.9 - a * 0.55 + 20) % 2; s.set(x, y, coil < 0.55 ? sh[1] : coil < 1.3 ? sh[3] : sh[2]); }
+    }
+    for (let y = 2; y < 13; y++) for (let x = 9; x < 16; x++) {
+      const e = ((x - 12) / 3.4) ** 2 + ((y - 7) / 5.2) ** 2;
+      if (e < 1) s.set(x, y, e < 0.3 ? k[0] : e < 0.6 ? k[1] : e < 0.85 ? k[2] : k[3]);
+    }
+    s.set(1, 13, '#f4ecd0'); s.set(2, 12, '#f4ecd0'); s.set(2, 13, '#d8c49a'); s.set(3, 12, '#d8c49a');
+  },
+  pearl(s) {
+    const p = ['#1d6f72', '#46b8b0', '#9ae8dc', '#ffd9e0', '#ffffff'];
+    for (let y = 1; y < 15; y++) for (let x = 1; x < 15; x++) {
+      const d = Math.hypot(x - 7.5, y - 7.5), h = Math.hypot(x - 5.4, y - 5.2);
+      if (d < 6.4) s.set(x, y, h < 1.5 ? p[4] : pick(p, 0.95 - h * 0.095 + Math.sin(x * 0.9 + y * 0.6) * 0.07));
+    }
+    s.set(12, 2, '#fff4b0'); s.set(13, 3, '#fff4b0'); s.set(2, 12, '#fff4b0');
+  },
   shot(s) {
     for (const [cx, cy] of [[6, 10], [10, 10], [8, 7], [12, 7], [5, 6]]) for (let y = cy - 2; y <= cy + 2; y++) for (let x = cx - 2; x <= cx + 2; x++) {
       const d = Math.hypot(x - cx, y - cy);

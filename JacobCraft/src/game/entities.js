@@ -177,6 +177,7 @@ export class EntityManager {
     const w = this.game.world;
     for (const e of this.list) {
       if (e.dead) continue;
+      if (e.type === 'decor') { e.update(dt); continue; } // world-wide effect layers have no position of their own
       if (!w.isLoaded(e.x, e.z) || !w.isLoaded(e.x + 16, e.z) || !w.isLoaded(e.x - 16, e.z) || !w.isLoaded(e.x, e.z + 16) || !w.isLoaded(e.x, e.z - 16)) {
         e.frozen = true; continue;
       }
@@ -215,7 +216,7 @@ export class EntityManager {
     for (const e of this.list) {
       if (e.dead || e.hidden) continue;
       const dx = e.x - cam[0], dz = e.z - cam[2];
-      if (dx * dx + dz * dz > R * R) continue;
+      if (dx * dx + dz * dz > R * R && e.type !== 'decor') continue;
       e.render(er, F, this.itemDraw);
     }
   }

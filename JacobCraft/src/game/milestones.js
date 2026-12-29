@@ -12,6 +12,7 @@ export const BLESSINGS = {
   desert_titan: { name: "Titan's Might", text: '+1 melee damage and faster mining' },
   frost_wyrm: { name: "Wyrm's Breath", text: 'Immune to chill; hold your breath twice as long' },
   volcanic_behemoth: { name: "Behemoth's Hide", text: 'Fire and lava burn half as much' },
+  reefmaw: { name: 'Shell of the Reef', text: 'Explosions hurt you half as much' },
 };
 const THEMES = {
   woolly_mammoth: { tempo: 0.62, root: 55, scale: [0, 3, 5, 7, 10], lead: 'sawtooth', lp: 900, horn: true },
@@ -19,6 +20,7 @@ const THEMES = {
   desert_titan: { tempo: 0.5, root: 61.7, scale: [0, 1, 4, 5, 7, 8], lead: 'sawtooth', lp: 1800 },
   frost_wyrm: { tempo: 0.42, root: 82.4, scale: [0, 3, 7, 10, 12], lead: 'sine', lp: 6000, bells: true },
   volcanic_behemoth: { tempo: 0.4, root: 49, scale: [0, 1, 3, 6, 7], lead: 'square', lp: 1200 },
+  reefmaw: { tempo: 0.46, root: 43.7, scale: [0, 1, 5, 6, 8, 12], lead: 'sawtooth', lp: 1000, horn: true },
 };
 const RARE_COL = (it) => it && it.glow ? [1, 0.75, 0.35] : [0.75, 0.6, 1];
 

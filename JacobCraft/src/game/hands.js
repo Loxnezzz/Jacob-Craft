@@ -2,7 +2,7 @@
 import { mat4 } from '../core/math.js';
 import { ITEMS, I } from './items.js';
 import { PAT } from '../mobs/models.js';
-import { heldModel, pushHeldModel } from '../gfx/heldModels.js';
+import { heldModel, pushHeldModel, SIGHTS } from '../gfx/heldModels.js';
 
 const SKIN = [0.82, 0.62, 0.47], SKIN2 = [0.74, 0.54, 0.40];
 const SLEEVE = [0.20, 0.36, 0.62], SLEEVE2 = [0.14, 0.26, 0.48];
@@ -111,9 +111,11 @@ export class FirstPerson {
     // ---- shared motion: equip, bob, idle sway, look lag ----
     const G = mat4.create();
     const eq = easeOut(this.equip);
+    const modern = !!(it && it.tool && it.tool.modern), fa = g.firearms;
+    const ads = modern && fa ? easeInOut(fa.aim) : 0, steady = 1 - ads * 0.85;
     const bobX = Math.sin(p.bobPhase) * 0.028 * p.bobAmt, bobY = -Math.abs(Math.cos(p.bobPhase)) * 0.032 * p.bobAmt;
     const sway = Math.sin(this.time * 1.7) * 0.005;
-    mat4.translate(G, G, bobX - this.lagX, bobY + sway - this.lagY - (1 - eq) * 0.55, 0);
+    mat4.translate(G, G, (bobX - this.lagX) * steady, (bobY + sway - this.lagY) * steady - (1 - eq) * 0.55, 0);
     if (p.sprinting && p.onGround && !p.swing) { mat4.rotateZ(G, G, -0.08); mat4.translate(G, G, 0.02, -0.03, 0); }
 
     // swing progress 0..1 (0 = idle)
@@ -157,6 +159,18 @@ export class FirstPerson {
       const shake = draw > 0.9 ? Math.sin(this.time * 40) * 0.003 : 0;
       mat4.translate(H, H, 0.04 * d + shake, 0.17 * d, 0.2 * d);
       mat4.rotateX(H, H, 0.28 * d);
+    } else if (modern) {
+      // bring the sights to the middle of the screen while aiming; dip and roll the gun through a reload
+      const S = SIGHTS[it.tool.gun], big = it.tool.gun === 'launcher';
+      const T = [0, -(S.y * S.scale + this.cfg.model.gun[4] * (1 - ads)), S.z];
+      const hp = S.hip, hk = 1 - ads;
+      mat4.translate(H, H, (T[0] - A[0]) * ads + hp[0] * hk, (T[1] - A[1]) * ads + hp[1] * hk, (T[2] - A[2]) * ads + hp[2] * hk);
+      const load = g.interaction.loadT || 0;
+      const dip = load > 0 ? Math.min(1, load * 6, (1 - load) * 6) : 0, d = easeInOut(clamp(dip, 0, 1));
+      const bump = load > 0 ? Math.max(0, 1 - Math.abs(load - 0.56) * 18) * 0.03 : 0;
+      mat4.translate(H, H, -0.03 * d, -0.05 * d + bump, 0.03 * d);
+      mat4.rotateX(H, H, 0.22 * d + (big ? 0.2 : 0.075) * this.kick * (1 - ads * 0.65)); mat4.rotateZ(H, H, 0.42 * d); mat4.rotateY(H, H, 0.2 * d);
+      mat4.translate(H, H, 0, 0, (big ? 0.12 : 0.055) * this.kick);
     } else if (kind === 'crossbow' || kind === 'gun') {
       const load = g.interaction.loadT || 0;
       mat4.translate(H, H, 0, -0.12 * load, 0.06 * load);
@@ -165,7 +179,7 @@ export class FirstPerson {
     }
 
     gl.depthRange(0, 0.04);
-    const model = it ? heldModel(it, { load: g.interaction.loadT || 0, loaded: !!(held && held.loaded) }) : null;
+    const model = it ? heldModel(it, { load: g.interaction.loadT || 0, loaded: !!(held && held.loaded), ammo: held ? held.ammo ?? 1 : 0, ads }) : null;
     // ---- arm ----
     er.beginBoxes();
     const showArm = kind !== 'bow' || true;
@@ -187,8 +201,21 @@ export class FirstPerson {
       box(-0.058, -0.058, 0.1, 0.058, 0.058, 0.3, SKIN, PAT.noise, SKIN2);      // forearm
       box(-0.07, -0.07, 0.28, 0.07, 0.07, 0.33, CUFF, PAT.cloth, CUFF);         // cuff
       box(-0.068, -0.068, 0.33, 0.068, 0.068, 0.85, SLEEVE, PAT.cloth, SLEEVE2); // sleeve
+      if (modern) {
+        // the off hand steadies the front of the gun, and goes for the magazine during a reload
+        const load = g.interaction.loadT || 0, reach = load > 0 ? clamp(Math.min(load * 7, (0.8 - load) * 7), 0, 1) : 0;
+        const LM = AM; LM.set(H);
+        const big = it.tool.gun === 'launcher';
+        mat4.translate(LM, LM, -0.02, (big ? -0.03 : 0.02) - 0.16 * reach, (big ? -0.27 : -0.35) + 0.2 * reach);
+        mat4.rotateY(LM, LM, -0.85); mat4.rotateX(LM, LM, 0.78);
+        box(-0.052, -0.052, -0.04, 0.052, 0.052, 0.09, SKIN, PAT.noise, SKIN2);
+        box(-0.05, -0.05, 0.09, 0.05, 0.05, 0.26, SKIN, PAT.noise, SKIN2);
+        box(-0.06, -0.06, 0.24, 0.06, 0.06, 0.285, CUFF, PAT.cloth, CUFF);
+        box(-0.058, -0.058, 0.285, 0.058, 0.058, 0.85, SLEEVE, PAT.cloth, SLEEVE2);
+      }
       if (model) {
-        const Q = this.cfg.model[kind] || this.cfg.model.gun;
+        const Q0 = this.cfg.model[kind] || this.cfg.model.gun;
+        const Q = modern ? [Q0[0] * (1 - ads), Q0[1] * (1 - ads), 0, 0, Q0[4] * (1 - ads), 0, SIGHTS[it.tool.gun].scale] : Q0;
         const MM = mat4.create(); MM.set(H);
         mat4.translate(MM, MM, Q[3], Q[4], Q[5]);
         mat4.rotateY(MM, MM, Q[0]); mat4.rotateX(MM, MM, Q[1]); if (Q[2]) mat4.rotateZ(MM, MM, Q[2]);

@@ -4,6 +4,8 @@ import { MOBS } from '../mobs/defs.js';
 import { installVillagerUI } from '../mobs/villagers.js';
 import '../mobs/bosses.js';
 import '../mobs/dragon.js';
+import { installKaiju, spawnY } from '../mobs/kaiju.js';
+import { installFirearms } from './firearms.js';
 import { ITEMS, I, enchLevel } from './items.js';
 import { installCombat } from './combat.js';
 import { installMagic } from './magic.js';
@@ -225,10 +227,12 @@ export function installExtensions(game) {
     }
     // boss bar for the nearest awake boss
     let best = null, bd = 1e9;
-    for (const b of game.bossAlive.values()) {
+    for (const [k, b] of game.bossAlive) {
+      if (b.dead && String(k).startsWith('free:')) { game.bossAlive.delete(k); continue; }
       if (b.dead || !b.awake || b.deathT >= 0) continue;
       const d = Math.hypot(b.x - p.x, b.z - p.z);
-      if (d < 70 && d < bd) { bd = d; best = b; }
+      if (b.riseT > 0 || b.leaveT > 0) continue;
+      if (d < (b.def.barRange || 70) && d < bd) { bd = d; best = b; }
     }
     game.ui.boss(best ? best.def.name : null, best ? best.bossFrac : 0);
     // battle drums
@@ -266,6 +270,12 @@ export function installExtensions(game) {
       const kind = args[0];
       if (!MOBS[kind]) { game.ui.chat('Unknown creature. Try: ' + Object.keys(MOBS).join(', '), '#f88'); return true; }
       const p = game.player, d = p.lookDir();
+      if (MOBS[kind].giant) {
+        const x = p.x - Math.sin(p.yaw) * 30, z = p.z - Math.cos(p.yaw) * 30;
+        game.entities.add(createMob(game, kind, x, spawnY(game, x, z), z));
+        game.ui.chat(`Summoned ${MOBS[kind].name}.`, '#9cf');
+        return true;
+      }
       const n = Math.min(20, +args[1] || 1);
       for (let i = 0; i < n; i++) {
         const m = createMob(game, kind, p.x + d[0] * 4 + (Math.random() - 0.5), p.y + 0.5, p.z + d[2] * 4 + (Math.random() - 0.5), { persistent: MOBS[kind].type !== 'hostile' });
@@ -289,4 +299,6 @@ export function installExtensions(game) {
   installAmbient(game);
   installPlayerModel(game);
   installMilestones(game);
+  installFirearms(game);
+  installKaiju(game);
 }

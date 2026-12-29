@@ -111,7 +111,7 @@ export function installPlayerModel(game) {
       const hand = m.hand; // model-space grip point
       const H = mat4.create(); H.set(A);
       mat4.translate(H, H, hand[0], hand[1], hand[2]);
-      const model3d = heldModel(it, { loaded: !!held.loaded, load: ia.loadT || 0 });
+      const model3d = heldModel(it, { loaded: !!held.loaded, load: ia.loadT || 0, ammo: held.ammo ?? 1 });
       if (model3d) {
         // position from the hand, orientation from the body: aimed along the view while using ranged weapons
         const hp = [H[12], H[13], H[14]];

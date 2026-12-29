@@ -69,3 +69,22 @@
 - Sky: below-horizon haze no longer darkens into khaki when seen from the air.
 - Performance (hidden-pane measurements): ~1.4 ms update + ~2.4 ms render submit per frame on CPU; chunk generation
   ~5 ms per chunk in the worker.
+
+## Phase 8: firearms, kaiju, sound (2026-12)
+- `game/firearms.js`: Ironstorm AR, Skybreaker RPG, Reefbreaker. `Interaction.update` hands both mouse buttons to
+  `game.firearms.control` while an item with `tool.modern` is held. Rounds in the magazine are `stack.ammo` (in
+  `EXTRA_KEYS`; undefined = new gun = full). Bullets are hitscan, ignore non-solid blocks, clear the mob hurt cooldown and
+  restore `vy` so rapid fire does not juggle targets. Rockets are entities that call `game.explode` with `mobMul`.
+- Weak points: an entity may define `weakPoint()` -> `{x,y,z,r}` and `weakHit(dmg)`. Guns and rockets check it first.
+- `mobs/kaiju.js`: Reefmaw. Extends `Boss` but has its own `update`: no collision, follows sampled ground height, `crush()`
+  clears trees/buildings around its feet (capped per step), fights in creative too, leaves if the player is gone 14 s.
+  Summoned with the Tide Horn (`game.blowTideHorn`) or `/spawn reefmaw`. Any boss without a lair marker now registers in
+  `game.bossAlive` under a `free:` key, so spawned bosses get the health bar and music.
+- `audio/synth.js`: renders one-shots to Float32Arrays (gun/blast layers, a formant throat model for voices, per-material
+  impacts). Pure JS, so levels can be checked in Node. `Audio.sample` plays them with take rotation, a voice cap, distance
+  muffling, speed-of-sound lag and room-dependent echo. Add effects to `FX`/`VOICES` in synth.js and `BAKED`/`VOX` in audio.js.
+- World ray callbacks must return `{t, face}` with the true distance: wrap `interaction.selectFn(false)` to filter blocks.
+- `type: 'decor'` entities (splat and shot layers) always update and are never distance culled.
+- Fixed: the creative trash slot crashed `refreshSlots`; Delete World now confirms on the button (no `confirm()`).
+- Checked headless: fire rate, reload, ammo use, save of magazines, rocket group kill and self damage, all five kaiju
+  attacks (hit when standing still, miss when dodged), lure stun, phase 2, loot, blessing, house crushing, old weapons.

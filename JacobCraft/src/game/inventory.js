@@ -1,8 +1,8 @@
 // Item stacks and inventories. A stack is a plain object {id, count, dmg} so it serializes trivially.
 import { ITEMS, maxStack } from './items.js';
 
-// Optional per-stack data that must travel with the item (enchantments, loaded ammo, custom name).
-const EXTRA_KEYS = ['ench', 'loaded', 'name'];
+// Optional per-stack data that must travel with the item (enchantments, loaded ammo, custom name, rounds in the magazine).
+const EXTRA_KEYS = ['ench', 'loaded', 'name', 'ammo'];
 export function stackExtra(s) {
   if (!s) return null;
   let e = null;

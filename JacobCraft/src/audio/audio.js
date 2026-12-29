@@ -1,5 +1,6 @@
 // Procedural audio engine. Everything is synthesized at runtime — no external sound files.
 import { BLOCKS } from '../world/blocks.js';
+import { renderSound } from './synth.js';
 
 const MAT = {
   stone: { f: 2400, q: 1.2, type: 'bandpass', dur: 0.09, tone: 0, gain: 0.7 },
@@ -14,6 +15,31 @@ const MAT = {
   mud: { f: 400, q: 1.5, type: 'lowpass', dur: 0.16, tone: 90, gain: 0.6 },
 };
 
+// Sounds rendered by synth.js: v = how many different takes, gain, range in blocks, verb = echo amount,
+// wob = random pitch spread, min = shortest gap in seconds between two plays (stops machine-gun pile-ups)
+const BAKED = {
+  rifle: { v: 4, gain: 0.62, range: 120, verb: 0.16, wob: 0.03 }, rifle_reef: { v: 3, gain: 0.6, range: 120, verb: 0.18, wob: 0.03 },
+  gunshot: { v: 3, gain: 0.95, range: 110, verb: 0.3 }, blunderbuss: { v: 2, gain: 1, range: 120, verb: 0.34 },
+  explode: { v: 3, gain: 1.15, range: 130, verb: 0.34, wob: 0.08, min: 0.05 }, rocket_launch: { v: 2, gain: 0.8, range: 100, verb: 0.2 }, rocket_fly: { v: 3, gain: 0.55, range: 60, verb: 0.05, wob: 0.06 },
+  mag_out: { v: 2, gain: 0.4 }, mag_in: { v: 2, gain: 0.5 }, gun_bolt: { v: 2, gain: 0.45 }, gun_draw: { v: 2, gain: 0.32 }, dry_fire: { v: 2, gain: 0.4 }, rocket_load: { v: 2, gain: 0.5 }, gun_cock: { from: 'gun_bolt', v: 2, gain: 0.45 },
+  ricochet: { v: 4, gain: 0.3, range: 40, verb: 0.12, wob: 0.12 },
+  mark_hit: { v: 1, gain: 0.2 }, mark_crit: { v: 1, gain: 0.26 }, mark_kill: { v: 1, gain: 0.34 },
+  hit: { v: 4, gain: 0.55, wob: 0.08, min: 0.04 }, hit_blunt: { v: 3, gain: 0.7, wob: 0.08 }, hit_blade: { v: 3, gain: 0.5, wob: 0.08 }, hit_pierce: { v: 4, gain: 0.45, wob: 0.1, min: 0.03 },
+  crit: { v: 2, gain: 0.5, wob: 0.06 }, mace_smash: { v: 2, gain: 0.95, range: 50, verb: 0.15 }, swing: { v: 4, gain: 0.08, wob: 0.1 }, sweep: { from: 'swing', v: 3, gain: 0.3, rate: 0.72 }, spear_throw: { from: 'swing', v: 3, gain: 0.28, rate: 0.8 },
+  bow: { v: 3, gain: 0.3, wob: 0.05 }, arrow_hit: { v: 3, gain: 0.42, range: 32, wob: 0.08 },
+  door_open: { v: 3, gain: 0.32, wob: 0.06 }, door_close: { v: 3, gain: 0.5, wob: 0.06 }, chest_open: { from: 'door_open', v: 3, gain: 0.32, rate: 0.8 },
+  timber: { v: 2, gain: 0.85, range: 90, verb: 0.2, wob: 0.08, min: 0.25 }, mortar: { v: 2, gain: 0.8, range: 110, verb: 0.25, wob: 0.06 },
+  hurt: { from: 'v:player_hurt', v: 3, gain: 0.32, wob: 0.07 }, death: { from: 'v:player_death', v: 1, gain: 0.5 },
+  roar: { from: 'v:roar', v: 2, gain: 0.8, range: 80, verb: 0.35, wob: 0.06 },
+  kaiju_roar: { from: 'v:kaiju_roar', v: 2, gain: 1.15, range: 220, verb: 0.5, wob: 0.03 }, kaiju_call: { from: 'v:kaiju_call', v: 3, gain: 0.8, range: 160, verb: 0.45, wob: 0.06 }, kaiju_hurt: { from: 'v:kaiju_hurt', v: 2, gain: 0.95, range: 180, verb: 0.45, wob: 0.05 },
+  kaiju_step: { v: 3, gain: 1, range: 130, verb: 0.2, wob: 0.06 }, kaiju_slam: { v: 2, gain: 1.15, range: 160, verb: 0.35, wob: 0.05 }, kaiju_wave: { v: 1, gain: 0.7, range: 110, verb: 0.1 },
+  kaiju_charge: { v: 1, gain: 0.7, range: 140, verb: 0.3 }, kaiju_beam: { v: 1, gain: 0.85, range: 140, verb: 0.25 }, tide_horn: { from: 'v:tide_horn', v: 1, gain: 0.9, range: 200, verb: 0.7 },
+};
+// creature voices that replace the old single beeps
+const VOX = { moo: 0.42, oink: 0.36, baa: 0.34, cluck: 0.26, neigh: 0.4, bark: 0.42, howl: 0.4, meow: 0.28, croak: 0.34, growl: 0.55, shriek: 0.38, trumpet: 0.85, creak: 0.42, hurt: 0.34, death: 0.4, groan: 0.42, groan_hurt: 0.45, groan_death: 0.5, hmm: 0.32, cackle: 0.34, windup: 0.32 };
+const VOX_RANGE = { howl: 70, trumpet: 90, neigh: 40, growl: 34, moo: 34 };
+const MAX_VOICES = 64;
+
 export class Audio {
   constructor() {
     this.ctx = null;
@@ -23,18 +49,67 @@ export class Audio {
     this.loops = {};
     this.musicTimer = 40 + Math.random() * 60;
     this.ambientTimer = 2;
+    this.yaw = 0; this.room = 0.4;            // room: how echoey the surroundings are (caves ring, fields don't)
+    this.bank = new Map(); this.lastPlay = {}; this.live = 0;
   }
 
-  init() {
+  // a rendered take of a sound, made the first time it is needed
+  take(name, variant) {
+    const key = name + '#' + variant;
+    let b = this.bank.get(key);
+    if (!b) {
+      const s = renderSound(name, variant);
+      b = this.ctx.createBuffer(1, s.data.length, s.sr); b.copyToChannel(s.data, 0);
+      this.bank.set(key, b);
+    }
+    return b;
+  }
+
+  // render the common sounds a few at a time in idle moments, so the first shot never stutters
+  warmUp() {
+    const q = [];
+    for (const m of ['stone', 'grass', 'wood', 'sand', 'gravel']) for (let v = 0; v < 3; v++) for (let s = 0; s < 3; s++) q.push([`m:${m}:${s}`, v]);
+    for (const n of ['hit', 'swing', 'v:player_hurt', 'rifle', 'explode', 'gun_draw', 'mag_out', 'mag_in', 'gun_bolt', 'mark_hit', 'mark_kill', 'mark_crit', 'ricochet', 'rocket_launch', 'rocket_fly', 'v:moo', 'v:groan', 'v:groan_hurt', 'v:hurt']) for (let v = 0; v < (n === 'rifle' ? 4 : 2); v++) q.push([n, v]);
+    const step = () => { const j = q.shift(); if (!j) return; try { this.take(j[0], j[1]); } catch (e) { return; } setTimeout(step, 45); };
+    setTimeout(step, 300);
+  }
+
+  sample(name, pos, o = {}) {
+    if (!this.ctx || !this.enabled) return;
+    const c = this.ctx, now = c.currentTime, src0 = o.from || name;
+    if (o.min && now - (this.lastPlay[name] ?? -9) < o.min) return;
+    if (this.live >= MAX_VOICES) return;
+    const dest = this.spatial(pos, o.dest || this.sfx, o.range || 28);
+    if (!dest) return;
+    this.lastPlay[name] = now;
+    // never the same take twice in a row
+    const n = o.v || 1, prev = this.lastPlay[src0 + '%'] ?? -1;
+    let v = Math.floor(Math.random() * n); if (n > 1 && v === prev) v = (v + 1) % n;
+    this.lastPlay[src0 + '%'] = v;
+    const s = c.createBufferSource(); s.buffer = this.take(src0, v);
+    s.playbackRate.value = (o.rate || 1) * (o.pitch || 1) * (1 + (Math.random() * 2 - 1) * (o.wob ?? 0.04));
+    const g = c.createGain(); g.gain.value = o.gain ?? 0.5;
+    s.connect(g); g.connect(dest);
+    if (o.verb) { const w = c.createGain(); w.gain.value = o.verb * this.room * Math.sqrt(dest.att ?? 1) * 2; g.connect(w); w.connect(this.verb); }
+    this.live++; s.onended = () => { this.live--; };
+    s.start(now + (o.delay || 0) + (dest.lag || 0));
+  }
+
+  init(ctx = null) {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     try {
-      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      this.ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
     } catch (e) { this.enabled = false; return; }
     const c = this.ctx;
     this.out = c.createGain(); this.out.gain.value = this.master;
     const comp = c.createDynamicsCompressor();
     comp.threshold.value = -18; comp.ratio.value = 4;
-    this.out.connect(comp); comp.connect(c.destination);
+    // compressor for glue, then a soft ceiling so a rocket next to your face rounds off instead of crackling
+    const pre = c.createGain(); pre.gain.value = 0.5;
+    const ceil = c.createWaveShaper(), cv = new Float32Array(2049);
+    for (let i = 0; i < cv.length; i++) { const x = (i / 1024 - 1) * 2, a = Math.abs(x); cv[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.27 * Math.tanh((a - 0.7) / 0.27)); }
+    ceil.curve = cv;
+    this.out.connect(comp); comp.connect(pre); pre.connect(ceil); ceil.connect(c.destination);
     this.sfx = c.createGain(); this.sfx.gain.value = this.sfxVol; this.sfx.connect(this.out);
     this.amb = c.createGain(); this.amb.gain.value = this.ambVol; this.amb.connect(this.out);
     this.mus = c.createGain(); this.mus.gain.value = this.musicVol; this.mus.connect(this.out);
@@ -58,6 +133,7 @@ export class Audio {
     this.loops.insects = this.makeLoop(this.white, 'bandpass', 4700, 9);
     this.loops.cave = this.makeLoop(this.brown, 'lowpass', 95, 0.8);
     this.loops.whistle = this.makeLoop(this.white, 'bandpass', 900, 18);
+    if (!ctx) this.warmUp();
   }
 
   setVolumes(master, music, sfx, amb) {
@@ -88,7 +164,10 @@ export class Audio {
     const b = c.createBuffer(2, len, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
       const d = b.getChannelData(ch);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+      // the tail darkens as it fades, like air and stone soaking up the highs; a few early slaps give it size
+      let lp = 0;
+      for (let i = 0; i < len; i++) { const k = i / len; lp += ((Math.random() * 2 - 1) - lp) * (0.85 - 0.72 * Math.sqrt(k)); d[i] = lp * Math.pow(1 - k, decay) * 1.5; }
+      for (const [t, g] of [[0.013, 0.7], [0.029, -0.5], [0.047, 0.45], [0.071, -0.3]]) d[Math.floor((t + ch * 0.004) * c.sampleRate)] += g;
     }
     return b;
   }
@@ -118,14 +197,17 @@ export class Audio {
     if (!pos) return dest;
     const dx = pos.x - this.listener[0], dy = pos.y - this.listener[1], dz = pos.z - this.listener[2];
     const dist = Math.hypot(dx, dy, dz);
-    const g = c.createGain();
-    g.gain.value = Math.max(0, 1 - dist / range) ** 1.5;
+    const g = c.createGain(), k = dist / range;
+    g.att = g.gain.value = Math.max(0, 1 - k) ** 1.5;
     if (g.gain.value <= 0.001) return null;
+    g.lag = range >= 60 && dist > 18 ? Math.min(0.35, dist / 340) : 0; // big sounds arrive after the flash
     const pan = c.createStereoPanner();
     // project onto listener right vector
     const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
     pan.pan.value = Math.max(-1, Math.min(1, (dx * rx + dz * rz) / Math.max(1, dist) * 0.9));
-    g.connect(pan); pan.connect(dest);
+    if (k > 0.3) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.5; f.frequency.value = 15000 * Math.exp(-(k - 0.3) * 4.2); g.connect(f); f.connect(pan); } // distance muffles
+    else g.connect(pan);
+    pan.connect(dest);
     return g;
   }
 
@@ -146,7 +228,7 @@ export class Audio {
     g.gain.exponentialRampToValueAtTime(opts.gain || 0.5, t + a);
     g.gain.exponentialRampToValueAtTime(0.0001, t + opts.dur);
     src.connect(f); f.connect(g); g.connect(dest);
-    if (opts.verb) g.connect(this.verb);
+    if (opts.verb) this.echo(g, dest);
     src.start(t, Math.random() * 2, opts.dur + 0.1);
   }
 
@@ -166,25 +248,21 @@ export class Audio {
     o.connect(g);
     if (opts.lp) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = opts.lp; g.connect(f); f.connect(dest); }
     else g.connect(dest);
-    if (opts.verb) g.connect(this.verb);
+    if (opts.verb) this.echo(g, dest);
     o.start(t); o.stop(t + opts.dur + 0.05);
   }
+
+  echo(node, dest) { if (dest.att === undefined) { node.connect(this.verb); return; } const w = this.ctx.createGain(); w.gain.value = Math.sqrt(dest.att); node.connect(w); w.connect(this.verb); }
 
   matOf(id) { const s = BLOCKS[id] ? BLOCKS[id].sound : 'stone'; return MAT[s] ? s : 'stone'; }
 
   blockSound(id, kind, x, y, z) {
     if (!this.ctx) return;
-    const m = MAT[this.matOf(id)];
+    const m = this.matOf(id);
     const pos = { x: x + 0.5, y: y + 0.5, z: z + 0.5 };
-    const vol = kind === 'break' ? 1 : kind === 'place' ? 0.8 : kind === 'hit' ? 0.35 : 0.25;
-    const dur = m.dur * (kind === 'break' ? 1.6 : kind === 'hit' ? 0.7 : 1);
-    const pitch = 0.85 + Math.random() * 0.3;
-    this.noise({ f: m.f * pitch, q: m.q, type: m.type, dur, gain: m.gain * vol, buf: m.grain ? this.white : this.pink }, pos);
-    if (m.grain && kind !== 'hit') this.noise({ f: m.f * 0.7 * pitch, q: m.q, type: m.type, dur: dur * 0.7, gain: m.gain * vol * 0.6, delay: 0.04 }, pos);
-    if (m.tone) this.tone({ f: m.tone * pitch, fEnd: m.tone * 0.7, dur: dur * (m.ring ? 3 : 1), gain: 0.18 * vol, wave: m.ring ? 'triangle' : 'sine' }, pos);
-    if (kind === 'break' && (BLOCKS[id].sound === 'glass')) {
-      for (let i = 0; i < 5; i++) this.tone({ f: 2000 + Math.random() * 3000, dur: 0.15 + Math.random() * 0.2, gain: 0.08, delay: Math.random() * 0.12, wave: 'triangle' }, pos);
-    }
+    const size = kind === 'break' ? 2 : kind === 'place' ? 1 : 0;
+    const vol = kind === 'break' ? 0.95 : kind === 'place' ? 0.75 : kind === 'hit' ? 0.4 : 0.3;
+    this.sample(`m:${m}:${size}`, pos, { v: 4, gain: MAT[m].gain * vol * 0.62, wob: 0.09, range: 26, min: 0.02 });
   }
 
   step(player, jump) {
@@ -195,10 +273,8 @@ export class Audio {
     if (above && BLOCKS[above].shape === 11) id = above; // snow layer
     if (!id) return;
     if (player.liquid.inWater) { this.noise({ f: 900, q: 0.8, dur: 0.25, gain: 0.25, buf: this.pink }); return; }
-    const m = MAT[this.matOf(id)];
-    const sneakVol = player.sneaking ? 0.35 : 1;
-    this.noise({ f: m.f * (0.8 + Math.random() * 0.3), q: m.q, type: m.type, dur: m.dur * 0.9, gain: m.gain * 0.32 * sneakVol * (jump ? 1.3 : 1), buf: m.grain ? this.white : this.pink });
-    if (m.tone) this.tone({ f: m.tone * (0.9 + Math.random() * 0.2), dur: 0.06, gain: 0.05 * sneakVol });
+    const m = this.matOf(id), vol = (player.sneaking ? 0.3 : player.sprinting ? 1.25 : 1) * (jump ? 1.4 : 1);
+    this.sample(`m:${m}:0`, null, { v: 4, gain: MAT[m].gain * 0.3 * vol, wob: 0.1 });
   }
 
   cap(name, pos) { if (this.onCaption) this.onCaption(name, pos); }
@@ -206,6 +282,8 @@ export class Audio {
   play(name, pos, pitch = 1) {
     if (!this.ctx || !this.enabled) return;
     this.cap(name, pos);
+    const bk = BAKED[name];
+    if (bk) { this.sample(name, pos, pitch === 1 ? bk : { ...bk, pitch }); return; }
     const r = () => (0.9 + Math.random() * 0.2) * pitch;
     switch (name) {
       case 'click': this.tone({ f: 1400, dur: 0.03, gain: 0.08, wave: 'square', lp: 3000 }); break;
@@ -213,33 +291,15 @@ export class Audio {
       case 'craft': this.noise({ f: 1800, q: 1, dur: 0.1, gain: 0.2 }); this.tone({ f: 500, dur: 0.06, gain: 0.08, delay: 0.05 }); break;
       case 'eat': this.noise({ f: 1600 * r(), q: 2, dur: 0.07, gain: 0.25, buf: this.white }); break;
       case 'burp': this.tone({ f: 180, fEnd: 90, dur: 0.25, gain: 0.25, wave: 'sawtooth', lp: 600 }); break;
-      case 'hurt': this.tone({ f: 260 * r(), fEnd: 150, dur: 0.18, gain: 0.35, wave: 'sawtooth', lp: 900 }); this.noise({ f: 600, q: 1, dur: 0.12, gain: 0.25 }); break;
-      case 'death': this.tone({ f: 300, fEnd: 70, dur: 0.9, gain: 0.35, wave: 'sawtooth', lp: 800 }); break;
-      case 'door_open': this.tone({ f: 320, fEnd: 480, dur: 0.25, gain: 0.12, wave: 'sawtooth', lp: 1200 }, pos); this.noise({ f: 600, q: 2, dur: 0.12, gain: 0.3, delay: 0.18 }, pos); break;
-      case 'door_close': this.noise({ f: 500, q: 2, dur: 0.15, gain: 0.45 }, pos); this.tone({ f: 140, dur: 0.12, gain: 0.25 }, pos); break;
-      case 'chest_open': this.tone({ f: 220, fEnd: 330, dur: 0.35, gain: 0.12, wave: 'sawtooth', lp: 900 }, pos); break;
       case 'bucket_fill': case 'bucket_empty': this.noise({ f: 900, fEnd: name === 'bucket_fill' ? 2000 : 500, q: 1.5, dur: 0.4, gain: 0.4, buf: this.pink }, pos); break;
       case 'bucket_lava': case 'bucket_empty_lava': this.noise({ f: 400, q: 1, dur: 0.5, gain: 0.4, buf: this.brown }, pos); break;
       case 'break_tool': this.noise({ f: 3000, q: 2, dur: 0.25, gain: 0.4, buf: this.white }); this.tone({ f: 900, fEnd: 300, dur: 0.2, gain: 0.15, wave: 'square', lp: 2500 }); break;
       case 'ignite': this.noise({ f: 1500, fEnd: 400, q: 0.7, dur: 0.4, gain: 0.35 }, pos); break;
       case 'fizz': this.noise({ f: 4000, q: 0.5, type: 'highpass', dur: 0.6, gain: 0.3 }, pos); break;
       case 'splash': this.noise({ f: 1200, fEnd: 400, q: 0.8, dur: 0.5, gain: 0.45, buf: this.pink }, pos); break;
-      case 'swing': this.noise({ f: 1400, fEnd: 600, q: 0.8, dur: 0.12, gain: 0.08 }); break;
-      case 'hit': this.noise({ f: 700, q: 1.2, dur: 0.1, gain: 0.45 }, pos); this.tone({ f: 120, dur: 0.08, gain: 0.25 }, pos); break;
-      case 'crit': this.noise({ f: 2400, q: 2, dur: 0.12, gain: 0.35 }, pos); break;
-      case 'bow': this.tone({ f: 400, fEnd: 200, dur: 0.18, gain: 0.2, wave: 'triangle' }); this.noise({ f: 2000, q: 1, dur: 0.15, gain: 0.15 }); break;
-      case 'arrow_hit': this.noise({ f: 1100, q: 3, dur: 0.08, gain: 0.3 }, pos); break;
       case 'levelup': [523, 659, 784, 1046].forEach((f, i) => this.tone({ f, dur: 0.25, gain: 0.12, wave: 'triangle', delay: i * 0.08 })); break;
       case 'magic': for (let i = 0; i < 6; i++) this.tone({ f: 800 + i * 220, dur: 0.3, gain: 0.07, wave: 'sine', delay: i * 0.03, verb: true }, pos); break;
-      case 'explode': {
-        const R = 96;
-        this.noise({ f: 2600, q: 0.4, type: 'highpass', dur: 0.14, gain: 0.9, buf: this.white, range: R }, pos);
-        this.noise({ f: 320, fEnd: 45, q: 0.5, type: 'lowpass', dur: 2.4, gain: 1.0, buf: this.brown, range: R }, pos);
-        this.tone({ f: 55, fEnd: 26, dur: 1.4, gain: 0.7, wave: 'sine', range: R }, pos);
-        this.noise({ f: 900, fEnd: 200, q: 0.6, type: 'lowpass', dur: 1.8, gain: 0.5, delay: 0.05, buf: this.pink, verb: true, range: R }, pos);
-        for (let i = 0; i < 9; i++) this.noise({ f: 1400 + Math.random() * 2400, q: 2.5, dur: 0.05 + Math.random() * 0.05, gain: 0.12, delay: 0.25 + Math.random() * 1.3, range: 40 }, pos);
-        break;
-      }
+      case 'streak': [659, 880, 1319].forEach((f, i) => this.tone({ f: f * pitch, dur: 0.3, gain: 0.09, wave: 'triangle', delay: i * 0.055, verb: true })); break;
       case 'fuse': this.noise({ f: 4800, q: 0.5, type: 'highpass', dur: 1.6, gain: 0.16, attack: 0.05 }, pos); for (let i = 0; i < 6; i++) this.noise({ f: 3000, q: 3, dur: 0.02, gain: 0.12, delay: Math.random() * 1.4 }, pos); break;
       case 'bow_draw': this.tone({ f: 170 * r(), fEnd: 250 * r(), dur: 0.55, gain: 0.05, wave: 'sawtooth', lp: 900, attack: 0.08 }); this.noise({ f: 1200, q: 4, dur: 0.4, gain: 0.04, attack: 0.1 }); break;
       case 'crank': this.noise({ f: 3200 * r(), q: 6, dur: 0.03, gain: 0.22 }); this.tone({ f: 900 * r(), dur: 0.02, gain: 0.05, wave: 'square', lp: 3000, delay: 0.04 }); break;
@@ -247,28 +307,7 @@ export class Audio {
       case 'crossbow_fire': this.noise({ f: 900, fEnd: 300, q: 1, dur: 0.16, gain: 0.6 }); this.tone({ f: 220, fEnd: 90, dur: 0.15, gain: 0.3, wave: 'triangle' }); this.tone({ f: 520 * r(), dur: 0.3, gain: 0.1, wave: 'triangle' }); break;
       case 'powder_pour': this.noise({ f: 5200, q: 0.6, type: 'highpass', dur: 0.55, gain: 0.12, attack: 0.08, buf: this.white }); break;
       case 'ramrod': for (let i = 0; i < 2; i++) this.noise({ f: 2400 * r(), q: 5, dur: 0.09, gain: 0.25, delay: i * 0.14 }); this.tone({ f: 1300, fEnd: 900, dur: 0.12, gain: 0.04, wave: 'triangle', delay: 0.14 }); break;
-      case 'gun_cock': this.noise({ f: 2800, q: 5, dur: 0.035, gain: 0.45 }); this.noise({ f: 2200, q: 5, dur: 0.04, gain: 0.5, delay: 0.11 }); this.tone({ f: 1500, dur: 0.03, gain: 0.06, wave: 'square', lp: 4000, delay: 0.11 }); break;
-      case 'gunshot':
-        this.noise({ f: 1800, q: 0.4, type: 'highpass', dur: 0.09, gain: 1.0, buf: this.white, range: 80 }, pos);
-        this.noise({ f: 520, fEnd: 70, q: 0.5, type: 'lowpass', dur: 1.0, gain: 0.85, buf: this.brown, range: 80 }, pos);
-        this.tone({ f: 80, fEnd: 36, dur: 0.45, gain: 0.5, wave: 'sine', range: 80 }, pos);
-        this.noise({ f: 700, q: 0.5, type: 'lowpass', dur: 1.6, gain: 0.25, delay: 0.08, buf: this.pink, verb: true, range: 80 }, pos);
-        break;
-      case 'blunderbuss':
-        this.noise({ f: 1400, q: 0.4, type: 'highpass', dur: 0.12, gain: 1.0, buf: this.white, range: 90 }, pos);
-        this.noise({ f: 380, fEnd: 50, q: 0.5, type: 'lowpass', dur: 1.5, gain: 1.0, buf: this.brown, range: 90 }, pos);
-        this.tone({ f: 62, fEnd: 28, dur: 0.7, gain: 0.65, wave: 'sine', range: 90 }, pos);
-        this.noise({ f: 600, q: 0.5, type: 'lowpass', dur: 2.0, gain: 0.3, delay: 0.1, buf: this.pink, verb: true, range: 90 }, pos);
-        break;
-      case 'ricochet': this.tone({ f: 2600 * r(), fEnd: 1500, dur: 0.2, gain: 0.05, wave: 'sine' }, pos); this.noise({ f: 3000, q: 2, dur: 0.05, gain: 0.25 }, pos); break;
-      case 'spear_throw': this.noise({ f: 600, fEnd: 1900, q: 0.8, dur: 0.3, gain: 0.28 }); break;
-      case 'sweep': this.noise({ f: 2200, fEnd: 700, q: 0.7, dur: 0.24, gain: 0.3 }, pos); break;
-      case 'mace_smash': this.noise({ f: 300, q: 0.7, type: 'lowpass', dur: 0.55, gain: 0.95, buf: this.brown }, pos); this.tone({ f: 62, fEnd: 38, dur: 0.45, gain: 0.55 }, pos); this.noise({ f: 1300, q: 1, dur: 0.35, gain: 0.25, delay: 0.06 }, pos); break;
       case 'backstab': this.noise({ f: 3600, q: 2, dur: 0.08, gain: 0.35 }, pos); this.tone({ f: 1250, fEnd: 600, dur: 0.12, gain: 0.08, wave: 'triangle' }, pos); break;
-      case 'hit_blade': this.noise({ f: 3300 * r(), q: 2.2, dur: 0.07, gain: 0.32 }, pos); this.tone({ f: 1900 * r(), dur: 0.05, gain: 0.04, wave: 'triangle' }, pos); break;
-      case 'hit_blunt': this.noise({ f: 420, q: 1, type: 'lowpass', dur: 0.16, gain: 0.6, buf: this.brown }, pos); this.tone({ f: 95 * r(), dur: 0.12, gain: 0.35 }, pos); break;
-      case 'hit_pierce': this.noise({ f: 1500 * r(), q: 3, dur: 0.06, gain: 0.4 }, pos); this.tone({ f: 420, fEnd: 200, dur: 0.06, gain: 0.12, wave: 'triangle' }, pos); break;
-      case 'roar': this.tone({ f: 110, fEnd: 60, dur: 1.2, gain: 0.5, wave: 'sawtooth', lp: 500 }, pos); this.noise({ f: 300, q: 0.7, dur: 1.2, gain: 0.5, buf: this.brown }, pos); break;
       case 'thunder_close': this.thunder(0.15); break;
       case 'xp': this.tone({ f: 1320 * r(), fEnd: 1760 * r(), dur: 0.12, gain: 0.05, wave: 'sine' }); this.tone({ f: 2640 * r(), dur: 0.08, gain: 0.02, wave: 'sine', delay: 0.03 }); break;
       case 'enchant': for (let i = 0; i < 9; i++) this.tone({ f: 600 + Math.random() * 1400, dur: 0.5 + Math.random() * 0.4, gain: 0.05, wave: 'triangle', delay: i * 0.05, verb: true }, pos); this.noise({ f: 6000, q: 0.5, type: 'highpass', dur: 0.8, gain: 0.05, attack: 0.2 }, pos); break;
@@ -289,9 +328,8 @@ export class Audio {
     this.cap('thunder', null);
     const near = Math.max(0, 1 - dist / 220);
     const delay = dist / 340;
-    if (near > 0.6) this.noise({ f: 3000, q: 0.4, type: 'highpass', dur: 0.35, gain: 0.8 * near, delay, buf: this.white, dest: this.amb });
-    this.noise({ f: 260 + near * 300, fEnd: 50, q: 0.6, type: 'lowpass', dur: 3.5 + Math.random() * 2, gain: 0.55 + near * 0.4, attack: 0.05 + (1 - near) * 0.4, delay, buf: this.brown, dest: this.amb });
-    this.noise({ f: 120, q: 0.5, type: 'lowpass', dur: 5, gain: 0.45, attack: 0.6, delay: delay + 0.3, buf: this.brown, dest: this.amb });
+    if (near > 0.35) this.sample('thunder_near', null, { v: 2, gain: 0.35 + near * 0.75, verb: 0.3, dest: this.amb, delay, wob: 0.08 });
+    this.sample('thunder_far', null, { v: 2, gain: 0.5 + near * 0.25, verb: 0.2, dest: this.amb, delay: delay + (near > 0.35 ? 0.5 : 0), wob: 0.12 });
   }
 
   // songbirds and other wild birds
@@ -318,39 +356,19 @@ export class Audio {
   mob(kind, pos, pitch = 1) {
     if (!this.ctx) return;
     this.cap('mob_' + kind, pos);
+    if (VOX[kind]) { this.sample('v:' + kind, pos, { v: 3, gain: VOX[kind], range: VOX_RANGE[kind] || 28, verb: kind === 'howl' || kind === 'trumpet' ? 0.6 : 0.12, wob: 0.08, pitch }); return; }
     const r = (0.92 + Math.random() * 0.16) * pitch;
     switch (kind) {
-      case 'moo': this.tone({ f: 150 * r, fEnd: 120 * r, dur: 0.9, gain: 0.3, wave: 'sawtooth', lp: 700, attack: 0.08 }, pos); break;
-      case 'oink': for (let i = 0; i < 2; i++) this.tone({ f: 330 * r, fEnd: 220 * r, dur: 0.12, gain: 0.22, wave: 'square', lp: 1200, delay: i * 0.16 }, pos); break;
-      case 'baa': this.tone({ f: 420 * r, dur: 0.6, gain: 0.18, wave: 'sawtooth', lp: 1600, attack: 0.04 }, pos); break;
-      case 'cluck': for (let i = 0; i < 3; i++) this.tone({ f: 900 * r, fEnd: 700 * r, dur: 0.06, gain: 0.14, wave: 'square', lp: 2500, delay: i * 0.1 }, pos); break;
-      case 'neigh': this.tone({ f: 600 * r, fEnd: 300 * r, dur: 0.8, gain: 0.2, wave: 'sawtooth', lp: 1800 }, pos); break;
-      case 'bark': this.tone({ f: 400 * r, fEnd: 250 * r, dur: 0.12, gain: 0.3, wave: 'sawtooth', lp: 1400 }, pos); break;
-      case 'howl': this.tone({ f: 380 * r, fEnd: 620 * r, dur: 1.6, gain: 0.18, wave: 'triangle', attack: 0.3, verb: true }, pos); break;
-      case 'meow': this.tone({ f: 700 * r, fEnd: 500 * r, dur: 0.45, gain: 0.15, wave: 'sawtooth', lp: 2000 }, pos); break;
-      case 'croak': for (let i = 0; i < 2; i++) this.tone({ f: 120 * r, dur: 0.12, gain: 0.25, wave: 'square', lp: 500, delay: i * 0.18 }, pos); break;
       case 'squeak': this.tone({ f: 1800 * r, fEnd: 2400 * r, dur: 0.08, gain: 0.1, wave: 'sine' }, pos); break;
-      case 'growl': this.tone({ f: 90 * r, fEnd: 70 * r, dur: 0.9, gain: 0.35, wave: 'sawtooth', lp: 400 }, pos); this.noise({ f: 200, q: 0.8, dur: 0.9, gain: 0.25, buf: this.brown }, pos); break;
       case 'hiss': this.noise({ f: 5000, q: 0.6, type: 'highpass', dur: 0.6, gain: 0.3 }, pos); break;
-      case 'shriek': this.tone({ f: 1400 * r, fEnd: 900 * r, dur: 0.5, gain: 0.18, wave: 'sawtooth', lp: 3000 }, pos); break;
       case 'clatter': for (let i = 0; i < 4; i++) this.noise({ f: 2500, q: 4, dur: 0.04, gain: 0.25, delay: i * 0.05 }, pos); break;
-      case 'trumpet': this.tone({ f: 260 * r, fEnd: 420 * r, dur: 1.4, gain: 0.45, wave: 'sawtooth', lp: 1500, attack: 0.1 }, pos); this.tone({ f: 130 * r, dur: 1.4, gain: 0.3, wave: 'sawtooth', lp: 600, attack: 0.1 }, pos); break;
-      case 'creak': this.tone({ f: 150 * r, fEnd: 90 * r, dur: 1.0, gain: 0.3, wave: 'sawtooth', lp: 500 }, pos); this.noise({ f: 800, q: 4, dur: 1, gain: 0.2 }, pos); break;
       case 'chirp': for (let i = 0; i < 3; i++) this.tone({ f: (2600 + Math.random() * 1600) * r, fEnd: 3800 * r, dur: 0.07, gain: 0.05, delay: i * 0.09 }, pos); break;
-      case 'hurt': this.tone({ f: 500 * r, fEnd: 300 * r, dur: 0.15, gain: 0.25, wave: 'sawtooth', lp: 1500 }, pos); break;
-      case 'death': this.tone({ f: 400 * r, fEnd: 100 * r, dur: 0.6, gain: 0.25, wave: 'sawtooth', lp: 1200 }, pos); break;
-      case 'groan': this.tone({ f: 120 * r, fEnd: 90 * r, dur: 1.1, gain: 0.22, wave: 'sawtooth', lp: 520, attack: 0.25 }, pos); this.tone({ f: 180 * r, fEnd: 130 * r, dur: 0.9, gain: 0.08, wave: 'triangle', lp: 700, attack: 0.3, delay: 0.1 }, pos); break;
-      case 'groan_hurt': this.tone({ f: 210 * r, fEnd: 120 * r, dur: 0.35, gain: 0.28, wave: 'sawtooth', lp: 900 }, pos); this.noise({ f: 500, q: 1, dur: 0.2, gain: 0.2, buf: this.brown }, pos); break;
-      case 'groan_death': this.tone({ f: 160 * r, fEnd: 50, dur: 1.4, gain: 0.25, wave: 'sawtooth', lp: 600 }, pos); break;
       case 'whisper': for (let i = 0; i < 3; i++) this.noise({ f: 2600 + Math.random() * 2000, q: 6, dur: 0.5 + Math.random() * 0.4, gain: 0.06, attack: 0.2, delay: i * 0.35, verb: true }, pos); this.tone({ f: 96 * r, dur: 1.6, gain: 0.05, wave: 'sine', attack: 0.6, verb: true }, pos); break;
       case 'skitter': for (let i = 0; i < 10; i++) this.noise({ f: 3200 + Math.random() * 1600, q: 5, dur: 0.02, gain: 0.12, delay: i * 0.035 + Math.random() * 0.02 }, pos); break;
       case 'chitter': for (let i = 0; i < 6; i++) this.tone({ f: 2400 * r, fEnd: 1800, dur: 0.03, gain: 0.07, wave: 'square', lp: 4000, delay: i * 0.05 }, pos); break;
       case 'rustle': this.noise({ f: 2800, q: 0.8, dur: 0.6, gain: 0.14, attack: 0.15, buf: this.pink }, pos); this.tone({ f: 140 * r, fEnd: 100, dur: 0.6, gain: 0.08, wave: 'sawtooth', lp: 500 }, pos); break;
       case 'wail': this.tone({ f: 520 * r, fEnd: 780 * r, dur: 1.4, gain: 0.08, wave: 'sine', attack: 0.4, verb: true }, pos); this.tone({ f: 523 * r * 1.5, fEnd: 600 * r, dur: 1.2, gain: 0.04, wave: 'triangle', attack: 0.5, verb: true }, pos); break;
-      case 'cackle': for (let i = 0; i < 5; i++) this.tone({ f: (700 - i * 40) * r, fEnd: 500 * r, dur: 0.09, gain: 0.1, wave: 'sawtooth', lp: 2400, delay: i * 0.11 }, pos); break;
       case 'rumble': this.noise({ f: 160, q: 0.8, type: 'lowpass', dur: 1.4, gain: 0.35, attack: 0.3, buf: this.brown }, pos); this.tone({ f: 48 * r, dur: 1.2, gain: 0.25, wave: 'triangle', attack: 0.3 }, pos); break;
-      case 'windup': this.tone({ f: 200 * r, fEnd: 320 * r, dur: 0.25, gain: 0.12, wave: 'sawtooth', lp: 1200 }, pos); break;
-      case 'hmm': this.tone({ f: 200 * r, fEnd: 240 * r, dur: 0.35, gain: 0.18, wave: 'triangle', lp: 900 }, pos); this.tone({ f: 260 * r, fEnd: 200 * r, dur: 0.25, gain: 0.14, wave: 'triangle', lp: 900, delay: 0.3 }, pos); break;
       default: break;
     }
   }
@@ -363,6 +381,7 @@ export class Audio {
     this.yaw = p.yaw;
     const w = g.weather;
     const exposure = g.skyExposure ?? 1;
+    this.room = 0.4 + 0.75 * (1 - exposure);
     const rain = w ? w.rainAudio : 0;
     const indoorLP = 500 + exposure * 3500;
     this.setLoop('rain', rain * 0.32 * (0.35 + 0.65 * exposure), Math.min(2600, indoorLP));

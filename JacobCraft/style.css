@@ -255,3 +255,32 @@ body.cine #hud::before { top: 0; } body.cine #hud::after { bottom: 0; }
 .player-preview canvas { width: 132px; height: 180px; image-rendering: auto; }
 .player-preview .stats-mini { position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 0 2px; text-align: center; font-size: 15px; line-height: 16px; color: #e8e8e8; background: rgba(0, 0, 0, 0.55); text-shadow: 1px 1px 0 #000; white-space: nowrap; }
 .player-preview .stats-mini { display: flex; justify-content: center; gap: 7px; font-size: 14px; }
+
+/* ---------- phase 7: firearms HUD ---------- */
+#gunCross, #hitMark { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+#gunCross { display: none; }
+#gunCross i { position: absolute; background: #f4f4f4; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55); }
+#gunCross i:nth-child(1), #gunCross i:nth-child(2) { width: 2px; height: 8px; }
+#gunCross i:nth-child(3), #gunCross i:nth-child(4) { width: 8px; height: 2px; }
+#gunCross b { position: absolute; left: -1px; top: -1px; width: 2px; height: 2px; background: #f4f4f4; }
+body.gunHud #gunCross { display: block; }
+body.gunHud #crosshair { display: none; }
+#hitMark { width: 30px; height: 30px; opacity: 0; transform: translate(-50%, -50%); --mk: #fff; }
+#hitMark.crit { --mk: #ffcf3a; }
+#hitMark.kill { --mk: #ff4a3a; width: 40px; height: 40px; }
+#hitMark i { position: absolute; width: 10px; height: 3px; background: var(--mk); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); }
+#hitMark i:nth-child(1) { left: 0; top: 4px; transform: rotate(45deg); }
+#hitMark i:nth-child(2) { right: 0; top: 4px; transform: rotate(-45deg); }
+#hitMark i:nth-child(3) { left: 0; bottom: 4px; transform: rotate(-45deg); }
+#hitMark i:nth-child(4) { right: 0; bottom: 4px; transform: rotate(45deg); }
+#ammo { display: none; position: absolute; right: 22px; bottom: 22px; text-align: right; color: #fff; text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.75); font-variant-numeric: tabular-nums; pointer-events: none; }
+body.gunHud #ammo { display: block; }
+body.gunHud #captions { bottom: 150px; }
+#ammo b { font-size: 58px; line-height: 0.85; font-weight: normal; }
+#ammo span { font-size: 28px; color: #cfd4da; }
+#ammo small { display: block; font-size: 20px; color: #ffd27a; }
+#ammo div { margin-top: 4px; margin-left: auto; width: 170px; height: 5px; background: rgba(0, 0, 0, 0.55); }
+#ammo div i { display: block; height: 100%; width: 0; background: #ffd27a; }
+#ammo.low b { color: #ffb03a; }
+#ammo.empty b { color: #ff5a4a; }
+#streak { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); font-size: 40px; color: #ffcf3a; text-shadow: 3px 3px 0 rgba(0, 0, 0, 0.7); letter-spacing: 0.04em; opacity: 0; pointer-events: none; white-space: nowrap; }

@@ -8,7 +8,7 @@ import { mat4 } from '../core/math.js';
 import { I } from '../game/items.js';
 import { B, BLOCKS, IS_LIQUID } from '../world/blocks.js';
 
-const BOSS_BASE = { type: 'boss', drops: [], sounds: { hurt: 'growl', death: 'roar' }, food: [], idleSound: 0, xp: 100, knockRes: 1, follow: 48, attack: null, tame: null };
+export const BOSS_BASE = { type: 'boss', drops: [], sounds: { hurt: 'growl', death: 'roar' }, food: [], idleSound: 0, xp: 100, knockRes: 1, follow: 48, attack: null, tame: null };
 MOBS.woolly_mammoth = Object.assign({}, MOBS.cow, BOSS_BASE, { id: 'woolly_mammoth', name: 'Woolly Mammoth', hp: 300, speed: 2.4, runSpeed: 4.5, size: [5.2, 7.4], model: MAMMOTH, scale: 1.6, drops: [['mammoth_tusk', 2, 2], ['raw_beef', 8, 12], ['leather', 6, 9], ['wool_white', 8, 12], ['emerald', 4, 8]], sounds: { hurt: 'trumpet', death: 'trumpet' }, wake: 22, title: 'The Woolly Mammoth', subtitle: 'Giant of the frozen valley' });
 MOBS.forest_warden = Object.assign({}, MOBS.cow, BOSS_BASE, { id: 'forest_warden', name: 'Ancient Forest Warden', hp: 360, speed: 2.0, size: [3.0, 6.8], model: WARDEN, drops: [['warden_heart', 2, 2], ['elder_log', 12, 20], ['emerald', 6, 10], ['glowcap', 4, 8], ['moss_block', 8, 16]], sounds: { hurt: 'creak', death: 'creak' }, wake: 16, title: 'The Ancient Forest Warden', subtitle: 'Guardian of the elder grove' });
 MOBS.desert_titan = Object.assign({}, MOBS.cow, BOSS_BASE, { id: 'desert_titan', name: 'Desert Titan', hp: 420, speed: 1.6, size: [3.6, 8.4], model: TITAN, drops: [['titan_shard', 4, 4], ['gold_ingot', 10, 16], ['sunstone_shard', 8, 12], ['diamond', 2, 4], ['emerald', 8, 12]], sounds: { hurt: 'growl', death: 'roar' }, wake: 14, title: 'The Desert Titan', subtitle: 'It has slept beneath the sands for an age' });
@@ -82,7 +82,7 @@ export class Boulder extends Entity {
 }
 
 // damage everything (player + non-boss mobs) in radius
-function aoe(g, x, y, z, r, dmg, owner, opts = {}) {
+export function aoe(g, x, y, z, r, dmg, owner, opts = {}) {
   const p = g.player;
   const d = Math.hypot(p.x - x, (p.y + 0.9) - y, p.z - z);
   if (d < r + 0.5 && !(opts.groundOnly && !p.onGround)) {
@@ -136,8 +136,8 @@ export function updateTelegraphs(g, dt) {
   }
   g.telegraphs = list.filter(t => t.kind === 'ring' ? t.t < t.dur : !t.fired);
 }
-function warn(g, x, y, z, r, dur, color, onDone) { (g.telegraphs || (g.telegraphs = [])).push({ kind: 'warn', x, y, z, r, dur, t: 0, color, onDone }); }
-function ring(g, owner, x, y, z, r0, r1, dur, dmg, color, extra = {}) { (g.telegraphs || (g.telegraphs = [])).push(Object.assign({ kind: 'ring', owner, x, y, z, r0, r1, dur, t: 0, dmg, color }, extra)); }
+export function warn(g, x, y, z, r, dur, color, onDone) { (g.telegraphs || (g.telegraphs = [])).push({ kind: 'warn', x, y, z, r, dur, t: 0, color, onDone }); }
+export function ring(g, owner, x, y, z, r0, r1, dur, dmg, color, extra = {}) { (g.telegraphs || (g.telegraphs = [])).push(Object.assign({ kind: 'ring', owner, x, y, z, r0, r1, dur, t: 0, dmg, color }, extra)); }
 
 // ---------------------------------------------------------------- Boss base
 export class Boss extends Mob {
@@ -153,6 +153,7 @@ export class Boss extends Mob {
     this.enraged = false;
     this.regenT = 0;
     this.lastDmgT = 0;
+    if (!this.markerId && game.bossAlive) game.bossAlive.set('free:' + this.id, this); // summoned bosses get a health bar and music too
   }
   get bossFrac() { return Math.max(0, this.hp / this.maxHp); }
 

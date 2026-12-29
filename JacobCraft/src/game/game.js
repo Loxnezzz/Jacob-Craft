@@ -335,7 +335,7 @@ export class Game {
       }
       p.xp = 0;
     }
-    const msgs = { fall: 'hit the ground too hard', lava: 'tried to swim in lava', drown: 'drowned', fire: 'burned to death', starve: 'starved to death', cactus: 'was pricked to death', void: 'fell out of the world', mob: 'was slain', generic: 'died', lightning: 'was struck by lightning' };
+    const msgs = { fall: 'hit the ground too hard', lava: 'tried to swim in lava', drown: 'drowned', fire: 'burned to death', starve: 'starved to death', cactus: 'was pricked to death', void: 'fell out of the world', mob: 'was slain', generic: 'died', lightning: 'was struck by lightning', explosion: 'blew up' };
     const who = source && source.name ? ` by ${source.name}` : '';
     this.deathMsg = 'Jacob ' + (msgs[cause] || msgs.generic) + who;
     this.ui.chat(this.deathMsg, '#f66');
@@ -371,7 +371,7 @@ export class Game {
     const say = (t, c = '#9cf') => ui.chat(t, c);
     switch ((name || '').toLowerCase()) {
       case 'help':
-        say('Commands: /time set <day|noon|sunset|night|midnight|0-24000>, /weather <clear|cloudy|rain|heavy|thunder|fog>, /gamemode <survival|creative>, /tp x y z, /give <item> [n], /seed, /kill, /heal, /feed, /fly, /spawn <mob>, /locate <biome>, /clear, /speed');
+        say('Commands: /time set <day|noon|sunset|night|midnight|0-24000>, /weather <clear|cloudy|rain|heavy|thunder|fog>, /gamemode <survival|creative>, /tp x y z, /give <item> [n], /seed, /kill, /heal, /feed, /fly, /spawn <mob>, /kit, /locate <biome>, /clear, /speed');
         break;
       case 'time': {
         const v = args[0] === 'set' ? args[1] : args[0];
@@ -448,7 +448,7 @@ export class Game {
     const active = this.state === 'playing' && !ui.isOpen && !ui.chatOpen && !p.dead && (input.locked || this.debugActive) && !this.sleeping;
     // ---- input-driven actions
     if (active) {
-      const sens = 0.0022 * (this.settings.sensitivity || 1);
+      const sens = 0.0022 * (this.settings.sensitivity || 1) * (this.firearms ? 1 - this.firearms.aim * 0.4 : 1);
       p.yaw -= input.mouse.dx * sens;
       p.pitch -= input.mouse.dy * sens * (this.settings.invertY ? -1 : 1);
       p.pitch = Math.max(-1.5707, Math.min(1.5707, p.pitch));
@@ -601,6 +601,7 @@ export class Game {
     let fov = S.fov;
     if (p.sprinting) fov *= 1.12;
     if (p.flying && p.sprinting) fov *= 1.05;
+    if (this.firearms && this.firearms.aim > 0) fov *= 1 - this.firearms.aim * this.firearms.zoomK;
     this.fovCur = this.fovCur ? this.fovCur + (fov - this.fovCur) * Math.min(1, dt * 8) : fov;
     if (this.zoom) this.fovCur = 20;
     // camera

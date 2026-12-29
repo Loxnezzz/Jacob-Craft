@@ -185,6 +185,15 @@ item('inferno_crossbow', 'Inferno Crossbow', { art: 'crossbow', stack: 1, rare: 
 item('behemoth_helm', 'Behemoth Helm', { art: 'helmet', pal: 'emberite', stack: 1, rare: true, armor: { slot: 0, pts: 4, dur: 800, tough: 3, fireRes: true, emberHalf: true }, desc: 'Halves all fire and lava damage.' });
 // render-only helpers (never obtainable)
 item('bow_pulling', 'Bow', { art: 'bow_nostring', stack: 1, hidden: true });
+// ---- appended in phase 7 (keep order!) ----
+// modern firearms: left click fires, right click aims, R reloads. The magazine count travels on the stack as `ammo`.
+item('assault_rifle', 'Ironstorm AR', { art: 'rifle', stack: 1, tool: { type: 'gun', gun: 'rifle', modern: true, mag: 30, rate: 9.5, reload: 1.9, ammo: 'rifle_rounds', dur: 2400, dmg: 4 }, desc: 'Fully automatic. Left click to fire, right click to aim, R to reload.' });
+item('rocket_launcher', 'Skybreaker RPG', { art: 'launcher', stack: 1, tool: { type: 'gun', gun: 'launcher', modern: true, mag: 1, rate: 1.4, reload: 1.7, ammo: 'rocket', dur: 260, dmg: 45 }, desc: 'Fires explosive rockets that blow up blocks. Stand well back!' });
+item('rifle_rounds', 'Rifle Rounds', { art: 'rounds' });
+item('rocket', 'Rocket', { art: 'rocket', stack: 16 });
+item('tide_horn', 'Tide Horn', { art: 'tide_horn', stack: 1, horn: true, desc: 'Sound it under open sky to call Reefmaw, the Walking Reef. Do NOT do this next to your house.' });
+item('reef_pearl', 'Reefmaw Pearl', { art: 'pearl', rare: true, glow: true });
+item('reefbreaker', 'Reefbreaker AR', { art: 'rifle', pal: 'gill', stack: 1, rare: true, glow: true, tool: { type: 'gun', gun: 'rifle', modern: true, reef: true, mag: 45, rate: 11, reload: 1.5, ammo: 'rifle_rounds', dur: 6000, dmg: 7 }, desc: 'Grown from a Reefmaw Pearl. Bigger magazine, harder hits.' });
 
 export const NUM_ITEMS = nid;
 export function itemByName(n) { return byName[n]; }
