@@ -145,7 +145,7 @@ export function paintSkin(look) {
   }
   E(3, 5, skD); E(4, 5, skD);
   const lip = mix(skDD, [150, 40, 40], 0.4);
-  if (o.mouth === 'smile') { E(2, 5, skD); E(5, 5, skD); E(2, 6, lip); E(3, 6, lip); E(4, 6, lip); E(5, 6, lip); }
+  if (o.mouth === 'smile') { const c = mix(sk, lip, 0.45); E(2, 6, c); E(3, 6, lip); E(4, 6, lip); E(5, 6, c); }
   else if (o.mouth === 'flat') { E(3, 6, lip); E(4, 6, lip); }
   else if (o.mouth === 'grin') { E(2, 6, W); E(3, 6, W); E(4, 6, W); E(5, 6, W); E(1, 6, lip); E(6, 6, lip); for (const x of [2, 3, 4, 5]) E(x, 7, lip); }
   else if (o.mouth === 'open') { E(3, 6, K); E(4, 6, K); E(3, 7, [170, 60, 60]); E(4, 7, [170, 60, 60]); }
@@ -314,22 +314,23 @@ export const pair = (...bs) => bs.concat(bs.map(flip));
 const dark = (h, k) => { const c = mul(rgb(h), k); return '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join(''); };
 const lite = (h, t) => { const c = mix(rgb(h), [255, 255, 255], t); return '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''); };
 
-export function lookBoxes(look, { helmet = false, chest = false } = {}) {
-  const o = look, out = { head: [], body: [], parts: [] };
+// helmet: hair and headgear are hidden under it; noHat: hair shows but no hat (crowns); noBack: a cloak covers the back
+export function lookBoxes(look, { helmet = false, noHat = false, noBack = false } = {}) {
+  const o = noHat && look.hat !== 'none' ? Object.assign({}, look, { hat: 'none' }) : look, out = { head: [], body: [], parts: [] };
   const N = PAT.noise, C = PAT.cloth, M = PAT.metal, h = o.hairColor, h2 = dark(h, 0.72);
   const hc = o.hatColor, hd = dark(hc, 0.72), hl = lite(hc, 0.3);
-  if (o.file && !o.fileExtras) return out;                                                              // a loaded skin already has everything painted on
   if (!helmet) {
-    const covered = !['none', 'headphones', 'cat', 'bunny', 'horns', 'halo', 'crown'].includes(o.hat);
-    if (o.hair === 'afro' && !covered) out.head.push(box([-5.5, 4.4, -4.9], [11, 6.8, 10.8], h, PAT.wool, h2), box([-5.2, 1.6, -1.6], [10.4, 3.4, 7.4], h, PAT.wool, h2));
-    else if (o.hair === 'afro') out.head.push(...pair(box([4, 1.4, -2.6], [2, 4.4, 7.4], h, PAT.wool, h2)), box([-5, 1.4, 3], [10, 5, 2.6], h, PAT.wool, h2));
-    if (o.hair === 'mohawk' && !covered) out.head.push(box([-1, 7.6, -4.4], [2, 3, 3], h, N, h2), box([-1, 7.6, -1.6], [2, 3.8, 3], h, N, h2), box([-1, 6.8, 1.2], [2, 3.8, 3.4], h, N, h2), box([-1, 3.4, 3.9], [2, 4.2, 1.5], h, N, h2));
-    if (o.hair === 'spiky' && !covered) for (const [x, y, z, w, t] of [[-3.8, 8, -4, 2.2, 2], [-1.2, 8, -3.8, 2.4, 3], [1.6, 8, -4, 2.2, 2.2], [-3.2, 8, -0.8, 2.2, 2.6], [0.4, 8, -0.8, 2.6, 3], [-1.4, 8, 1.8, 2.6, 2.4], [2, 8, 1.4, 2, 2]]) out.head.push(box([x, y, z], [w, t, w], h, N, h2));
-    if (o.hair === 'curly' && !covered) for (const [x, y, z] of [[-4.6, 6.6, -4.8], [-1.6, 7.2, -5], [1.6, 6.6, -4.8], [-4.9, 6.4, -1], [2, 7, -1], [-2, 7.6, 1], [-4.6, 5, 2.4], [1.6, 5.4, 2.6]]) out.head.push(box([x, y, z], [3, 2.6, 3], h, PAT.wool, h2));
-    if (o.hair === 'bun' && !covered) out.head.push(box([-2, 7.6, 0.6], [4, 3.4, 4], h, N, h2), box([-1.6, 7.4, 0.2], [3.2, 0.9, 4.8], '#c8a040', PAT.flat));
-    if (o.hair === 'ponytail') { out.head.push(box([-1.2, 4.6, 4], [2.4, 2.4, 1.4], '#b03a3a', PAT.flat)); out.parts.push({ name: 'tail', parent: 'head', at: [0, 6, 4.9], rest: [0.3, 0, 0], boxes: [box([-1.4, -7, -0.4], [2.8, 7.4, 2], h, N, h2), box([-0.9, -8.6, 0], [1.8, 1.8, 1.4], h2, N, h2)] }); }
-    if (o.hair === 'braids') out.head.push(...pair(box([4, -2.6, -1.2], [1.6, 5, 1.8], h, N, h2), box([4.1, -3.4, -1.1], [1.4, 0.9, 1.6], '#c84a3a', PAT.flat), box([4.2, -4.8, -1], [1.2, 1.5, 1.4], h, N, h2)));
-    if (o.hair === 'swoop' && !covered) out.head.push(box([-4.6, 7.4, -4.9], [7, 1.9, 5], h, N, h2), box([-4.8, 5.4, -4.9], [3, 2.4, 1.4], h, N, h2));
+    const painted = !!o.file;                                                                          // a loaded skin brings its own hair
+    const covered = out.covered = !['none', 'headphones', 'cat', 'bunny', 'horns', 'halo', 'crown'].includes(o.hat);
+    if (!painted && o.hair === 'afro' && !covered) out.head.push(box([-5.5, 4.4, -4.9], [11, 6.8, 10.8], h, PAT.wool, h2), box([-5.2, 1.6, -1.6], [10.4, 3.4, 7.4], h, PAT.wool, h2));
+    else if (!painted && o.hair === 'afro') out.head.push(...pair(box([4, 1.4, -2.6], [2, 4.4, 7.4], h, PAT.wool, h2)), box([-5, 1.4, 3], [10, 5, 2.6], h, PAT.wool, h2));
+    if (!painted && o.hair === 'mohawk' && !covered) out.head.push(box([-1, 7.6, -4.4], [2, 3, 3], h, N, h2), box([-1, 7.6, -1.6], [2, 3.8, 3], h, N, h2), box([-1, 6.8, 1.2], [2, 3.8, 3.4], h, N, h2), box([-1, 3.4, 3.9], [2, 4.2, 1.5], h, N, h2));
+    if (!painted && o.hair === 'spiky' && !covered) for (const [x, y, z, w, t] of [[-3.8, 8, -4, 2.2, 2], [-1.2, 8, -3.8, 2.4, 3], [1.6, 8, -4, 2.2, 2.2], [-3.2, 8, -0.8, 2.2, 2.6], [0.4, 8, -0.8, 2.6, 3], [-1.4, 8, 1.8, 2.6, 2.4], [2, 8, 1.4, 2, 2]]) out.head.push(box([x, y, z], [w, t, w], h, N, h2));
+    if (!painted && o.hair === 'curly' && !covered) for (const [x, y, z] of [[-4.6, 6.6, -4.8], [-1.6, 7.2, -5], [1.6, 6.6, -4.8], [-4.9, 6.4, -1], [2, 7, -1], [-2, 7.6, 1], [-4.6, 5, 2.4], [1.6, 5.4, 2.6]]) out.head.push(box([x, y, z], [3, 2.6, 3], h, PAT.wool, h2));
+    if (!painted && o.hair === 'bun' && !covered) out.head.push(box([-2, 7.6, 0.6], [4, 3.4, 4], h, N, h2), box([-1.6, 7.4, 0.2], [3.2, 0.9, 4.8], '#c8a040', PAT.flat));
+    if (!painted && o.hair === 'ponytail') { out.head.push(box([-1.2, 4.6, 4], [2.4, 2.4, 1.4], '#b03a3a', PAT.flat)); out.parts.push({ name: 'tail', parent: 'head', at: [0, 6, 4.9], rest: [-0.25, 0, 0], sway: 0.5, boxes: [box([-1.4, -7, -0.4], [2.8, 7.4, 2], h, N, h2), box([-0.9, -8.6, 0], [1.8, 1.8, 1.4], h2, N, h2)] }); }
+    if (!painted && o.hair === 'braids') out.head.push(...pair(box([4, -2.6, -1.2], [1.6, 5, 1.8], h, N, h2), box([4.1, -3.4, -1.1], [1.4, 0.9, 1.6], '#c84a3a', PAT.flat), box([4.2, -4.8, -1], [1.2, 1.5, 1.4], h, N, h2)));
+    if (!painted && o.hair === 'swoop' && !covered) out.head.push(box([-4.6, 7.4, -4.9], [7, 1.9, 5], h, N, h2), box([-4.8, 5.4, -4.9], [3, 2.4, 1.4], h, N, h2));
 
     const ring = (y, t, e, c, p, c2) => [box([-e, y, -e], [2 * e, t, 0.9], c, p, c2), box([-e, y, e - 0.9], [2 * e, t, 0.9], c, p, c2), ...pair(box([e - 0.9, y, -e + 0.9], [0.9, t, 2 * e - 1.8], c, p, c2))];
     switch (o.hat) {
@@ -351,11 +352,10 @@ export function lookBoxes(look, { helmet = false, chest = false } = {}) {
     }
     if (o.glasses === 'goggles') out.head.push(box([-4.6, 3, -4.5], [9.2, 0.9, 9], '#3a2a20', PAT.leather), ...pair(box([0.4, 2.4, -5.2], [3.4, 2.6, 1], o.glassesColor, M, dark(o.glassesColor, 0.7)), box([1, 2.9, -5.4], [2.2, 1.6, 0.4], '#7fe0ff', PAT.glow, '#7fe0ff', 0, 0.35)));
   }
-  if (o.glasses === 'goggles' && helmet) { /* hidden by the helmet */ }
-  if (!chest) {
+  if (!noBack) {
     const bc = o.backColor, b2 = dark(bc, 0.72), bl = lite(bc, 0.35);
     switch (o.back) {
-      case 'cape': out.parts.push({ name: 'cape', parent: 'body', at: [0, 11.8, 2.3], rest: [0.1, 0, 0], sway: 1, boxes: [box([-5, -16, 0], [10, 16, 0.8], bc, C, b2), box([-5.1, -16.4, -0.1], [10.2, 1.2, 1], bl, C, bc), box([-5.2, -1, -0.3], [10.4, 1.4, 1.2], bl, C, bc)] }); break;
+      case 'cape': out.parts.push({ name: 'cape', parent: 'body', at: [0, 11.8, 2.3], rest: [-0.08, 0, 0], sway: 1, boxes: [box([-5, -16, 0], [10, 16, 0.8], bc, C, b2), box([-5.1, -16.4, -0.1], [10.2, 1.2, 1], bl, C, bc), box([-5.2, -1, -0.3], [10.4, 1.4, 1.2], bl, C, bc)] }); break;
       case 'backpack': out.body.push(box([-3.6, 1.2, 2.2], [7.2, 9.4, 3.8], bc, C, b2), box([-3.8, 7.4, 2.1], [7.6, 3.4, 4.2], b2, C, bc), box([-2.4, 2, 6], [4.8, 3.6, 1.2], bl, C, bc), box([-0.7, 6.6, 6.2], [1.4, 1.4, 0.5], '#d8b040', M), ...pair(box([1.6, 2, -2.5], [1.2, 9.6, 0.5], b2, C), box([1.6, 11.4, -2.5], [1.2, 0.8, 5], b2, C), box([3.6, 1.6, 2.8], [1, 3.4, 2.4], bl, C, bc))); break;
       case 'shell': out.body.push(box([-4.8, 0.4, 2.1], [9.6, 11, 1.4], '#e8dcb0', N, '#c8b888'), box([-4.2, 1, 3.3], [8.4, 9.8, 1.6], bc, PAT.scales, b2), box([-3, 2.4, 4.8], [6, 7, 1.3], bc, PAT.scales, b2)); break;
       case 'jetpack': out.body.push(box([-1, 3, 2.2], [2, 6, 1.8], '#3a3e46', M), ...pair(box([0.6, 1.4, 2.4], [3.2, 8.6, 3.2], bc, M, b2), box([1, 10, 2.8], [2.4, 1.6, 2.4], '#e0483a', M), box([1, 0.2, 2.8], [2.4, 1.4, 2.4], '#2c2f36', M), box([1.4, -0.9, 3.2], [1.6, 1.2, 1.6], '#ffb040', PAT.glow, '#ffb040', 0, 1.6), box([1.6, 1, -2.4], [1, 10.4, 0.4], '#3a3e46', C))); break;
@@ -373,4 +373,18 @@ export function lookBoxes(look, { helmet = false, chest = false } = {}) {
     }
   }
   return out;
+}
+
+// ---------------------------------------------------------------- finished skins, remembered per look
+const done = new Map(), files = new Map();
+export function skinData(look) {
+  if (look.file) {
+    let f = files.get(look.file);
+    if (!f) { files.set(look.file, f = { data: null }); loadSkinUrl(look.file).then(q => { f.data = q.data; }, () => { f.data = paintSkin(look); }); }
+    if (f.data) return f.data;
+  }
+  const key = JSON.stringify(look);
+  let d = done.get(key);
+  if (!d) { if (done.size > 60) done.clear(); done.set(key, d = paintSkin(look)); }
+  return d;
 }

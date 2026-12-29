@@ -21,6 +21,7 @@ const DEFAULT_SETTINGS = {
   displayMode: 'windowed', uiScale: 'auto', renderScale: 1, brightness: 1, glare: true,
   difficulty: 'normal', tooltips: true, autosave: true,
   shake: 1, flashes: true, hurtTilt: true, captions: false, contrastCrosshair: false, binds: null,
+  playerName: 'Jacob', look: null,
 };
 
 class App {

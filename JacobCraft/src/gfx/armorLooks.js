@@ -80,14 +80,14 @@ const LOOKS = {
     helmet: (A) => {
       const c = '#4cd6df', d = '#239fab', w = '#c8fbff', k = '#1c4a6a';
       A.head.push(box([-4.7, 5.6, -4.7], [9.4, 3, 9.4], c, ICE, w), box([-4.7, -0.4, 3.5], [9.4, 6.4, 1.2], d, ICE, c), ...pair(box([3.6, -0.4, -3.2], [1.1, 6.4, 7], d, ICE, c), box([3.4, 0, -5], [1.5, 3, 2], c, ICE, w)), box([-4.9, 5, -5.2], [9.8, 1.4, 1.2], k, M, d), box([-0.9, 3, -5.3], [1.8, 5.4, 1], c, ICE, w), lit([-0.6, 6, -5.6], [1.2, 1.6, 0.5], '#b8ffff', 1.1));
-      A.parts.push({ parent: 'head', at: [0, 8.4, -2.4], rest: [0.35, 0, 0], boxes: [box([-1, 0, -1], [2, 5, 2], w, ICE, c)] }, { parent: 'head', at: [0, 8.4, 0.8], rest: [-0.05, 0, 0], boxes: [box([-1.1, 0, -1.1], [2.2, 6.4, 2.2], c, ICE, w)] }, { parent: 'head', at: [0, 7.8, 3.6], rest: [-0.55, 0, 0], boxes: [box([-1, 0, -1], [2, 4.6, 2], w, ICE, c)] },
+      A.parts.push({ parent: 'head', at: [0, 8.4, -2.4], rest: [0.1, 0, 0], boxes: [box([-1, 0, -1], [2, 5, 2], w, ICE, c)] }, { parent: 'head', at: [0, 8.4, 0.8], rest: [0.4, 0, 0], boxes: [box([-1.1, 0, -1.1], [2.2, 6.4, 2.2], c, ICE, w)] }, { parent: 'head', at: [0, 7.8, 3.6], rest: [0.75, 0, 0], boxes: [box([-1, 0, -1], [2, 4.6, 2], w, ICE, c)] },
         ...[1, -1].map(s => ({ parent: 'head', at: [s * 3.6, 8, 0], rest: [0, 0, s * -0.5], boxes: [box([-0.8, 0, -0.8], [1.6, 3.6, 1.6], c, ICE, w)] })));
     },
     chestplate: (A) => {
       const c = '#4cd6df', d = '#239fab', w = '#c8fbff', k = '#1c4a6a';
       A.body.push(box([-4.5, 0.8, -2.6], [9, 11, 5.2], k, M, '#12324a'), ...pair(box([0.4, 6.2, -3.4], [4, 5, 1.2], c, ICE, w), box([0.6, 2, -3.1], [3.2, 3.8, 0.8], d, ICE, c)), box([-1.2, 5.6, -3.8], [2.4, 2.4, 1.2], w, ICE, c), lit([-0.7, 6.1, -4], [1.4, 1.4, 0.4], '#b8ffff', 1.6), box([-4.7, 10.6, -2.8], [9.4, 1.6, 5.6], d, ICE, c), box([-3.4, 3, 2.4], [6.8, 7.6, 0.9], d, ICE, c));
       A.lr('arm', box([-2.5, -1.4, -2.6], [5.3, 4, 5.2], c, ICE, w), box([-2.4, -9.8, -2.4], [4.8, 4.6, 4.8], d, ICE, c), box([1.8, -9, -1], [1.4, 4, 2], w, ICE, c));
-      for (const s of [1, -1]) { const p = s > 0 ? 'armR' : 'armL'; A.parts.push({ parent: p, at: [s * 1.6, 2, 0], rest: [0, 0, s * -0.55], boxes: [box([-0.9, 0, -0.9], [1.8, 5, 1.8], w, ICE, c)] }, { parent: p, at: [s * 0.8, 2.2, -1.8], rest: [0.4, 0, s * -0.25], boxes: [box([-0.7, 0, -0.7], [1.4, 3.4, 1.4], c, ICE, w)] }, { parent: p, at: [s * 0.8, 2.2, 1.8], rest: [-0.4, 0, s * -0.25], boxes: [box([-0.7, 0, -0.7], [1.4, 3.8, 1.4], c, ICE, w)] }); }
+      for (const s of [1, -1]) { const p = s > 0 ? 'armR' : 'armL'; A.parts.push({ parent: p, at: [s * 1.6, 2, 0], rest: [0, 0, s * -0.55], boxes: [box([-0.9, 0, -0.9], [1.8, 5, 1.8], w, ICE, c)] }, { parent: p, at: [s * 0.8, 2.2, -1.8], rest: [-0.4, 0, s * -0.25], boxes: [box([-0.7, 0, -0.7], [1.4, 3.4, 1.4], c, ICE, w)] }, { parent: p, at: [s * 0.8, 2.2, 1.8], rest: [0.4, 0, s * -0.25], boxes: [box([-0.7, 0, -0.7], [1.4, 3.8, 1.4], c, ICE, w)] }); }
     },
     leggings: (A) => { A.body.push(box([-4.6, -0.8, -2.7], [9.2, 2.1, 5.4], '#1c4a6a', M, '#12324a'), lit([-0.7, -0.4, -3], [1.4, 1.3, 0.4], '#b8ffff', 0.9)); A.lr('leg', box([-2.3, -7.8, -2.4], [4.5, 7.6, 4.8], '#1c4a6a', M, '#12324a'), box([-1.7, -4.4, -2.9], [3.6, 4.2, 0.8], '#239fab', ICE, '#4cd6df'), box([-1.4, -7.4, -3.4], [2.8, 2.8, 1.3], '#c8fbff', ICE, '#4cd6df'), box([2, -4.6, -1.6], [0.9, 4.2, 3.2], '#239fab', ICE, '#4cd6df')); },
     boots: (A) => { A.lr('leg', box([-2.4, -12.1, -2.5], [4.7, 4.8, 5], '#4cd6df', ICE, '#c8fbff'), box([-2.2, -12.2, -4], [4.3, 2, 1.8], '#239fab', ICE, '#4cd6df'), box([-1, -12.1, -4.9], [2, 1.2, 1.2], '#c8fbff', ICE)); for (const s of [1, -1]) A.parts.push({ parent: s > 0 ? 'legR' : 'legL', at: [s * 2.2, -8.4, 0.6], rest: [-0.2, 0, s * -0.4], boxes: [box([-0.6, 0, -0.6], [1.2, 3, 1.2], '#c8fbff', ICE, '#4cd6df')] }); },
@@ -97,7 +97,7 @@ const LOOKS = {
     helmet: (A) => {
       const k = '#2a1c1e', d = '#171012', o = '#ff7a20';
       A.head.push(box([-4.8, 5.4, -4.8], [9.6, 3.4, 9.6], k, V, o), box([-4.8, -0.8, 3.6], [9.6, 6.6, 1.2], k, V, o), ...pair(box([3.7, -0.8, -4.8], [1.1, 6.6, 8.6], d, N, k), box([0.8, -1.4, -5.6], [3.2, 2.8, 1.4], d, N, k), box([1.4, 1.2, -5.7], [0.7, 1.2, 0.8], '#e8d8b8', F), box([2.7, 1.2, -5.7], [0.7, 0.9, 0.8], '#e8d8b8', F), lit([1, 3.2, -5], [2.6, 1, 0.5], '#ffb030', 2)), box([-4.4, 4.2, -5.3], [8.8, 1.7, 1], d, N, k), box([-0.9, 1.4, -5.3], [1.8, 3.4, 0.9], d, N, k), box([-1, 8.6, -3.8], [2, 1.6, 8], d, N, k));
-      for (const s of [1, -1]) A.parts.push({ parent: 'head', at: [s * 4.2, 7, -2], rest: [0.2, 0, s * -0.9], boxes: [box([-1.2, 0, -1.2], [2.4, 3.6, 2.4], d, N, k)] }, { parent: 'head', at: [s * 6.6, 8.8, -2.6], rest: [0.35, 0, s * -0.05], boxes: [box([-0.9, 0, -0.9], [1.8, 4, 1.8], k, N, d), box([-0.6, 4, -0.6], [1.2, 2.2, 1.2], '#ff9a30', G, '#ff9a30', 0, 0.9)] });
+      for (const s of [1, -1]) A.parts.push({ parent: 'head', at: [s * 4.2, 7, -2], rest: [-0.2, 0, s * -0.9], boxes: [box([-1.2, 0, -1.2], [2.4, 3.6, 2.4], d, N, k)] }, { parent: 'head', at: [s * 6.6, 8.8, -2.6], rest: [-0.15, 0, s * -0.05], boxes: [box([-0.9, 0, -0.9], [1.8, 4, 1.8], k, N, d), box([-0.6, 4, -0.6], [1.2, 2.2, 1.2], '#ff9a30', G, '#ff9a30', 0, 0.9)] });
       for (const [z, h] of [[-3, 2], [-1, 3], [1.2, 2.6], [3.2, 1.8]]) A.head.push(lit([-0.6, 10, z - 0.6], [1.2, h, 1.3], '#ff8a28', 1.1));
     },
     chestplate: (A) => {
@@ -122,15 +122,15 @@ const LOOKS = {
       const X = (x, u) => s > 0 ? x : -x - u;                                                          // folded wings
       A.parts.push({ name: s > 0 ? 'wingR' : 'wingL', parent: 'body', at: [s * 1.4, 9, 2.8], rest: [0, s * -0.7, s * 0.1], flap: s, boxes: [box([X(0, 9), 1.4, 0], [9, 1.5, 1.4], d, S, c), box([X(8, 1.3), -9, 0], [1.3, 11, 1.1], d, S, c), box([X(0.4, 2.8), -6, 0.3], [2.8, 7.8, 0.5], c, ICE, w), box([X(3.2, 2.6), -8.4, 0.3], [2.6, 10, 0.5], '#b8e6fa', ICE, w), box([X(5.8, 2.4), -10, 0.3], [2.4, 11.6, 0.5], c, ICE, w)] });
     }
-    for (const [y, h] of [[10, 2.6], [7.4, 3.2], [4.8, 2.8], [2.2, 2]]) A.parts.push({ parent: 'body', at: [0, y, 2.6], rest: [0.5, 0, 0], boxes: [box([-0.7, -0.7, 0], [1.4, 1.4, h], w, ICE, c)] });
+    for (const [y, h] of [[10, 2.6], [7.4, 3.2], [4.8, 2.8], [2.2, 2]]) A.parts.push({ parent: 'body', at: [0, y, 2.6], rest: [-0.5, 0, 0], boxes: [box([-0.7, -0.7, 0], [1.4, 1.4, h], w, ICE, c)] });
   },
   behemoth_helm: (A) => { // the Behemoth's skull: vast curling horns, burning eyes and tusks
     const k = '#3a2a28', d = '#1e1516', b = '#d8c4a0', o = '#ff7a20';
     A.head.push(box([-5, 5.2, -5.2], [10, 4.2, 10.2], k, V, o), box([-3.6, 9.4, -3.6], [7.2, 1.3, 7.4], d, PAT.rock, k), box([-5, -1, 3.8], [10, 6.6, 1.2], k, PAT.rock, d), ...pair(box([3.8, -1, -4.4], [1.3, 6.4, 8.4], k, PAT.rock, d), lit([1, 3.4, -5.4], [2.4, 1.4, 0.5], '#ffb030', 2.4), box([0.5, 4.8, -6.2], [4.4, 1.6, 1.8], d, PAT.rock, k), box([3.2, -1.6, -6.4], [1.4, 4.4, 1.4], b, N, '#a88c64'), box([3.3, 2.4, -7], [1.1, 1.6, 1.1], '#fff0d8', N)), box([-1.8, -0.8, -6.4], [3.6, 4.4, 1.8], k, PAT.rock, d), ...pair(box([0.5, 0.8, -6.7], [0.8, 0.8, 0.5], '#120c0c', F)));
     for (const s of [1, -1]) A.parts.push(                                                              // horns: out, forward, then up
       { parent: 'head', at: [s * 4.4, 7, -0.6], rest: [0, 0, s * -1.25], boxes: [box([-1.8, 0, -1.8], [3.6, 4.6, 3.6], b, N, '#a88c64'), box([-2.1, 0.2, -2.1], [4.2, 1.2, 4.2], '#8c4622', M)] },
-      { parent: 'head', at: [s * 8.4, 8, -0.8], rest: [0.7, 0, s * -0.55], boxes: [box([-1.4, -0.4, -1.4], [2.8, 4.6, 2.8], b, N, '#a88c64')] },
-      { parent: 'head', at: [s * 10.2, 11, -3.4], rest: [1.1, 0, s * 0.1], boxes: [box([-1, -0.4, -1], [2, 4.2, 2], b, N, '#a88c64'), box([-0.6, 3.6, -0.6], [1.2, 2.4, 1.2], '#ff9a30', G, '#ff9a30', 0, 0.8)] });
+      { parent: 'head', at: [s * 8.4, 8, -0.8], rest: [-0.7, 0, s * -0.55], boxes: [box([-1.4, -0.4, -1.4], [2.8, 4.6, 2.8], b, N, '#a88c64')] },
+      { parent: 'head', at: [s * 10.4, 10.6, -3.2], rest: [-0.25, 0, s * 0.2], boxes: [box([-1, -0.4, -1], [2, 4.2, 2], b, N, '#a88c64'), box([-0.6, 3.6, -0.6], [1.2, 2.4, 1.2], '#ff9a30', G, '#ff9a30', 0, 0.8)] });
   },
   mammoth_cloak: (A) => { // thick fur mantle held by two tusks, with a heavy cloak down the back
     const c = '#8a5a34', d = '#5c3a20', l = '#c49a68';
@@ -138,7 +138,7 @@ const LOOKS = {
     A.body.push(box([-6, 8.6, -3.6], [12, 4, 7.2], c, FUR, d), box([-4.8, 7, -3.2], [9.6, 2, 6.4], l, FUR, c), box([-4.5, 0.8, -2.6], [9, 6.6, 5.2], d, L, '#3e2412'), box([-4.7, 1.6, -2.8], [9.4, 1.4, 5.6], '#3e2412', L), box([-0.9, 1.4, -3.2], [1.8, 1.8, 0.6], '#e8d8b8', N), box([-1.2, 8.4, -4], [2.4, 1.2, 0.7], '#d0a640', M));
     A.lr('arm', box([-2.9, -1.4, -3], [6.4, 4.4, 6], c, FUR, d), box([-2.4, -9.4, -2.4], [4.8, 3.4, 4.8], l, FUR, c));
     for (const s of [1, -1]) A.parts.push({ parent: 'body', at: [s * 1.4, 9, -3.9], rest: [0, 0, s * -0.7], boxes: [box([-0.6, -4.6, -0.5], [1.2, 4.8, 1.1], '#f0e6cc', N, '#cbbf9f')] });
-    A.parts.push({ name: 'cape', parent: 'body', at: [0, 11.6, 3], rest: [0.12, 0, 0], sway: 0.7, boxes: [box([-6, -9, 0], [12, 9.4, 1.6], c, FUR, d), box([-6.4, -17.4, 0.1], [12.8, 8.6, 1.5], c, FUR, d), box([-6.6, -18.6, -0.1], [13.2, 2, 1.9], l, FUR, c)] });
+    A.parts.push({ name: 'cape', parent: 'body', at: [0, 11.6, 3], rest: [-0.1, 0, 0], sway: 0.7, boxes: [box([-6, -9, 0], [12, 9.4, 1.6], c, FUR, d), box([-6.4, -17.4, 0.1], [12.8, 8.6, 1.5], c, FUR, d), box([-6.6, -18.6, -0.1], [13.2, 2, 1.9], l, FUR, c)] });
   },
   verdant_crown: (A) => { // woven branches, leaves and glowing blossoms with small antlers
     const b = '#6a4a2a', g = '#4e9a3a', l = '#8fd06a';

@@ -2,6 +2,7 @@
 import { el } from './ui.js';
 import { TS } from '../gfx/texgen.js';
 import { texLayer } from '../world/blocks.js';
+import { openCustomizer } from './customize.js';
 
 const SPLASHES = [
   'Now with weather!', 'Mammoth-sized!', 'Ray traced-ish!', 'Mind the Frost Wyrm!', 'Made of blocks!', 'Also try fishing!',
@@ -113,9 +114,11 @@ export class Menus {
     const btn = (parent, label, fn, cls = '') => { const x = el('button', 'btn ' + cls, parent, label); x.onclick = () => { this.app.audio.init(); this.app.audio.play('click'); fn(); }; return x; };
     btn(b, '<span class="ico">▶</span> Play', () => this.worlds(), 'primary big');
     const row = el('div', 'brow', b);
+    btn(row, 'Customize Character', () => openCustomizer(this, () => this.title()));
     btn(row, 'Settings', () => this.settings(() => this.title()));
-    btn(row, 'How to Play', () => this.help(() => this.title()));
-    btn(b, "What's New", () => this.whatsNew(() => this.title()), 'ghost');
+    const row2 = el('div', 'brow', b);
+    btn(row2, 'How to Play', () => this.help(() => this.title()), 'ghost');
+    btn(row2, "What's New", () => this.whatsNew(() => this.title()), 'ghost');
     const f = el('div', 'mfoot', m);
     el('span', '', f, 'Jacob Craft · v1.0 “The Frontier Update”');
     el('span', '', f, 'An original voxel adventure');
@@ -324,6 +327,7 @@ export class Menus {
     const d = el('div', 'mbtns', m); d.style.marginTop = '22vh';
     el('h2', '', d, 'Game Paused').style.cssText = 'font:28px Silkscreen,monospace;text-align:center;margin:0 0 10px;text-shadow:2px 2px 0 #000';
     el('button', 'btn', d, 'Back to Game').onclick = () => this.app.resume();
+    el('button', 'btn', d, 'Customize Character').onclick = () => openCustomizer(this, () => this.pause());
     el('button', 'btn', d, 'Settings').onclick = () => this.settings(() => this.pause());
     el('button', 'btn', d, 'How to Play').onclick = () => this.help(() => this.pause());
     el('button', 'btn', d, 'Save & Quit to Title').onclick = () => this.app.quitToTitle();

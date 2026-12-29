@@ -6,6 +6,9 @@ import { ITEMS } from '../game/items.js';
 import { BLOCKS, SHAPE, TINT, BLOCK_FACE_TEX, BLOCK_FRONT_TEX, texLayer } from '../world/blocks.js';
 import { TS } from './texgen.js';
 import { BIRCH_TINT, PINE_TINT } from '../world/biomes.js';
+import { skinData } from './skin.js';
+
+const SKINS = 24; // players seen at once
 
 // ------------------------------------------------------------------ shaders
 const BOX_VS = HEADER + `
@@ -39,7 +42,7 @@ void main() {
   // soften every edge: the flat faces shrink by the bevel and extra strips join them up
   int bp = int(i_col.a + 0.5);
   vec3 sz = max(i_size.xyz, vec3(1e-3));
-  float bev = u_shadowPass > 0.5 || bp == 18 ? 0.0 : min(min(sz.x, min(sz.y, sz.z)) * 0.24, bp == 16 || bp == 17 || bp == 19 ? 0.75 : 0.45);
+  float bev = u_shadowPass > 0.5 || bp == 18 || bp == 21 ? 0.0 : min(min(sz.x, min(sz.y, sz.z)) * 0.24, bp == 16 || bp == 17 || bp == 19 ? 0.75 : 0.45);
   vec3 lpos = a_pos + a_off * bev / sz;
   vec4 wp = M * vec4(lpos, 1.0);
   v_local = lpos;
@@ -48,6 +51,7 @@ void main() {
   v_rel = wp.xyz;
   v_col = i_col; v_col2 = i_col2; v_size = i_size; v_light = i_light;
   if (u_shadowPass > 0.5) {
+    if (bp == 21 && i_col.b > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); v_shadow = vec3(0.0); return; } // see-through outer skin layers cast nothing
     vec4 sp = u_shadowMat * wp;
     sp.xy /= length(sp.xy) * 0.85 + 0.15;
     gl_Position = sp;
@@ -71,6 +75,7 @@ flat in vec4 v_size;
 flat in vec4 v_light;
 in vec3 v_shadow;
 uniform sampler2DShadow u_shadowMap;
+uniform sampler2DArray u_skins;
 uniform float u_shadowPass;
 uniform float u_shadowsOn;
 layout(location=0) out vec4 o_col;
@@ -244,6 +249,15 @@ void main() {
   } else if (pat == 20) { // leather: fine grain, scuffs and a dull shine
     float sc = vn2(puv * vec2(1.4, 0.7), seed + 2.0);
     base = mix(c1, c2, 0.35 * smoothstep(0.5, 0.9, sc)) * (0.92 + (nf - 0.5) * 0.14 + (sc - 0.5) * 0.16); spec = 0.3;
+  }
+  else if (pat == 21) { // a player's 64x64 skin wrapped round a box; col = the corner of its patch and whether it is the outer layer
+    vec3 q = v_size.xyz, lq = clamp(v_local, 0.0005, 0.9995);
+    vec2 uv = fy ? vec2(q.z + (fsgn < 0.0 ? q.x : 0.0) + (1.0 - lq.x) * q.x, (1.0 - lq.z) * q.z)
+      : vec2(fx ? (fsgn > 0.0 ? (1.0 - lq.z) * q.z : q.z + q.x + lq.z * q.z) : (fsgn < 0.0 ? q.z + (1.0 - lq.x) * q.x : 2.0 * q.z + q.x + lq.x * q.x), q.z + (1.0 - lq.y) * q.y);
+    vec4 tx = textureLod(u_skins, vec3((v_col.rg + uv) / 64.0, param), 0.0);
+    if (tx.a < 0.5) discard;
+    base = tx.rgb; sss = 0.35; rimK = 0.3; shade = false;
+    if (!fy) base *= 0.93 + 0.09 * v_local.y;
   }
   if (shade) {
     float big = smoothstep(1.2, 2.6, min(fsz.x, fsz.y));
@@ -467,6 +481,15 @@ export class EntityRenderer {
     gl.bindVertexArray(null);
     this.instCount = 0;
 
+    // player skins (64x64 each), painted on demand
+    this.skinTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.skinTex);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.SRGB8_ALPHA8, 64, 64, SKINS);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    this.skinSlots = Array.from({ length: SKINS }, () => ({ data: null, used: -1 }));
+    this.skinClock = 0;
+
     // item sprite array (16x16)
     this.itemLayer = [];
     const sprites = [];
@@ -499,6 +522,21 @@ export class EntityRenderer {
     }
     gl.bindVertexArray(null);
     this.tmpM = mat4.create();
+  }
+
+  // which layer of the skin texture holds this look, uploading it over the one used longest ago if it is new
+  skinLayer(look) {
+    const data = skinData(look), S = this.skinSlots;
+    let i = S.findIndex(q => q.data === data);
+    if (i < 0) {
+      i = 0; for (let k = 1; k < S.length; k++) if (S[k].used < S[i].used) i = k;
+      S[i].data = data;
+      const gl = this.gl;
+      gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.skinTex);
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, 64, 64, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(data.buffer));
+    }
+    S[i].used = ++this.skinClock;
+    return i;
   }
 
   // ---------------- box instances ----------------
@@ -534,6 +572,7 @@ export class EntityRenderer {
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, r.skyLUT); gl.uniform1i(p.u.u_skyLUT, 3);
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_3D, r.noise3D); gl.uniform1i(p.u.u_noise3D, 4);
     }
+    gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.skinTex); gl.uniform1i(p.u.u_skins, 5);
     gl.bindVertexArray(this.boxVAO);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.instData, 0, this.instCount * 32);

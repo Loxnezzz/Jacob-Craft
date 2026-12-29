@@ -13,10 +13,22 @@ function rot(m, rx, ry, rz) { // m * Ry * Rx * Rz, column-major 3x3
   for (let c = 0; c < 3; c++) for (let k = 0; k < 3; k++) o[c * 3 + k] = m[k] * r[c * 3] + m[3 + k] * r[c * 3 + 1] + m[6 + k] * r[c * 3 + 2];
   return o;
 }
+// m * the turning part of a 4x4 matrix (its scale is left out)
+const turned = (m, M) => { const s = Math.hypot(M[0], M[1], M[2]), o = new Array(9); for (let c = 0; c < 3; c++) for (let k = 0; k < 3; k++) o[c * 3 + k] = (m[k] * M[c * 4] + m[3 + k] * M[c * 4 + 1] + m[6 + k] * M[c * 4 + 2]) / s; return o; };
 const app = (m, v) => [m[0] * v[0] + m[3] * v[1] + m[6] * v[2], m[1] * v[0] + m[4] * v[1] + m[7] * v[2], m[2] * v[0] + m[5] * v[1] + m[8] * v[2]];
 
 // colour of one texel: u, v in model pixels on the face, w, h the face size
-function surface(b, ax, dir, u, v, w, h, seed, time, out) {
+// (returns how much it glows, or -1 where there is nothing at all)
+function surface(b, ax, dir, u, v, w, h, seed, time, out, skin) {
+  if (b.sample) return b.sample(ax, dir, u / w, v / h, out);
+  if (b.p === PAT.skinmap) {
+    const [W, H, D] = b.sz, x = Math.min(0.9999, u / w), y = Math.min(0.9999, v / h);              // x runs along +x (or +z on the sides), y upwards
+    const tu = ax === 1 ? D + (dir < 0 ? W : 0) + (1 - x) * W : ax === 0 ? (dir > 0 ? (1 - x) * D : D + W + x * D) : (dir < 0 ? D + (1 - x) * W : 2 * D + W + x * W), tv = ax === 1 ? (1 - y) * D : D + (1 - y) * H;
+    const i = (Math.min(63, Math.floor(b.uv[1] + tv)) * 64 + Math.min(63, Math.floor(b.uv[0] + tu))) * 4;
+    if (!skin || skin[i + 3] < 128) return -1;
+    const k = ax === 1 ? 1 : 0.95 + 0.07 * y;
+    out[0] = skin[i] / 255 * k; out[1] = skin[i + 1] / 255 * k; out[2] = skin[i + 2] / 255 * k; return 0;
+  }
   const c = b.c, d = b.c2, fu = Math.floor(u * 2), fv = Math.floor(v * 2), n = h2(fu, fv, seed), p = b.p;
   let k = 1, mix = 0, glow = 0, col = null;
   if (p === PAT.eye) {
@@ -54,17 +66,17 @@ function surface(b, ax, dir, u, v, w, h, seed, time, out) {
   return 0;
 }
 
-// parts: model parts ({ pivot, pi, boxes }), poseOf(part) -> [rx, ry, rz] or null, view: { yaw, pitch, midY, span, time }
+// parts: model parts ({ pivot, pi, boxes }), poseOf(part) -> [rx, ry, rz] or null, view: { yaw, pitch, midY, span, time, skin, ss }
 export function paintModel(canvas, parts, poseOf, view) {
-  const SS = 2, W = canvas.width * SS, H = canvas.height * SS, S = H / view.span;
+  const SS = view.ss || 2, W = canvas.width * SS, H = canvas.height * SS, S = H / view.span;
   const buf = canvas._paint || (canvas._paint = { z: new Float32Array(W * H), cv: Object.assign(document.createElement('canvas'), { width: W, height: H }) });
   const g2 = buf.cv.getContext('2d'), img = g2.createImageData(W, H), px = img.data, Z = buf.z.fill(1e9);
   const V = rot([1, 0, 0, 0, 1, 0, 0, 0, 1], view.pitch, 0, 0), VW = rot(V, 0, view.yaw, 0);
   const L = [0.42, 0.68, -0.6], mats = [], c = [0, 0, 0];
   parts.forEach((pt, i) => {
     const par = pt.pi >= 0 ? mats[pt.pi] : { m: VW, t: app(VW, [0, -view.midY, 0]) };
-    const q = app(par.m, pt.pivot), r = poseOf(pt), at = [q[0] + par.t[0], q[1] + par.t[1], q[2] + par.t[2]];
-    const m = r ? rot(par.m, r[0], r[1], r[2]) : par.m, back = app(m, pt.pivot);
+    const q = app(par.m, pt.M ? [pt.pivot[0] + pt.M[12], pt.pivot[1] + pt.M[13], pt.pivot[2] + pt.M[14]] : pt.pivot), r = pt.M ? null : poseOf(pt), at = [q[0] + par.t[0], q[1] + par.t[1], q[2] + par.t[2]];
+    const m = pt.M ? turned(par.m, pt.M) : r ? rot(par.m, r[0], r[1], r[2]) : par.m, back = app(m, pt.pivot);
     mats[i] = { m, t: [at[0] - back[0], at[1] - back[1], at[2] - back[2]] };
     pt.boxes.forEach((b, k) => {
       const o = app(m, b.o).map((v, a) => v + at[a]), seed = i * 31 + k;
@@ -74,6 +86,7 @@ export function paintModel(canvas, parts, poseOf, view) {
         const ua = ax === 0 ? 2 : 0, va = ax === 1 ? 2 : 1, w = b.s[ua], h = b.s[va];
         const base = dir > 0 ? app(m, [ax === 0 ? b.s[0] : 0, ax === 1 ? b.s[1] : 0, ax === 2 ? b.s[2] : 0]) : [0, 0, 0];
         const P = [o[0] + base[0], o[1] + base[1], o[2] + base[2]], U = [m[ua * 3], m[ua * 3 + 1], m[ua * 3 + 2]], T = [m[va * 3], m[va * 3 + 1], m[va * 3 + 2]];
+        if (!(w > 0 && h > 0)) continue;
         const det = U[0] * T[1] - U[1] * T[0]; if (Math.abs(det) < 1e-5) continue;
         const lit = 0.62 + 0.44 * Math.max(0, N[0] * L[0] + N[1] * L[1] + N[2] * L[2]) + 0.1 * Math.max(0, N[1]);
         let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
@@ -85,8 +98,9 @@ export function paintModel(canvas, parts, poseOf, view) {
           if (s < 0 || t < 0 || s > w || t > h) continue;
           const z = P[2] + U[2] * s + T[2] * t, at2 = sy * W + sx;
           if (z >= Z[at2]) continue;
+          const e = surface(b, ax, dir, s, t, w, h, seed, view.time || 0, c, view.skin), f = e ? 1 : lit;
+          if (e < 0) continue;
           Z[at2] = z;
-          const e = surface(b, ax, dir, s, t, w, h, seed, view.time || 0, c), f = e ? 1 : lit;
           px[at2 * 4] = Math.min(255, c[0] * f * 255); px[at2 * 4 + 1] = Math.min(255, c[1] * f * 255); px[at2 * 4 + 2] = Math.min(255, c[2] * f * 255); px[at2 * 4 + 3] = 255;
         }
       }

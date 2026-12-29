@@ -1,7 +1,7 @@
 // Box-model definitions for creatures. Units are pixels (1/16 block). Model faces -Z.
 // A part rotates around its pivot; box offsets are relative to the pivot.
 
-export const PAT = { noise: 0, fur: 1, spots: 2, stripes: 3, belly: 4, rock: 5, moss: 6, cloth: 7, metal: 8, bark: 9, scales: 10, lava: 11, ice: 12, glow: 13, feathers: 14, flat: 15, skin: 16, hair: 17, eye: 18, wool: 19, leather: 20 };
+export const PAT = { noise: 0, fur: 1, spots: 2, stripes: 3, belly: 4, rock: 5, moss: 6, cloth: 7, metal: 8, bark: 9, scales: 10, lava: 11, ice: 12, glow: 13, feathers: 14, flat: 15, skin: 16, hair: 17, eye: 18, wool: 19, leather: 20, skinmap: 21 };
 
 function C(h) { const v = parseInt(h.slice(1), 16); return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255]; }
 export function box(o, s, c, p = 0, c2 = null, pa = 0, e = 0) { return { o, s, c: C(c), p, c2: C(c2 || c), pa, e }; }

@@ -2,12 +2,10 @@
 import { mat4 } from '../core/math.js';
 import { ITEMS, I } from './items.js';
 import { PAT } from '../mobs/models.js';
+import { drawArm, armorNames } from '../gfx/human.js';
+import { currentLook } from './playerModel.js';
 import { heldModel, pushHeldModel, SIGHTS } from '../gfx/heldModels.js';
 
-// same colours as the third-person player model
-const SKIN = [0.859, 0.647, 0.494], SKIN2 = [0.71, 0.486, 0.341];
-const SLEEVE = [0.208, 0.388, 0.624], SLEEVE2 = [0.157, 0.314, 0.541];
-const CUFF = [0.875, 0.824, 0.675];
 
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function easeOut(t) { return 1 - (1 - t) * (1 - t); }
@@ -67,7 +65,8 @@ export class FirstPerson {
         tool: [0.3, -0.29, -0.6], sword: [0.3, -0.29, -0.6], mace: [0.3, -0.29, -0.6], spear: [0.27, -0.27, -0.58], wand: [0.3, -0.28, -0.6],
         bow: [0.17, -0.15, -0.62], crossbow: [0.17, -0.2, -0.55], gun: [0.18, -0.19, -0.56],
       },
-      armY: 0.95, armX: 0.75, armYr: 1.25, armXr: 0.9,
+      armY: 0.95, armX: 0.75, armYr: 1.25, armXr: 0.9, armSize: 0.036,
+      arm: [0.044, 0.05, 0.015, 0.02, 0.6, 0.8, 0.3], // empty hand: size of a pixel, offset x/y/z, turn y/x/z
       tool: [0.45, -0.5, -0.3, 0.55, 0.2, 0.17], // rotY, rotX, rotZ, scale, grip x, grip y
       bowRot: [-0.55, 1.2, 0.2, 0.46, 0.22, -0.22], // rotY, rotZ, rotY per draw, scale, grip x, grip y
       // 3D held models: aim yaw, pitch, roll, offset x/y/z, scale
@@ -190,25 +189,10 @@ export class FirstPerson {
       const C = this.cfg;
       if (kind === 'bow' || kind === 'crossbow' || kind === 'gun') { mat4.rotateY(AM, AM, C.armYr); mat4.rotateX(AM, AM, C.armXr); }
       else { mat4.rotateY(AM, AM, C.armY); mat4.rotateX(AM, AM, C.armX); }
-      const box = (x0, y0, z0, x1, y1, z1, col, pat, col2) => {
-        const M = mat4.create(); M.set(AM);
-        mat4.translate(M, M, x0, y0, z0);
-        mat4.scale(M, M, x1 - x0, y1 - y0, z1 - z0);
-        er.pushBox(mat4.multiply(mat4.create(), r.invView, M), col, pat, col2, 0, (x1 - x0) * 16, (y1 - y0) * 16, (z1 - z0) * 16, 3, light);
-      };
-      // a closed hand: palm, four curled fingers and a thumb, then wrist, rolled cuff and sleeve
-      const hand = (s) => {
-        const w = s * 2 / 4;
-        box(-s * 0.97, -s * 0.95, -0.02, s * 0.97, s * 0.95, 0.1, SKIN, PAT.skin, SKIN2);
-        for (let k = 0; k < 4; k++) { const d = k === 0 || k === 3 ? 0.006 : 0; box(-s + k * w + 0.0008, -s * 0.98 + d, -0.056 + d, -s + (k + 1) * w - 0.0008, s * 0.94 - d, 0.012, SKIN, PAT.skin, SKIN2); }
-        box(-s - 0.02, -s * 0.72, -0.045, -s + 0.012, -s * 0.05, 0.05, SKIN, PAT.skin, SKIN2);
-      };
-      const arm = (s, z) => {
-        box(-s, -s, z, s, s, z + 0.2, SKIN, PAT.skin, SKIN2);
-        box(-s - 0.013, -s - 0.013, z + 0.17, s + 0.013, s + 0.013, z + 0.235, CUFF, PAT.cloth, CUFF);
-        box(-s - 0.009, -s - 0.009, z + 0.23, s + 0.009, s + 0.009, 0.85, SLEEVE, PAT.cloth, SLEEVE2);
-      };
-      hand(kind === 'empty' ? 0.07 : 0.065); arm(0.057, 0.09);
+      // one chunky cuboid arm wearing the same skin (and armour) as the third-person body
+      const look = currentLook(g.settings), worn = armorNames(p.armor), A1 = C.arm;
+      if (kind === 'empty') { AM.set(H); mat4.translate(AM, AM, A1[1], A1[2], A1[3]); mat4.rotateY(AM, AM, A1[4]); mat4.rotateX(AM, AM, A1[5]); mat4.rotateZ(AM, AM, A1[6]); }
+      drawArm(er, r.invView, AM, look, worn, light, kind === 'empty' ? A1[0] : C.armSize);
       if (modern) {
         // the off hand steadies the front of the gun, and goes for the magazine during a reload
         const load = g.interaction.loadT || 0, reach = load > 0 ? clamp(Math.min(load * 7, (0.8 - load) * 7), 0, 1) : 0;
@@ -216,7 +200,7 @@ export class FirstPerson {
         const big = it.tool.gun === 'launcher';
         mat4.translate(LM, LM, -0.02, (big ? -0.03 : 0.02) - 0.16 * reach, (big ? -0.27 : -0.35) + 0.2 * reach);
         mat4.rotateY(LM, LM, -0.85); mat4.rotateX(LM, LM, 0.78);
-        hand(0.056); arm(0.049, 0.08);
+        drawArm(er, r.invView, LM, look, worn, light, C.armSize * 0.9, true, 1.9);
       }
       if (model) {
         const Q0 = this.cfg.model[kind] || this.cfg.model.gun;

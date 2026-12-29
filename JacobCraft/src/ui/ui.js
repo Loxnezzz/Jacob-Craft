@@ -51,6 +51,7 @@ export class UI {
   constructor(game, icons) {
     this.g = game;
     this.icons = icons;
+    this.tex = { albedo: icons.alb, normal: icons.nrm, sprites: icons.sprites };   // for the item in the portrait's hand
     this.root = document.getElementById('ui');
     this.screen = null;
     this.hotbarDirty = true;
@@ -626,9 +627,10 @@ export class UI {
       const cv = el('canvas', '', pv); cv.width = 132; cv.height = 180;
       const stats = el('div', 'stats-mini', pv);
       let look = [0, 0], armorKey = '';
+      const seen = () => p.armor.slots.map(s => s ? s.id : 0).join(',') + '|' + (p.held() ? p.held().id : 0);
       const redraw = () => {
-        armorKey = p.armor.slots.map(s => s ? s.id : 0).join(',');
-        drawPlayerPortrait(cv, p, look[0], look[1]);
+        armorKey = seen();
+        drawPlayerPortrait(cv, p, look[0], look[1], this.tex);
         stats.innerHTML = `<span>❤ ${Math.ceil(p.health)}/${p.maxHealth}</span><span>🍖 ${p.food}</span><span>🛡 ${p.armorPoints()}</span>`;
       };
       redraw();
@@ -641,7 +643,7 @@ export class UI {
       scr.addEventListener('mousemove', onMove);
       const iv = setInterval(() => {
         if (!cv.isConnected) { clearInterval(iv); scr.removeEventListener('mousemove', onMove); return; }
-        if (p.armor.slots.map(s => s ? s.id : 0).join(',') !== armorKey) redraw();
+        if (seen() !== armorKey) redraw();
       }, 150);
       const cc = el('div', 'col', top);
       el('h3', '', cc, 'Crafting');
@@ -790,7 +792,7 @@ export class UI {
         if (v) {
           (this.chatHist = this.chatHist || []).push(v);
           if (v.startsWith('/')) this.g.runCommand(v.slice(1));
-          else this.chat('<Jacob> ' + v);
+          else this.chat(`<${this.g.settings.playerName || 'Jacob'}> ` + v);
         }
         this.closeChat();
       } else if (e.code === 'Escape') this.closeChat();

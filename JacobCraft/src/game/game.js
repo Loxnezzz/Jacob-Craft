@@ -337,7 +337,7 @@ export class Game {
     }
     const msgs = { fall: 'hit the ground too hard', lava: 'tried to swim in lava', drown: 'drowned', fire: 'burned to death', starve: 'starved to death', cactus: 'was pricked to death', void: 'fell out of the world', mob: 'was slain', generic: 'died', lightning: 'was struck by lightning', explosion: 'blew up' };
     const who = source && source.name ? ` by ${source.name}` : '';
-    this.deathMsg = 'Jacob ' + (msgs[cause] || msgs.generic) + who;
+    this.deathMsg = (this.settings.playerName || 'Jacob') + ' ' + (msgs[cause] || msgs.generic) + who;
     this.ui.chat(this.deathMsg, '#f66');
     this.showDeath && this.showDeath(this.deathMsg);
   }
