@@ -183,10 +183,41 @@ function regionStructures(gen, rx, rz) {
       if ((o.biome === BIOME.MOUNTAINS || o.biome === BIOME.SNOWY_PEAKS || o.biome === BIOME.VOLCANIC) && o.height > SEA + 50) { list.push({ type: 'dragon_roost', x, z, y: T.surfaceY(x, z, o), seed: r.nextInt(), bbox: [x - 10, z - 10, x + 10, z + 10] }); break; }
     }
   }
+  // airstrip with a hangar and a plane ready to fly
+  if (r.next() < 0.62) {
+    const open = [BIOME.PLAINS, BIOME.SAVANNA, BIOME.DESERT, BIOME.TUNDRA, BIOME.BADLANDS, BIOME.FOREST, BIOME.BIRCH_FOREST, BIOME.TAIGA, BIOME.SNOWY_TAIGA];
+    for (let t = 0; t < 14; t++) {
+      const [x, z] = pick(40), rot = r.irange(0, 3), seed = r.nextInt(), o = col(x, z);
+      if (!open.includes(o.biome) || o.height <= SEA || o.height > SEA + 50 || o.river) continue;
+      const hs = [], along = rot & 1 ? [1, 0] : [0, 1];
+      let ok = true;
+      for (let k = -24; k <= 24 && ok; k += 8) for (const w of [-5, 5, 17]) {
+        const c = col(x + along[0] * k + (along[1] ? (rot === 2 ? -w : w) : 0), z + along[1] * k + (along[0] ? (rot === 3 ? -w : w) : 0));
+        if (c.river || c.height <= SEA || Math.abs(c.height - o.height) > 5) { ok = false; break; }
+        hs.push(c.height);
+      }
+      if (!ok) continue;
+      hs.sort((a, b) => a - b);
+      list.push({ type: 'airstrip', x, z, y: hs[hs.length >> 1] + 1, rot, seed, bbox: [x - 28, z - 28, x + 28, z + 28] });
+      break;
+    }
+  }
+  // a plane that came down in the wild
+  if (r.next() < 0.6) {
+    for (let t = 0; t < 5; t++) {
+      const [x, z] = pick(24), rot = r.irange(0, 3), seed = r.nextInt(), o = col(x, z);
+      if (o.height <= SEA + 1 || o.river || o.biome === BIOME.VOLCANIC || o.height > SEA + 70) continue;
+      if (Math.abs(col(x + 5, z).height - o.height) > 3 || Math.abs(col(x, z + 5).height - o.height) > 3 || Math.abs(col(x - 5, z).height - o.height) > 3 || Math.abs(col(x, z - 5).height - o.height) > 3) continue;
+      list.push({ type: 'plane_wreck', x, z, y: o.height + 1, rot, seed, bbox: [x - 11, z - 11, x + 11, z + 11] });
+      break;
+    }
+  }
+  // these two never share their ground with another landmark
+  list = list.filter(s => !(s.type === 'airstrip' || s.type === 'plane_wreck') || !list.some(q => q !== s && q.type !== 'mineshaft' && q.type !== 'village' && (q.type !== 'plane_wreck' || s.type === 'plane_wreck') && touching(s.bbox, q.bbox)));
   // Nothing may be built on top of a village: small extras give way, and houses keep clear of the big landmarks.
   const village = list.find(s => s.type === 'village');
   if (village) {
-    list = list.filter(s => !(['ruin', 'ancient_ruin', 'wizard_tower'].includes(s.type) && touching(s.bbox, village.bbox)));
+    list = list.filter(s => !(['ruin', 'ancient_ruin', 'wizard_tower', 'airstrip', 'plane_wreck'].includes(s.type) && touching(s.bbox, village.bbox)));
     village.avoid = list.filter(s => s !== village && s.type !== 'mineshaft' && touching(s.bbox, village.bbox)).map(s => s.bbox);
   }
   regionCache.set(key, list);
@@ -536,6 +567,68 @@ function buildRuin(gen, ctx, s, out, ancient) {
   }
 }
 
+// local x runs from the runway (0) towards the hangar, local z along the runway
+function buildAirstrip(gen, ctx, s, out) {
+  const r = new RNG(s.seed), sb = new SB(ctx, s.x, s.y, s.z, s.rot), here = (x, z) => sb.inChunk(x, z);
+  const L = 24, turf = (x, z) => { const [wx, wz] = sb.w(x, z); return gen.terrain.column(wx, wz, {}); };
+  const own = [B.grass, B.sand, B.red_sand, B.snowy_grass, B.dirt, B.gravel, B.forest_floor, B.moss_block];
+  // level the ground, keeping its own top layer around the edges
+  for (let z = -L - 2; z <= L + 2; z++) for (let x = -6; x <= 21; x++) {
+    if (!here(x, z) || (x > 5 && Math.abs(z) > 11)) continue;
+    const [wx, wz] = sb.w(x, z);
+    let top = B.dirt;
+    for (let y = s.y + 9; y > s.y - 9; y--) { const id = ctx.get(wx, y, wz); if (own.includes(id)) { top = id; break; } }
+    sb.foundation(gen, x, z, x, z, top === B.sand || top === B.red_sand ? top : B.dirt);
+    for (let y = 0; y < 13; y++) sb.set(x, y, z, 0);
+    const edge = Math.abs(x) === 4 && Math.abs(z) <= L, road = Math.abs(x) <= 3 && Math.abs(z) <= L, apron = x >= 4 && x <= 9 && Math.abs(z) <= 5;
+    let id = top;
+    if (road) {
+      id = B.polished_darkstone;
+      if (x === 0 && ((z + 60) % 5) < 3 && Math.abs(z) < L - 5) id = B.plaster_white;
+      else if (Math.abs(z) >= L - 3 && Math.abs(z) < L && (x & 1)) id = B.plaster_white;
+    } else if (edge) id = B.gravel; else if (apron) id = B.stone_tiles;
+    sb.set(x, -1, z, id);
+    if (edge && ((z + 60) % 8) === 0) sb.set(x, 0, z, B.lantern, 4);
+  }
+  // hangar: open towards the runway, with a round roof
+  const X0 = 9, X1 = 19, H = 5;
+  for (let z = -7; z <= 7; z++) for (let x = X0; x <= X1; x++) {
+    if (!here(x, z)) continue;
+    const side = Math.abs(z) === 7, back = x === X1, rise = Math.abs(z) <= 2 ? 3 : Math.abs(z) <= 4 ? 2 : Math.abs(z) <= 6 ? 1 : 0;
+    sb.set(x, -1, z, (x + z) & 1 ? B.stone_tiles : B.smooth_stone);
+    if (side || back) for (let y = 0; y < H + (back ? rise : 0); y++) sb.set(x, y, z, side && (x - X0) % 5 === 0 ? B.oak_log : y === 2 && ((side && (x - X0) % 5 !== 0 && x < X1) || (back && Math.abs(z) % 3 === 1)) ? B.glass : y === 0 ? B.bricks : B.timber_frame);
+    sb.set(x, H + rise, z, B.slate_shingles);
+    if (rise && [2, 4, 6].includes(Math.abs(z))) sb.set(x, H + rise - 1, z, B.slate_shingles);
+    if (x === X0 && Math.abs(z) < 7) sb.set(x, H + rise, z, Math.abs(z) < 2 ? B.wool_yellow : B.wool_red);
+    if (x === X0 + 5 && z === 0) { sb.set(x, H + rise - 1, z, B.oak_fence); sb.set(x, H + rise - 2, z, B.lantern, 0); }
+  }
+  for (const [x, y, z, id] of [[X1 - 1, 0, -6, B.barrel], [X1 - 1, 1, -6, B.barrel], [X1 - 2, 0, -6, B.barrel], [X1 - 1, 0, -5, B.crate], [X1 - 1, 0, 6, B.crafting_table], [X1 - 1, 0, 4, B.anvil], [X0 + 2, 0, 6, B.crate], [X0 + 2, 1, 6, B.crate], [X0 + 3, 0, 6, B.barrel], [X0 + 1, 2, -6, B.torch], [X0 + 1, 2, 6, B.torch]]) if (here(x, z)) sb.set(x, y, z, id, id === B.torch ? 0 : 1);
+  for (const z of [-6, 6]) if (here(X0 + 1, z)) { sb.set(X0 + 1, 0, z, B.oak_fence); sb.set(X0 + 1, 1, z, B.oak_fence); }
+  // windsock
+  if (here(7, -9)) { for (let y = 0; y < 5; y++) sb.set(7, y, -9, B.oak_fence); }
+  for (let k = 0; k < 4; k++) if (here(7, -10 - k)) sb.set(7, 4, -10 - k, k & 1 ? B.wool_white : B.wool_orange);
+  if (here(X1 - 1, 5)) { sb.set(X1 - 1, 0, 5, B.chest, 1); const [cx, cz] = sb.w(X1 - 1, 5); out.push({ type: 'chest', x: cx, y: s.y, z: cz, loot: 'airstrip' }); }
+  if (here(13, 0)) { const [px, pz] = sb.w(13, 0); out.push({ type: 'plane', kind: r.next() < 0.45 ? 'warbird' : 'biplane', x: px + 0.5, y: s.y, z: pz + 0.5, yaw: Math.PI / 2 - s.rot * Math.PI / 2, paint: r.pick(['red', 'blue', 'yellow', 'green', 'orange', 'white', 'purple', 'black']) }); }
+}
+
+function buildPlaneWreck(gen, ctx, s, out) {
+  const r = new RNG(s.seed), sb = new SB(ctx, s.x, s.y, s.z, s.rot), here = (x, z) => sb.inChunk(x, z);
+  // a scorched bowl with a furrow ploughed behind it
+  for (let z = -6; z <= 11; z++) for (let x = -6; x <= 6; x++) {
+    if (!here(x, z)) continue;
+    const d = Math.hypot(x, z), trench = z > 0 && Math.abs(x) <= 1, n = r.next();
+    if (d > 5.6 + ((x * 7 + z * 13) & 3) * 0.3 && !trench) continue;
+    sb.foundation(gen, x, z, x, z, B.dirt);
+    for (let y = 0; y < 7; y++) sb.set(x, y, z, 0);
+    if (d < 4 || trench) sb.set(x, -1, z, 0);
+    const m = (x * 31 + z * 17 + (n * 5 | 0)) & 7;
+    sb.set(x, d < 4 || trench ? -2 : -1, z, m < 2 ? B.scorched_stone : m < 4 ? B.ash : m === 4 ? B.gravel : B.dirt);
+  }
+  for (const [x, y, z, id] of [[4, -1, 1, B.oak_planks], [-3, -1, 4, B.oak_slab], [5, 0, -1, B.wool_red], [-5, 0, 2, B.oak_fence], [1, -1, 8, B.wool_white], [-1, -1, 6, B.oak_slab], [3, -1, -3, B.campfire]]) if (here(x, z)) sb.set(x, y, z, id, 0);
+  if (here(-4, -1)) { sb.set(-4, 0, -1, B.chest, 0); sb.set(-4, -1, -1, B.dirt); const [cx, cz] = sb.w(-4, -1); out.push({ type: 'chest', x: cx, y: s.y, z: cz, loot: 'plane_wreck' }); }
+  if (here(0, 0)) { const [px, pz] = sb.w(0, 0); out.push({ type: 'plane', kind: (s.seed >>> 4) % 4 === 0 ? 'warbird' : 'biplane', x: px + 0.5, y: s.y - 1, z: pz + 0.5, yaw: -s.rot * Math.PI / 2, paint: ['red', 'blue', 'yellow', 'green', 'gray', 'brown'][(s.seed >>> 8) % 6], broken: true }); }
+}
+
 function buildWizardTower(gen, ctx, s, out) {
   const r = new RNG(s.seed);
   const sb = new SB(ctx, s.x - 3, s.y, s.z - 3, r.irange(0, 3));
@@ -815,6 +908,8 @@ export function placeStructures(gen, ctx, cx, cz) {
         case 'caldera': buildCaldera(gen, ctx, s, out); break;
         case 'mammoth_valley': buildMammothValley(gen, ctx, s, out); break;
         case 'dragon_roost': buildDragonRoost(gen, ctx, s, out); break;
+        case 'airstrip': buildAirstrip(gen, ctx, s, out); break;
+        case 'plane_wreck': buildPlaneWreck(gen, ctx, s, out); break;
       }
     } catch (e) { console.error('structure build failed', s.type, e); }
   }

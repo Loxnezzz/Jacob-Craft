@@ -288,6 +288,7 @@ export class Audio {
     switch (name) {
       case 'click': this.tone({ f: 1400, dur: 0.03, gain: 0.08, wave: 'square', lp: 3000 }); break;
       case 'pickup': this.tone({ f: 600 * r(), fEnd: 1300, dur: 0.09, gain: 0.12, wave: 'triangle' }, pos); break;
+      case 'pop': this.tone({ f: 320 * r(), fEnd: 900, dur: 0.07, gain: 0.2 }, pos); this.noise({ f: 2600, q: 0.8, dur: 0.06, gain: 0.18, delay: 0.03 }, pos); break;
       case 'craft': this.noise({ f: 1800, q: 1, dur: 0.1, gain: 0.2 }); this.tone({ f: 500, dur: 0.06, gain: 0.08, delay: 0.05 }); break;
       case 'eat': this.noise({ f: 1600 * r(), q: 2, dur: 0.07, gain: 0.25, buf: this.white }); break;
       case 'burp': this.tone({ f: 180, fEnd: 90, dur: 0.25, gain: 0.25, wave: 'sawtooth', lp: 600 }); break;

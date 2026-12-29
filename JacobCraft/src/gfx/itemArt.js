@@ -639,6 +639,50 @@ const ART = {
     for (let t = 0; t < 11; t++) { s.set(3 + t, 12 - t, PAL.copper[t < 5 ? 2 : 3]); s.set(4 + t, 12 - t, PAL.copper[1]); s.set(3 + t, 13 - t, PAL.copper[1]); }
     s.set(14, 1, '#bfe8ff'); s.set(13, 1, '#8ac4ff');
   },
+  spawn_egg(s, pal, it) {
+    const [a, b] = it.eggCol.map(hex), k = [...it.egg].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
+    const spots = [[6, 5, 1.3], [10.5, 7.5, 1.5], [5.5, 10, 1.6], [9, 12, 1.2], [9.4, 3.6, 0.9], [12, 11, 1]].map(([x, y, r], i) => [x + ((k >> i) & 1) * 0.7, y + ((k >> (i + 3)) & 1) * 0.7, r]);
+    for (let y = 1; y < 16; y++) for (let x = 2; x < 15; x++) {
+      const dy = (y + 0.5 - 9.2) / (y < 9 ? 7.6 : 6.2), dx = (x + 0.5 - 8.3) / 5.4;
+      if (dx * dx + dy * dy >= 1) continue;
+      const c = spots.some(([sx, sy, r]) => Math.hypot(x + 0.5 - sx, y + 0.5 - sy) < r) ? b : a;
+      const lit = 1.12 - Math.max(0, dx * 0.5 + dy * 0.35) * 0.55 + (dx < -0.25 && dy < -0.3 ? 0.18 : 0);
+      s.set(x, y, c.map(v => Math.min(1, v * lit + (dx < -0.3 && dy < -0.45 ? 0.12 : 0))));
+    }
+  },
+  propeller(s) {
+    const w = PAL.wood, m = PAL.iron;
+    for (let t = -7; t <= 7; t++) { const wd = Math.abs(t) > 5 ? 1 : 2; for (let k = 0; k < wd; k++) { s.set(8 + t, 8 - t + (t < 0 ? k : -k), Math.abs(t) > 5 ? '#d8b02a' : w[t < 0 ? 3 : 2]); s.set(8 + t + (t < 0 ? 0 : 0), 8 - t + (t < 0 ? -k : k), w[Math.abs(t) > 5 ? 3 : 1]); } }
+    for (let y = 6; y < 11; y++) for (let x = 6; x < 11; x++) if (Math.hypot(x - 8, y - 8) < 2.4) s.set(x, y, pick(m, 0.9 - (x + y - 12) * 0.12));
+  },
+  engine(s) {
+    const g = PAL.gunmetal, m = PAL.iron;
+    for (let y = 1; y < 16; y++) for (let x = 1; x < 16; x++) {
+      const dx = x - 8, dy = y - 8, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+      if (r < 7.4 && (r < 4.6 || Math.cos(a * 7) > 0.1)) s.set(x, y, r < 2.2 ? pick(m, 0.9 - r * 0.2) : r < 4.6 ? pick(g, 0.45 - dy * 0.06) : pick(m, 0.35 + ((Math.round(r) & 1) ? 0.3 : 0) - dy * 0.02));
+    }
+    s.set(8, 8, '#e08a2a'); s.set(7, 8, '#e08a2a'); s.set(8, 7, '#ffc060');
+  },
+  wing(s) {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const u = (x - y) * 0.7071 + 0.1, v = (x + y - 15) * 0.7071;
+      if (Math.abs(u) < 9.4 && Math.abs(v) < 3.1 - Math.max(0, Math.abs(u) - 7)) s.set(x, y, Math.abs(v) > 2.2 ? PAL.wood[2] : (Math.round(u) + 20) % 4 === 0 ? '#b04a34' : v < 0 ? '#e0684c' : '#c8543c');
+    }
+  },
+  plane(s, pal, it) {
+    const w = it.plane === 'warbird', body = w ? '#8a9aa8' : '#d8483a', hi = w ? '#b8c8d4' : '#f07a5c', dk = w ? '#56646e' : '#96281e', wing = w ? '#7a8a98' : '#f0e2c0', wdk = w ? '#4c5a66' : '#b8a47c';
+    // seen from above, nose to the top right
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const f = (x - y) * 0.7071, r = (x + y - 15) * 0.7071; // f: towards the nose, r: across
+      let c = null;
+      if (Math.abs(r) < 7.6 - (w ? Math.abs(f - 2.2) * 0.6 : 0) && Math.abs(f - 2.2) < (w ? 2.2 - Math.abs(r) * 0.12 : 1.9)) c = f > 2.6 ? wing : wdk;
+      if (Math.abs(r) < 3.2 && f < -5.2 && f > -7.8) c = f > -6.4 ? wing : wdk;
+      if (Math.abs(r) < (f < -2 ? 0.9 : 1.5) && f > -8.2 && f < 7.4) c = r < 0 ? hi : r > 0.8 ? dk : body;
+      if (Math.abs(r) < 0.9 && f > -0.6 && f < 1.4) c = w ? '#9ae0f4' : '#5a3a20';
+      if (f >= 7.4 && f < 8.6 && Math.abs(r) < 2.8) c = '#e8c040';
+      if (c) s.set(x, y, c);
+    }
+  },
   // armor
   helmet(s, pal) {
     for (let y = 3; y < 12; y++) for (let x = 2; x < 15; x++) {

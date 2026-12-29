@@ -73,14 +73,14 @@ export class Interaction {
 
     // ---- modern firearms take over both buttons: left fires, right aims ----
     const gs = p.held(), gi = gs ? ITEMS[gs.id] : null;
-    if (gi && gi.tool && gi.tool.modern && g.firearms && !(p.riding && p.riding.isDragon)) {
+    if (gi && gi.tool && gi.tool.modern && g.firearms && !(p.riding && (p.riding.isDragon || p.riding.guns))) {
       this.mining = null; this.eating = null; this.bowDraw = 0;
       g.firearms.control(dt, input, gs, gi, t);
       return;
     }
 
     // ---- left button: attack / mine ----
-    if (p.riding && p.riding.isDragon) { this.mining = null; }
+    if (p.riding && (p.riding.isDragon || p.riding.isPlane)) { this.mining = null; }
     else if (input.btn(0)) {
       if (t && t.type === 'entity') {
         if (input.btnPressed(0)) this.attack(t.e);
@@ -298,6 +298,8 @@ export class Interaction {
     if (it.tool && it.tool.type === 'wand') { g.castSpell && g.castSpell(held); return; }
     if (it.throwable) { g.throwItem && g.throwItem(held); return; }
     if (it.horn) { g.blowTideHorn && g.blowTideHorn(); this._lastUseWasInteract = true; return; }
+    if (it.egg) { g.hatchEgg && g.hatchEgg(it.egg); return; }
+    if (it.plane) { g.placePlane && g.placePlane(it.plane, held); return; }
     if (it.name === 'oak_boat') { g.placeBoat && g.placeBoat(t, held); return; }
     if (!t || t.type !== 'block') return;
     const tid = t.id;

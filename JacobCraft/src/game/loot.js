@@ -10,6 +10,8 @@ export const LOOT = {
   shipwreck: [['emerald', 1, 3, 0.5], ['gold_ingot', 1, 4, 0.5], ['iron_ingot', 1, 5, 0.6], ['diamond', 1, 2, 0.15], ['compass', 1, 1, 0.3], ['raw_fish', 1, 4, 0.4], ['paper', 1, 4, 0.4], ['saddle', 1, 1, 0.15], ['spyglass', 1, 1, 0.1], ['rocket', 1, 3, 0.2]],
   mineshaft: [['coal', 2, 8, 0.7], ['iron_ingot', 1, 4, 0.5], ['torch', 4, 12, 0.5], ['bread', 1, 3, 0.4], ['gold_ingot', 1, 2, 0.3], ['diamond', 1, 2, 0.1], ['raw_copper', 2, 6, 0.5], ['iron_pickaxe', 1, 1, 0.08], ['rifle_rounds', 8, 20, 0.25]],
   temple: [['gold_ingot', 2, 6, 0.7], ['emerald', 2, 5, 0.6], ['diamond', 1, 3, 0.3], ['sunstone_shard', 3, 8, 0.6], ['bone', 2, 6, 0.5], ['golden_sword', 1, 1, 0.3], ['saddle', 1, 1, 0.2], ['healing_potion', 1, 2, 0.3]],
+  airstrip: [['propeller', 1, 1, 0.7], ['plane_engine', 1, 1, 0.5], ['plane_wing', 1, 2, 0.8], ['iron_ingot', 3, 8, 0.9], ['rifle_rounds', 16, 48, 0.8], ['coal', 3, 9, 0.5], ['leather', 1, 4, 0.5], ['bread', 1, 4, 0.5], ['compass', 1, 1, 0.3], ['wool_red', 2, 5, 0.3], ['wool_blue', 2, 5, 0.3]],
+  plane_wreck: [['propeller', 1, 1, 0.85], ['iron_ingot', 3, 7, 0.95], ['plane_engine', 1, 1, 0.3], ['plane_wing', 1, 1, 0.45], ['rifle_rounds', 8, 24, 0.5], ['leather', 1, 3, 0.4], ['bread', 1, 2, 0.4], ['compass', 1, 1, 0.25], ['spyglass', 1, 1, 0.25]],
 };
 
 export function rollLoot(table, inv) {

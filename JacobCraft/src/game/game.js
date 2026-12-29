@@ -611,10 +611,10 @@ export class Game {
       const d = p.lookDir();
       const back = this.thirdPerson === 1 ? -1 : 1;
       // pull the camera back for big mounts (dragons need room to see their wings)
-      const want = p.riding && p.riding.isDragon ? 10 : p.riding && p.riding.def ? 5.5 : 4;
+      const want = p.riding && p.riding.camDist ? p.riding.camDist : p.riding && p.riding.isDragon ? 10 : p.riding && p.riding.def ? 5.5 : 4;
       this._camDist = (this._camDist || want) + (want - (this._camDist || want)) * Math.min(1, dt * 3);
       let dist = this._camDist;
-      if (p.riding && p.riding.isDragon) camPos[1] += 1.6;
+      if (p.riding && (p.riding.isDragon || p.riding.isPlane)) camPos[1] += 1.6;
       const hit = this.world.raycast(camPos[0], camPos[1], camPos[2], d[0] * back, d[1] * back, d[2] * back, dist, (id) => BLOCKS[id].opaque ? { t: 0, face: 0 } : null);
       if (hit) dist = Math.max(0.5, hit.dist - 0.3);
       camPos = [camPos[0] + d[0] * back * dist, camPos[1] + d[1] * back * dist, camPos[2] + d[2] * back * dist];
@@ -649,7 +649,7 @@ export class Game {
       underwater, underwaterColor: biome.water.map(v => v * 0.12),
       bloomStrength: 0.05, exposureBias: (nightVision ? 4 : 1) * (S.brightness || 1), maxExposure: (nightVision ? 30 : 4.5) * Math.max(1, S.brightness || 1),
       saturation: 1.08 - W.overcast * 0.12, grade: [1 + sunsetWarm * 0.06, 1, 1 - sunsetWarm * 0.05],
-      vignette: 0.5, hurt: this.hurtFlash, inLava: p.liquid.eyeInLava, bob: this.thirdPerson ? null : bob, roll: this.thirdPerson || S.hurtTilt === false ? 0 : (this.hurtRoll || 0),
+      vignette: 0.5, hurt: this.hurtFlash, inLava: p.liquid.eyeInLava, bob: this.thirdPerson ? null : bob, roll: this.thirdPerson || S.hurtTilt === false ? 0 : (this.hurtRoll || 0) + (p.riding && p.riding.isPlane ? p.riding.roll * 0.6 : 0),
       precipQuality: S.quality === 'low' ? 0.5 : 1,
     };
   }
@@ -735,6 +735,7 @@ export class Game {
   }
 
   drawHand(gl, r, F) {
+    if (this.player.riding && this.player.riding.isPlane) return; // both hands are on the stick
     if (!this.hands) this.hands = new FirstPerson(this);
     this.hands.draw(gl, r, F);
   }

@@ -190,19 +190,12 @@ export function installFirearms(game) {
     return [p.x + d[0] * 1.0 + rx * side, p.eyeY + d[1] * 1.0 - 0.1 - 0.02 * a, p.z + d[2] * 1.0 + rz * side];
   }
 
-  function fireRifle(held, tool) {
-    const p = game.player, P = game.particles, look = p.lookDir();
-    const moving = Math.min(1, Math.hypot(p.vx, p.vz) / 6), air = p.onGround || p.flying ? 0 : 0.02;
-    const spread = (0.012 + W.bloom * 0.03 + moving * 0.012 + air) * (1 - 0.82 * W.aim);
-    const d = jitter(look, spread);
-    const ox = p.x, oy = p.eyeY, oz = p.z;
-    const r = trace(ox, oy, oz, d, 110);
+  // what a bullet does where it lands: r is a trace() result, m where the tracer starts
+  function impact(r, ox, oy, oz, d, dmg, m, col) {
+    const p = game.player, P = game.particles;
     const hx = ox + d[0] * r.t, hy = oy + d[1] * r.t, hz = oz + d[2] * r.t;
-    const col = tool.reef ? [0.35, 1, 0.85] : [1, 0.82, 0.45];
-    const m = muzzle(look);
     if (r.entity) {
       const e = r.entity;
-      let dmg = tool.dmg * (1 + 0.2 * enchLevel(held, 'power')) * (r.t > 40 ? Math.max(0.5, 1 - (r.t - 40) / 100) : 1);
       const head = !r.weak && !e.isBoss && e.h > 1.2 && hy > e.y + e.h * 0.78;
       if (r.weak) dmg *= 2.2; else if (head) dmg *= 1.7;
       const src = { type: 'proj', entity: p, dir: d, knock: 0.16, weapon: 'rifle', crit: r.weak || head };
@@ -224,6 +217,25 @@ export function installFirearms(game) {
       else if (bd.name === 'tnt') game.primeTNT(b.x, b.y, b.z, 0.15);
     }
     layer().tracer(m, [hx, hy, hz], col);
+  }
+  // machine guns fixed to a plane
+  W.burst = (m, look, dmg) => {
+    const P = game.particles, d = jitter(look, 0.012), r = trace(m[0], m[1], m[2], d, 170);
+    impact(r, m[0], m[1], m[2], d, dmg, m, [1, 0.75, 0.35]);
+    for (let k = 0; k < 2; k++) P.add({ x: m[0] + look[0] * k * 0.2, y: m[1] + look[1] * k * 0.2, z: m[2] + look[2] * k * 0.2, vx: look[0] * 6, vy: look[1] * 6, vz: look[2] * 6, size: 0.26 - k * 0.07, size0: 0.26 - k * 0.07, grow: -0.9, r: 1, g: 0.8, b: 0.4, a: 1, a0: 1, fade: true, layer: -1, life: 0.05, light: [1, 1] });
+    game.audio.play('rifle');
+    game.camShake = Math.max(game.camShake || 0, 0.03);
+  };
+
+  function fireRifle(held, tool) {
+    const p = game.player, P = game.particles, look = p.lookDir();
+    const moving = Math.min(1, Math.hypot(p.vx, p.vz) / 6), air = p.onGround || p.flying ? 0 : 0.02;
+    const spread = (0.012 + W.bloom * 0.03 + moving * 0.012 + air) * (1 - 0.82 * W.aim);
+    const d = jitter(look, spread);
+    const ox = p.x, oy = p.eyeY, oz = p.z;
+    const m = muzzle(look);
+    const r = trace(ox, oy, oz, d, 110);
+    impact(r, ox, oy, oz, d, tool.dmg * (1 + 0.2 * enchLevel(held, 'power')) * (r.t > 40 ? Math.max(0.5, 1 - (r.t - 40) / 100) : 1), m, tool.reef ? [0.35, 1, 0.85] : [1, 0.82, 0.45]);
     // muzzle flash, a wisp of smoke, and a spent casing flicked out to the right
     for (let k = 0; k < 4; k++) P.add({ x: m[0] + look[0] * k * 0.06, y: m[1] + look[1] * k * 0.06, z: m[2] + look[2] * k * 0.06, vx: look[0] * 4, vy: look[1] * 4, vz: look[2] * 4, size: 0.12 - k * 0.022, size0: 0.12 - k * 0.022, grow: -0.6, r: col[0], g: col[1], b: col[2], a: 1, a0: 1, fade: true, layer: -1, life: 0.045, emis: 7, add: true });
     if (Math.random() < 0.6) P.add({ x: m[0], y: m[1], z: m[2], vx: look[0] * 0.9 + rnd(-0.2, 0.2), vy: 0.35, vz: look[2] * 0.9 + rnd(-0.2, 0.2), size: 0.07, size0: 0.07, grow: 3, r: 0.75, g: 0.75, b: 0.75, a: 0.25, a0: 0.25, fade: true, layer: -1, life: 0.8, drag: 1.4, light: P.lightAt(m[0], m[1], m[2]) });

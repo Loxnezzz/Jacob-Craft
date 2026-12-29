@@ -15,8 +15,10 @@ import { installAmbient } from './ambient.js';
 import { installPlayerModel } from './playerModel.js';
 import { installMilestones } from './milestones.js';
 import { Boat } from './boats.js';
+import { installPlanes } from './planes.js';
 import { rollLoot } from './loot.js';
-import { locateStructures } from '../world/structures.js';
+import { locateStructures, villagerName } from '../world/structures.js';
+import { RNG } from '../core/noise.js';
 import { WorldGen } from '../world/worldgen.js';
 import { IS_LIQUID } from '../world/blocks.js';
 import { updateTelegraphs } from '../mobs/bosses.js';
@@ -168,8 +170,8 @@ export function installExtensions(game) {
   };
 
   game.restoreSpecial = ((prev) => (d) => {
-    if (d.t === 'boat') game.entities.add(new Boat(game, d.x, d.y, d.z, d.yaw));
-    else if (prev) prev(d);
+    if (d.t === 'boat') { const b = new Boat(game, d.x, d.y, d.z, d.yaw); game.entities.add(b); return b; }
+    return prev ? prev(d) : undefined;
   })(game.restoreSpecial);
 
   game.restoreEntity = ((orig) => (d) => {
@@ -264,6 +266,33 @@ export function installExtensions(game) {
     }
   };
 
+  // ------------------------------------------------------------ spawn eggs
+  // puts a creature into the world the way each kind expects it
+  game.spawnCreature = (kind, x, y, z, o = {}) => {
+    const d = MOBS[kind];
+    if (!d) return null;
+    if (kind === 'dragon') o.data = Object.assign({ roost: [x, y, z] }, o.data);
+    if (kind === 'wizard') o.data = Object.assign({ name: 'Archmage ' + ['Orrin', 'Velma', 'Thalos', 'Ysolde'][Math.floor(Math.random() * 4)], job: 'wizard', look: Math.floor(Math.random() * 1e9) }, o.data);
+    if (kind === 'villager') o.data = Object.assign({ name: villagerName(new RNG(Math.floor(Math.random() * 1e9))), job: ['farmer', 'blacksmith', 'fisher', 'merchant', 'builder', 'hunter', 'librarian', 'healer'][Math.floor(Math.random() * 8)], meet: [Math.floor(x), Math.floor(y), Math.floor(z)] }, o.data);
+    const m = createMob(game, kind, x, d.giant ? spawnY(game, x, z) : y, z, Object.assign({ persistent: d.type !== 'hostile' }, o));
+    game.entities.add(m);
+    return m;
+  };
+  game.hatchEgg = (kind) => {
+    const p = game.player, hit = game.interaction.raycastBlock(6, kind === 'fish');
+    if (!hit || !MOBS[kind]) return;
+    const n = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]][hit.face] || [0, 1, 0], sz = MOBS[kind].size || [1, 1];
+    let x = hit.x + 0.5, y = hit.y, z = hit.z + 0.5;
+    if (!IS_LIQUID[hit.id]) { x += n[0] * (0.5 + sz[0] / 2); z += n[2] * (0.5 + sz[0] / 2); y += n[1] > 0 ? 1 : n[1] < 0 ? -sz[1] - 0.05 : 0; }
+    if (sz[0] > 2) { x = p.x - Math.sin(p.yaw) * (sz[0] * 1.6 + 6); z = p.z - Math.cos(p.yaw) * (sz[0] * 1.6 + 6); const gy = game.mobs.groundAt(x, z); if (gy > 0) y = gy; } // giants need room
+    const m = game.spawnCreature(kind, x, y + 0.02, z);
+    if (!m) return;
+    if (m.yaw !== undefined) m.yaw = Math.atan2(m.x - p.x, m.z - p.z);
+    game.particles.poof(m.x, m.y, m.z, 10);
+    game.audio.play('pop', m); p.swing = 1;
+    game.interaction.consumeHeld();
+  };
+
   // ------------------------------------------------------------ commands
   game.extraCommand = (name, args) => {
     if (name === 'spawn' || name === 'summon') {
@@ -301,4 +330,5 @@ export function installExtensions(game) {
   installMilestones(game);
   installFirearms(game);
   installKaiju(game);
+  installPlanes(game);
 }

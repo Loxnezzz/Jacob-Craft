@@ -194,6 +194,27 @@ item('rocket', 'Rocket', { art: 'rocket', stack: 16 });
 item('tide_horn', 'Tide Horn', { art: 'tide_horn', stack: 1, horn: true, desc: 'Sound it under open sky to call Reefmaw, the Walking Reef. Do NOT do this next to your house.' });
 item('reef_pearl', 'Reefmaw Pearl', { art: 'pearl', rare: true, glow: true });
 item('reefbreaker', 'Reefbreaker AR', { art: 'rifle', pal: 'gill', stack: 1, rare: true, glow: true, tool: { type: 'gun', gun: 'rifle', modern: true, reef: true, mag: 45, rate: 11, reload: 1.5, ammo: 'rifle_rounds', dur: 6000, dmg: 7 }, desc: 'Grown from a Reefmaw Pearl. Bigger magazine, harder hits.' });
+// ---- appended in phase 10 (keep order!) ----
+// spawn eggs: right click the ground to hatch the creature. [kind, name, shell colour, spot colour, big and dangerous]
+for (const [kind, label, c1, c2, boss] of [
+  ['cow', 'Cow', '#4a3424', '#d8d0c4'], ['pig', 'Pig', '#eaa0a0', '#c86464'], ['boar', 'Forest Boar', '#5c4030', '#2c1c14'], ['sheep', 'Sheep', '#f0ece4', '#d0a088'],
+  ['chicken', 'Chicken', '#f6f4ee', '#d83a2a'], ['horse', 'Horse', '#a06a3c', '#3a2414'], ['rabbit', 'Rabbit', '#b49470', '#f0e4d4'], ['deer', 'Deer', '#a8703c', '#f2e4cc'],
+  ['wolf', 'Wolf', '#8a8a90', '#e4e0d8'], ['cat', 'Cat', '#e09a48', '#5a3014'], ['arctic_fox', 'Arctic Fox', '#f4f8fc', '#a8c0d4'], ['snow_yak', 'Snow Yak', '#e8e4dc', '#6a5a4a'],
+  ['capybara', 'Capybara', '#9a6a3c', '#5e3c20'], ['chicken_jungle', 'Jungle Fowl', '#b4481c', '#1e6a4a'], ['toucan', 'Toucan', '#16161c', '#f8a020'], ['penguin', 'Penguin', '#20242e', '#f4f6fa'],
+  ['monkey', 'Monkey', '#6e4526', '#e0b488'], ['frog', 'Frog', '#4e9a34', '#e8d84a'], ['fish', 'Fish', '#4a9ac8', '#f08a3a'], ['bat', 'Gloom Bat', '#3a2c4a', '#8a5ab0'],
+  ['shambler', 'Shambler', '#4c7a3c', '#2c4a7a'], ['gloomstalker', 'Gloomstalker', '#1c1828', '#b04af0'], ['cave_crawler', 'Cave Crawler', '#3c322c', '#d82a2a'], ['thornling', 'Thornling', '#3e6a2a', '#c04a7a'],
+  ['mire_lurker', 'Mire Lurker', '#46542c', '#b8d04a'], ['dune_scorpion', 'Dune Scorpion', '#d0a052', '#5a2c14'], ['frost_wraith', 'Frost Wraith', '#bfe4ff', '#3a78c0'], ['ember_fiend', 'Ember Fiend', '#3a100a', '#ff8a1e'],
+  ['jaguar', 'Shadow Jaguar', '#1e1c22', '#d8b040'], ['moss_golem', 'Moss Golem', '#7a7a74', '#5a9a3a'], ['rootling', 'Rootling', '#6a4a2a', '#7ac04a'],
+  ['villager', 'Villager', '#c08a5a', '#5a3a24'], ['wizard', 'Wizard', '#4a2c8a', '#f0c84a'],
+  ['dragon', 'Dragon', '#8a1a1a', '#f0b040', 1], ['woolly_mammoth', 'Woolly Mammoth', '#6a4020', '#f4ecd8', 1], ['forest_warden', 'Forest Warden', '#2e5a2a', '#9affa0', 1],
+  ['desert_titan', 'Desert Titan', '#d8b060', '#3ad0c8', 1], ['frost_wyrm', 'Frost Wyrm', '#7ac8f4', '#f4fcff', 1], ['volcanic_behemoth', 'Volcanic Behemoth', '#241814', '#ff5a10', 1], ['reefmaw', 'Reefmaw', '#0e5a66', '#ff6a8a', 1],
+]) item('spawn_egg_' + kind, label + ' Spawn Egg', { art: 'spawn_egg', egg: kind, eggCol: [c1, c2], rare: !!boss, desc: boss ? 'Right click the ground to hatch it. It is huge and angry!' : 'Right click the ground to hatch it.' });
+// planes
+item('propeller', 'Propeller', { art: 'propeller', stack: 16, desc: 'A plane part.' });
+item('plane_engine', 'Plane Engine', { art: 'engine', stack: 16, desc: 'A plane part.' });
+item('plane_wing', 'Plane Wing', { art: 'wing', stack: 16, desc: 'A plane part.' });
+item('biplane', 'Skyhopper Biplane', { art: 'plane', plane: 'biplane', stack: 1, desc: 'Right click the ground to set it down. Right click with wool to paint it.' });
+item('warbird', 'Thunderjack Warbird', { art: 'plane', plane: 'warbird', stack: 1, rare: true, desc: 'Fast, tough and armed. Fires Rifle Rounds.' });
 
 export const NUM_ITEMS = nid;
 export function itemByName(n) { return byName[n]; }

@@ -12,6 +12,7 @@ import { BLOCKS, SHAPE, TINT, BLOCK_FACE_TEX, BLOCK_FRONT_TEX, texLayer } from '
 import { BIRCH_TINT, PINE_TINT } from '../world/biomes.js';
 import { TS } from './texgen.js';
 import { mat4 } from '../core/math.js';
+import { drawParachute } from '../game/planes.js';
 
 const SCALE = 0.9375 / 16, WHITE = [1, 1, 1];
 const DEFAULT_TINT = { [TINT.GRASS]: [0.52, 0.74, 0.34], [TINT.FOLIAGE]: [0.42, 0.64, 0.28], [TINT.BIRCH]: BIRCH_TINT, [TINT.PINE]: PINE_TINT, [TINT.WATER]: [0.25, 0.45, 0.85] };
@@ -89,6 +90,7 @@ export function drawHuman(game, er, F, s, memo) {
   const lag = wrap(s.yaw - memo.bodyYaw);
   if (!moving && Math.abs(lag) > 0.85) target = s.yaw - Math.sign(lag) * 0.85;
   if (s.riding) target = s.yaw - clamp(lag, -1, 1);
+  if (s.tilt) { memo.bodyYaw = s.tilt[2]; target = memo.bodyYaw; }
   memo.bodyYaw += wrap(target - memo.bodyYaw) * Math.min(1, dtF * (moving ? 10 : 6));
   const headYaw = clamp(wrap(s.yaw - memo.bodyYaw), -1.1, 1.1);
 
@@ -96,7 +98,7 @@ export function drawHuman(game, er, F, s, memo) {
   // rx > 0 tips a part forward and swings a hanging limb back; rx < 0 raises it forward
   const S = (n, rx = 0, ry = 0, rz = 0, tx = 0, ty = 0, tz = 0) => { const i = m.index[n]; if (i === undefined) return; const q = P[i]; q[0] -= rx; q[1] += ry; q[2] += rz; q[3] += tx; q[4] += ty; q[5] += tz; };
   const amt = s.bobAmt || 0, walk = Math.sin(s.bobPhase || 0) * amt * (s.sprinting ? 1.15 : 0.85);
-  const held = s.held && s.held.id ? s.held : null, it = held ? ITEMS[held.id] : null, tool = it && it.tool;
+  const held = s.held && s.held.id && !s.tilt && !s.chute ? s.held : null, it = held ? ITEMS[held.id] : null, tool = it && it.tool;
   if (s.bed) { S('armL', 0, 0, -0.04); S('armR', 0, 0, 0.04); }
   else {
     if (s.riding) { S('legL', -1.4, 0.3); S('legR', -1.4, -0.3); }
@@ -112,7 +114,9 @@ export function drawHuman(game, er, F, s, memo) {
     else if (tool && (tool.type === 'crossbow' || tool.type === 'gun')) { S('armR', -1.4, 0.15); S('armL', -1.42, -0.55); }
     else if (it && !s.swing) S('armR', -0.32);
     if (s.eating) { S('armR', -1.2 + Math.sin(t * 16) * 0.12, 0.5); S('head', 0.15); }
-    S('head', -s.pitch, headYaw);
+    if (s.tilt) { S('armL', -0.95, 0.28); S('armR', -0.62, -0.28); }                                       // both hands on the stick
+    if (s.chute) { S('armL', -2.7, 0, 0.2); S('armR', -2.4, 0, -0.2); S('legL', -0.25); S('legR', 0.1); }
+    S('head', -(s.pitch - (s.tilt ? s.tilt[0] : 0)), headYaw);
   }
   // things that move on their own: capes lift with speed, wings beat, propellers turn
   for (let i = 6; i < m.parts.length; i++) {
@@ -128,9 +132,10 @@ export function drawHuman(game, er, F, s, memo) {
   if (bed) { mat4.rotateX(W, W, Math.PI / 2); mat4.translate(W, W, 0, -0.9, -0.14); }
   if (s.tilt) { mat4.rotateX(W, W, s.tilt[0]); mat4.rotateZ(W, W, s.tilt[1]); }
   if (s.riding) mat4.translate(W, W, 0, -0.5, 0);
-  mat4.scale(W, W, SCALE, SCALE, SCALE);
   const l = game.world.getLight(Math.floor(s.x), Math.floor(s.y + 1), Math.floor(s.z));
   const light = [(l >> 4) / 15, (l & 15) / 15, Math.max(0, s.hurtTime || 0) * 1.6, 0];
+  if (s.chute) drawParachute(er, W, light, t);
+  mat4.scale(W, W, SCALE, SCALE, SCALE);
   for (let i = 0; i < m.parts.length; i++) {
     const part = m.parts[i], q = P[i], M = mats[i];
     M.set(part.pi >= 0 ? mats[part.pi] : W);

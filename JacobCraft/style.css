@@ -310,3 +310,11 @@ body.gunHud #captions { bottom: 150px; }
 .czPreset { background: #20242f; border: 2px solid #484856; color: #ddd; font: 18px var(--font-ui); cursor: pointer; display: flex; flex-direction: column; align-items: center; padding: 6px 2px 3px; }
 .czNote { min-height: 20px; color: #ffcf80 !important; font-size: 18px !important; }
 @media (max-width: 640px) { .cz { flex-direction: column; overflow-y: auto; } .czLeft { flex: none; } .czStage { height: 260px; } .czStage canvas { height: 256px; width: 184px; margin: 0 auto; } .czBody { height: auto; overflow: visible; } .czPresets { grid-template-columns: repeat(3, 1fr); } }
+
+/* ---------- flight panel ---------- */
+#planeHud { position: absolute; right: 18px; bottom: 26px; display: flex; align-items: flex-end; gap: 10px; background: rgba(0, 0, 0, 0.45); border: 2px solid rgba(255, 255, 255, 0.18); padding: 8px 12px; color: #fff; text-shadow: 2px 2px 0 #000; }
+#planeHud b { display: block; font: normal 34px/30px var(--font-ui); min-width: 54px; text-align: right; }
+#planeHud small { display: block; font: 15px var(--font-ui); color: #bcd; text-align: right; }
+#planeHud .thr, #planeHud .hp { position: relative; width: 12px; height: 48px; background: rgba(255, 255, 255, 0.14); }
+#planeHud i { position: absolute; left: 0; right: 0; bottom: 0; background: #ffc84a; }
+#planeHud .hp i { background: #6fd06a; }
