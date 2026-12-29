@@ -71,7 +71,13 @@ export function makeLogo(texData, text = 'JACOB CRAFT') {
 }
 
 const WHATS_NEW = [
-  ['Characters', 'Jacob, villagers, animals and monsters all redrawn: real faces that blink and glance around, layered hair, hands, bending knees and elbows, fur and wool. They finally aim, graze and rear up the right way round.'],
+  ['Play With Friends', 'Open your world to friends from the pause menu. Tabs on the same computer find each other by themselves, and a friend on the same Wi-Fi joins with a code. Build, fight bosses, trade and sleep together.'],
+  ['Planes', 'The Skyhopper biplane and the Thunderjack warbird. Build one from engines, wings and a propeller, or find one at an airstrip or crash site in land you have not explored yet.'],
+  ['Your Character', 'Customize Character on the title screen: skin, hair, eyes, clothes, ready-made looks, or your own skin picture. Players and hands are proper blocky pixel people now.'],
+  ['Armor', 'Every set has its own shape and colors, and boss armor like Wyrmscale and Behemoth stands out. The inventory shows what you are holding.'],
+  ['Spawn Eggs', 'Forty of them, one for each creature. Find them in the creative inventory.'],
+  ['Smoother', 'New Chromebook graphics, caves you cannot see are skipped, and Auto Smooth adjusts the sharpness by itself.'],
+  ['Creatures', 'Villagers, animals and monsters all redrawn, with faces that blink and glance around, fur and wool. They aim, graze and rear up the right way round.'],
   ['Modern Firearms', 'The full-auto Ironstorm AR and the Skybreaker RPG. Left click fires, right click aims, R reloads. Type /kit in chat to try them.'],
   ['Kaiju', 'Blow the Tide Horn under open sky and face Reefmaw, the Walking Reef: twenty blocks of coral, claws and lure-light. Shoot the lure!'],
   ['Sound', 'Rebuilt gunfire, explosions, creature voices, footsteps and impacts, with muffled distance and rolling echoes.'],
@@ -306,6 +312,9 @@ export class Menus {
 <p><b>Getting started:</b> punch a tree for logs → craft planks & sticks → a crafting table → wooden pickaxe → stone tools. Build a shelter before your first night!</p>
 <p><b>Crafting:</b> open the inventory (E) and click any recipe in the recipe book to fill the grid automatically. Shift-click to craft in bulk.</p>
 <p><b>Smelting:</b> furnaces turn raw ores into ingots, sand into glass and raw food into cooked meals.</p>
+<p><b>Friends:</b> press Esc and choose Play With Friends to open your world. On the same computer, open the game in a second tab, then Multiplayer, then Join. On the same Wi-Fi, use Invite a Friend and swap codes. Say <b>/tp</b> and a name to go to a friend. Everyone has to be in bed to skip the night.</p>
+<p><b>Planes:</b> right click to get in. <b>W</b> faster, <b>S</b> slower, <b>mouse</b> or <b>A D</b> steer, <b>Space</b> climb, <b>left click</b> guns, <b>Shift</b> get out (hold it in the air for a parachute). <b>/locate airstrip</b> finds one.</p>
+<p><b>Running slowly?</b> Settings, Video, Graphics: Chromebook, then turn the render distance down.</p>
 <p><b>Weather:</b> storms roll in, lightning can strike nearby, snow falls in cold lands — the world reacts.</p>
 <p><b>Explore:</b> ancient forests, frozen peaks, badlands, jungles, swamps and volcanic wastes hide villages, wizards, ruins — and five legendary bosses.</p>`;
     const btns = el('div', 'btns', d);

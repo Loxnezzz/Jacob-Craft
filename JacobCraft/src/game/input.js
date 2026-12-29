@@ -65,10 +65,9 @@ export class Input {
 
   lock() {
     if (this.locked) return;
-    try {
-      const p = this.canvas.requestPointerLock({ unadjustedMovement: true });
-      if (p && p.catch) p.catch(() => { try { this.canvas.requestPointerLock(); } catch (e) { /* ignore */ } });
-    } catch (e) { try { this.canvas.requestPointerLock(); } catch (e2) { /* ignore */ } }
+    // refused when the page is not in front, or right after Esc: a click asks again
+    const ask = (o) => { try { return Promise.resolve(this.canvas.requestPointerLock(o)); } catch (e) { return Promise.reject(e); } };
+    ask({ unadjustedMovement: true }).catch(() => ask()).catch(() => {});
   }
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
 

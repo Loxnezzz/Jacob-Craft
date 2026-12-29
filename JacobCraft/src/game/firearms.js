@@ -236,9 +236,9 @@ export function installFirearms(game) {
     const spread = (0.012 + W.bloom * 0.03 + moving * 0.012 + air) * (1 - 0.82 * W.aim);
     const d = jitter(look, spread);
     const ox = p.x, oy = p.eyeY, oz = p.z;
-    const m = muzzle(look);
+    const m = muzzle(look), col = tool.reef ? [0.35, 1, 0.85] : [1, 0.82, 0.45];
     const r = trace(ox, oy, oz, d, 110);
-    impact(r, ox, oy, oz, d, tool.dmg * (1 + 0.2 * enchLevel(held, 'power')) * (r.t > 40 ? Math.max(0.5, 1 - (r.t - 40) / 100) : 1), m, tool.reef ? [0.35, 1, 0.85] : [1, 0.82, 0.45]);
+    impact(r, ox, oy, oz, d, tool.dmg * (1 + 0.2 * enchLevel(held, 'power')) * (r.t > 40 ? Math.max(0.5, 1 - (r.t - 40) / 100) : 1), m, col);
     // muzzle flash, a wisp of smoke, and a spent casing flicked out to the right
     for (let k = 0; k < 4; k++) P.add({ x: m[0] + look[0] * k * 0.06, y: m[1] + look[1] * k * 0.06, z: m[2] + look[2] * k * 0.06, vx: look[0] * 4, vy: look[1] * 4, vz: look[2] * 4, size: 0.12 - k * 0.022, size0: 0.12 - k * 0.022, grow: -0.6, r: col[0], g: col[1], b: col[2], a: 1, a0: 1, fade: true, layer: -1, life: 0.045, emis: 7, add: true });
     if (Math.random() < 0.6) P.add({ x: m[0], y: m[1], z: m[2], vx: look[0] * 0.9 + rnd(-0.2, 0.2), vy: 0.35, vz: look[2] * 0.9 + rnd(-0.2, 0.2), size: 0.07, size0: 0.07, grow: 3, r: 0.75, g: 0.75, b: 0.75, a: 0.25, a0: 0.25, fade: true, layer: -1, life: 0.8, drag: 1.4, light: P.lightAt(m[0], m[1], m[2]) });

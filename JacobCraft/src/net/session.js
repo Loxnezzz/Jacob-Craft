@@ -330,7 +330,7 @@ export class HostSession extends Session {
       case 'spill': if (okPos(m.slice(1, 4))) g.dropTileContents(m[1], m[2], m[3]); break;
       case 'open': this.openTile(peer, str(m[1], 12), int(m[2]), int(m[3]), int(m[4])); break;
       case 'tile': case 'shut': { const k = str(m[1], 40); if (this.leases.get(k) !== peer) break; this.putTile(k, m[2]); if (m[0] === 'shut') this.unlock(k); break; }
-      case 'camp': if (okPos(m.slice(1, 4)) && w.getBlock(m[1], m[2], m[3]) === B.campfire) act(() => g.useCampfire(m[1], m[2], m[3], rp.held())); break;
+      case 'camp': if (okPos(m.slice(1, 4)) && w.getBlock(m[1], m[2], m[3]) === B.campfire) { act(() => g.useCampfire(m[1], m[2], m[3], rp.held())); this.camps(); } break;
       case 'horn': act(() => g.blowTideHorn()); break;
       case 'cmd': { const c = str(m[1], 200); if (/^\s*(time|weather|speed|spawn|summon|killall)\b/i.test(c)) { if (this.cheats) act(() => g.runCommand(c)); else rp.tell(['ui', 'chat', ['The host has turned commands off.', '#f88']]); } break; }
       case 'save': { const p = m[1]; if (p && okPos([p.x, p.y, p.z]) && JSON.stringify(p).length < 300000) { delete p.new; this.guests[rp.gid] = { name: rp.name, player: p, spawn: okPos(m[2]) ? m[2].slice(0, 3) : null, at: Date.now() }; } break; }

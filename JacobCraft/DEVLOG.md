@@ -106,3 +106,29 @@
 - `gfx/portrait.js` paints the inventory portrait from the same model, in software.
 - Checked headless: line-ups of every villager job, 16 animals, 11 monsters; walk, run, sneak, jump, ride, swing, aim, sleep; four
   armour sets; all bosses rearing/slamming; kaiju fight, firearms and old weapons re-run. A crowd of 40 costs about 5% more frame time.
+
+## Phase 10: planes, eggs, customizer, Chromebook speed, one file (2026-12)
+- Blocky pixel-skin players and hand (`gfx/skin.js`, `gfx/human.js`), look chosen in `ui/customize.js` and kept in `settings.look`.
+- `gfx/armorLooks.js` gives each armour set its own boxes. Spawn eggs (`spawn_egg_<kind>`) and planes (`game/planes.js`).
+- `gfx/lite.js`: the Chromebook quality level, one forward pass. `renderer.js` skips chunk sections that cannot be seen through caves and
+  reuses the shadow map while nothing moved. `game/perf.js` changes the sharpness to hold the frame rate.
+- `tools/build.mjs` packs everything into `JacobCraft.html`; workers start from text inside the page.
+- Fixed: roofs missing on some village houses, a world that stopped saving after using an alchemy table or a campfire (functions and a canvas
+  were being stored with the tile; see `tileData` in `game/tiles.js`).
+
+## Phase 11: multiplayer (2026-12)
+- `net/links.js` has three kinds of connection with one interface: `LocalNet` (BroadcastChannel, tabs of one browser), WebRTC with
+  hand-carried codes (same Wi-Fi, no server), and `RoomNet` (a shared game page that offers a room; lossy, 4 KB, 40 messages a second).
+- `net/session.js`: star shape, the host runs the real world. `HostSession` and `ClientSession` put wrappers in front of game functions with
+  `wrap()` and take them away again in `end()`, so single player has none of this code in its way.
+- **Whose turn is it**: creatures are written for one `game.player`. On the host, `as(player, fn)` makes a guest "the player" while a creature
+  that is dealing with them runs. `RemotePlayer` answers like `Player` and passes damage, pushes, items and XP on to that guest. Code that
+  must reach everybody uses `net.eachPlayer`, `net.alive()` or `net.nearDist` (see `aoe`, rings, explosions, spawning).
+- Guests build the land from the seed and only ask for changed chunks (`mod`). Their own building shows at once; the host answers with how
+  things ended up. Edits that arrive while a chunk is on its way wait in `late`.
+- Copies on the guest are real creature objects whose `update` only glides. Anything `render` reads that is not worked out locally has to be
+  in `KEYS` in `net/remote.js`.
+- Chests and furnaces are lent to one player at a time; boats, planes, horses and dragons are handed to the rider's computer and back.
+- Hidden tabs keep going through `beat`, a worker timer, because browsers stop drawing them.
+- Checked headless with two pages: building, chests, smelting, campfires, fights, loot, XP, blasts, arrows, rifle, death, riding, flying, PvP,
+  sleeping, commands, villagers, shearing, a boss, Reefmaw, far-apart players, rejoining, host leaving, codes, and a lossy fake room.

@@ -8,13 +8,24 @@ Current version: **v1.0 "The Frontier Update"** (Phases 1–7 complete — see `
 
 ## Running
 
-You need Python 3 and a modern Chromium/Firefox browser with WebGL2.
+**The easy way:** open `JacobCraft.html` in Chrome, Edge or Firefox. The whole game is in that one file, so it needs no install, no server and no internet.
+
+**For working on the code:** the game is plain ES modules, which browsers will not load straight from disk, so use the little server (Python 3):
 
 ```
 python serve.py
 ```
 
-Then open **http://localhost:8765** in your browser. (Opening `index.html` directly from disk won't work because browsers block ES modules / workers on `file://`.)
+Then open **http://localhost:8765**. After changing the code, rebuild the single file: `npm install --no-save esbuild@0.25 @fontsource/silkscreen @fontsource/vt323` once, then `node tools/build.mjs`.
+
+## Playing together
+
+One player opens their world from the pause menu (**Play With Friends**), and the others join from **Multiplayer** on the title screen.
+
+- **Same computer:** open the game in another tab or window of the same browser. The world shows up in the list by itself.
+- **Same Wi-Fi:** the host presses **Invite a Friend** and sends the code to the friend, the friend pastes it into **Join With a Code** and sends the reply code back. The two computers then talk directly to each other. School and guest networks often block that.
+- Up to 8 players. The world is saved on the host's computer, including what each guest was carrying.
+- The host decides whether players can hurt each other and whether guests may use commands.
 
 ## What's in the world
 
@@ -29,7 +40,7 @@ Then open **http://localhost:8765** in your browser. (Opening `index.html` direc
 - **Magic**: brewing at the Alchemy Table (healing, swiftness, night vision, strength, fire resistance, water breathing), enchanting at the Runic Altar with XP and Glow Dust, Runic Tomes.
 - **Bosses** (each with an intro, two phases, unique loot, a permanent Boss Blessing and boss-forged gear): the Woolly Mammoth, the Ancient Forest Warden, the Desert Titan, the Frost Wyrm and the Volcanic Behemoth.
 - **Dragons**: find one at a roost, win its trust with Dragonfruit Treats, tame it, saddle it, then ride and fly it (Space rises, Shift descends, W flies, sprint boosts, attack breathes fire).
-- **Boats**, horses, furniture you can sit on, campfires you can cook on, and many decorative blocks.
+- **Planes**: the Skyhopper biplane and the Thunderjack warbird, built from parts or found at airstrips and crash sites. Boats, horses, furniture you can sit on, campfires you can cook on, and many decorative blocks.
 
 ## Controls
 
@@ -64,6 +75,7 @@ src/
              chunk mesher (runs in workers), world/chunk streaming + lighting + fluids
   workers/   generation and meshing workers
   gfx/       WebGL2 renderer + GLSL, procedural textures and item art, sky model, entities, held models
+  net/       multiplayer: connections (links), host and guest sessions, copies of other players' things
   game/      game loop, player + player model, physics, interaction, combat, magic, items, recipes,
              inventory, weather, boats, furniture, wildlife, boss milestones, feedback, saves
   mobs/      creature and boss definitions, models, animation, AI, villagers, dragons

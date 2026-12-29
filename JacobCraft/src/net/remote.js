@@ -64,7 +64,7 @@ export function glide(e, dt) {
 // ---------------------------------------------------------------- what is sent about a creature or thing
 const KEYS = ['hp', 'maxHp', 'hurtT', 'deathT', 'grazeT', 'rearing', 'swipe', 'chargePose', 'slamPose', 'slamArm', 'throwPose', 'jawOpen', 'brace', 'rooted', 'dormant', 'awake', 'stunT', 'enraged',
   'riseT', 'leaveT', 'charge', 'groundY', 'lureHp', 'flying', 'flapAmt', 'pitch', 'roll', 'breathing', 'breathingWild', 'angryT', 'fireT', 'sitting', 'sheared', 'saddled', 'tamed', 'sleeping', 'working',
-  'talking', 'waveT', 'staggerT', 'onGround', 'baby', 'headYaw', 'headPitch', 'trust', 'broken', 'gear', 'fuse'];
+  'talking', 'waveT', 'staggerT', 'onGround', 'baby', 'headYaw', 'headPitch', 'trust', 'broken', 'gear', 'fuse', 'sink'];
 // numbers that count down by themselves only matter while they are above zero, and roughly
 const COARSE = new Set(['angryT', 'stunT', 'fireT', 'waveT', 'grazeT', 'staggerT', 'fuse', 'groundY']);
 const REST = { deathT: -1 };

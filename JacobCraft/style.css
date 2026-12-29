@@ -322,7 +322,8 @@ body.gunHud #captions { bottom: 150px; }
 /* ---------- multiplayer ---------- */
 #nameTags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 #nameTags div { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; color: #fff; background: rgba(0, 0, 0, 0.42); padding: 0 6px 2px; font-family: var(--font-ui); line-height: 1.1; }
-.dialog.mp { gap: 8px; }
+.dialog.mp { gap: 8px; margin-top: 4vh; max-height: 90%; overflow-y: auto; }
+.dialog.mp > * { flex-shrink: 0; }
 .dialog.mp .wlist { min-height: 86px; max-height: 26vh; }
 .dialog.mp .w { cursor: default; }
 .dialog.mp .w .btn { flex: 0 0 auto; min-width: 100px; }

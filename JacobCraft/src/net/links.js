@@ -155,11 +155,14 @@ class RtcPeer {
     let part = '', lostAt = 0;
     l.send = (m) => { if (!l.up) return; const s = JSON.stringify(m); try { if (s.length <= PIECE) r.send('0' + s); else for (let i = 0; i < s.length; i += PIECE) r.send((i + PIECE >= s.length ? '2' : '1') + s.slice(i, i + PIECE)); } catch (e) { l._down('lost'); } };
     l.fast = (m) => { if (!l.up || u.readyState !== 'open') return; if (u.bufferedAmount > 200000) return; const s = JSON.stringify(m); if (s.length > PIECE) l.send(m); else try { u.send('0' + s); } catch (e) { /* dropped */ } };
-    const read = (s) => { let m; try { m = JSON.parse(s); } catch (e) { return; } l._in(m); };
+    const read = (s) => { let m; try { m = JSON.parse(s); } catch (e) { return; } if (Array.isArray(m) && m[0] === 'bye') l._down('closed'); else l._in(m); };
     r.onmessage = (e) => { const s = String(e.data), k = s[0]; if (k === '0') read(s.slice(1)); else { part += s.slice(1); if (part.length > 4e6) part = ''; if (k === '2') { const p = part; part = ''; read(p); } } };
     u.onmessage = (e) => read(String(e.data).slice(1));
     const off = beat.on(() => { if (l.up && lostAt && performance.now() - lostAt > 12000) l._down('lost'); });
-    l._end = () => { off(); setTimeout(() => pc.close(), 300); };
+    // a closed tab should not leave its player standing there until the connection times out
+    const bye = () => { try { r.send('0["bye"]'); pc.close(); } catch (e) { /* not open */ } };
+    addEventListener('pagehide', bye);
+    l._end = () => { off(); removeEventListener('pagehide', bye); setTimeout(() => pc.close(), 300); };
     r.onclose = () => l._down('closed');
     this.opened = new Promise((res, rej) => {
       r.onopen = () => { l.up = true; l.last = performance.now(); res(l); };
