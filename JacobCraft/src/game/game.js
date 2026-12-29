@@ -650,7 +650,8 @@ export class Game {
       bloomStrength: 0.05, exposureBias: (nightVision ? 4 : 1) * (S.brightness || 1), maxExposure: (nightVision ? 30 : 4.5) * Math.max(1, S.brightness || 1),
       saturation: 1.08 - W.overcast * 0.12, grade: [1 + sunsetWarm * 0.06, 1, 1 - sunsetWarm * 0.05],
       vignette: 0.5, hurt: this.hurtFlash, inLava: p.liquid.eyeInLava, bob: this.thirdPerson ? null : bob, roll: this.thirdPerson || S.hurtTilt === false ? 0 : (this.hurtRoll || 0) + (p.riding && p.riding.isPlane ? p.riding.roll * 0.6 : 0),
-      precipQuality: S.quality === 'low' ? 0.5 : 1,
+      precipQuality: S.quality === 'lite' ? 0.2 : S.quality === 'low' ? 0.5 : 1,
+      skyHere: this.world.skyLight(p.x, p.eyeY, p.z) / 15, blockHere: this.world.blockLight(p.x, p.eyeY, p.z) / 15,
     };
   }
 

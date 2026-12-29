@@ -14,11 +14,12 @@ import { computeSkyLighting } from './gfx/sky.js';
 import { hashString } from './core/noise.js';
 import { installExtensions } from './game/extensions.js';
 import { DEFAULT_BINDS } from './game/input.js';
+import { PerfKeeper, suggestGraphics } from './game/perf.js';
 
 const DEFAULT_SETTINGS = {
   renderDistance: 8, quality: 'high', fov: 75, sensitivity: 1, invertY: false,
   master: 0.8, music: 0.45, sfx: 1, ambient: 0.8, showFps: true, clouds: true, shadows: true, volumetric: true, ssr: true, viewBob: true, blood: true,
-  displayMode: 'windowed', uiScale: 'auto', renderScale: 1, brightness: 1, glare: true,
+  displayMode: 'windowed', uiScale: 'auto', renderScale: 1, brightness: 1, glare: true, autoPerf: true, perfSet: 0,
   difficulty: 'normal', tooltips: true, autosave: true,
   shake: 1, flashes: true, hurtTilt: true, captions: false, contrastCrosshair: false, binds: null,
   playerName: 'Jacob', look: null,
@@ -39,10 +40,15 @@ class App {
     await new Promise(r => setTimeout(r, 20));
     const canvas = document.getElementById('gl');
     try {
-      this.renderer = new Renderer(canvas);
+      this.renderer = new Renderer(canvas, this.settings.quality);
     } catch (e) {
       status('Sorry — this browser could not start WebGL2: ' + e.message);
       throw e;
+    }
+    if (!this.settings.perfSet) { // first start of this version: match the graphics to the computer, once
+      this.settings.perfSet = 1;
+      const s = suggestGraphics(this.renderer.gpuName);
+      if (s) { this.settings.quality = s.quality; this.settings.renderDistance = Math.min(this.settings.renderDistance, s.renderDistance); this.picked = true; }
     }
     this.renderer.setQuality(this.settings.quality);
     status('Painting items…');
@@ -62,6 +68,7 @@ class App {
     this.game.onScreenClose = () => { if (this.mode === 'game') this.input.lock(); };
     this.game.onChatClose = () => { if (this.mode === 'game') this.input.lock(); };
     installExtensions(this.game);
+    this.perf = new PerfKeeper(this);
     this.ui.setHudVisible(false);
 
     this.input.onLockChange = (locked) => {
@@ -93,7 +100,7 @@ class App {
     if (this.renderer.quality !== S.quality) this.renderer.setQuality(S.quality);
     if ((this.renderer.userScale ?? 1) !== S.renderScale) { this.renderer.userScale = S.renderScale; this.renderer.resize(true); }
     if (this.game.world) this.game.world.renderDistance = S.renderDistance;
-    if (this.menuWorld) this.menuWorld.renderDistance = Math.min(S.renderDistance, 8);
+    if (this.menuWorld) this.menuWorld.renderDistance = this.menuDistance();
     this.audio.setVolumes(S.master, S.music, S.sfx, S.ambient);
     this.input.binds = Object.assign({}, DEFAULT_BINDS, S.binds || {});
     document.body.classList.toggle('hcCross', !!S.contrastCrosshair);
@@ -132,9 +139,10 @@ class App {
   }
 
   // ---------------- title panorama ----------------
+  menuDistance() { return Math.min(this.settings.renderDistance, this.settings.quality === 'lite' ? 4 : 7); }
   startMenuWorld() {
     const seed = hashString('jacobcraft-title-7');
-    this.menuWorld = new World(seed, { renderDistance: Math.min(7, this.settings.renderDistance) });
+    this.menuWorld = new World(seed, { renderDistance: this.menuDistance() });
     this.menuWorld.events.onMesh = (c, d) => this.renderer.uploadChunk(c, d);
     this.menuWorld.events.onUnload = (c) => this.renderer.deleteChunk(c);
     const T = this.menuWorld.terrain;
@@ -213,6 +221,8 @@ class App {
     this.mode = 'game';
     this.ui.setHudVisible(true);
     this.applySettings();
+    this.perf.reset();
+    if (this.picked) { this.picked = false; this.ui.toast('Chromebook graphics on', 'Picked to keep the game smooth. You can change it in Settings, Video.'); }
     this.input.lock();
   }
 
@@ -250,7 +260,7 @@ class App {
     const tick = () => {
       const now = performance.now();
       const dt = Math.min(0.1, (now - this.last) / 1000);
-      this.last = now;
+      this.rawDt = (now - this.last) / 1000; this.last = now;
       try { this.frame(dt); } catch (e) { console.error(e); }
       this.input.endFrame();
     };
@@ -271,6 +281,7 @@ class App {
       const g = this.game;
       g.update(dt);
       g.render(dt);
+      if (g.state === 'playing') this.perf.frame(this.rawDt);
       this.ui.updateHUD(dt);
       this.ui.setFPS(`${Math.round(this.fps || 0)} fps`, this.settings.showFps);
       if (this.ui.showDebug) this.ui.setDebug(this.debugText());
@@ -283,7 +294,7 @@ class App {
     const W = g.weather;
     const hours = Math.floor(((g.dayTime + 0.25) % 1) * 24), mins = Math.floor((((g.dayTime + 0.25) % 1) * 24 % 1) * 60);
     return [
-      `Jacob Craft  ${Math.round(this.fps || 0)} fps  quality: ${r.quality}`,
+      `Jacob Craft  ${Math.round(this.fps || 0)} fps  quality: ${r.quality}${r.lite ? ' ' + Math.round(r.dyn * 100) + '%' : ''}`,
       `XYZ: ${p.x.toFixed(2)} / ${p.y.toFixed(2)} / ${p.z.toFixed(2)}`,
       `Chunk: ${Math.floor(p.x / 16)}, ${Math.floor(p.z / 16)}  loaded ${w.chunks.size}  drawn ${r.stats.drawn}  shadow ${r.stats.shadowDrawn}`,
       `Biome: ${g.currentBiome ? g.currentBiome.label : '?'}   Light: sky ${w.skyLight(p.x, p.eyeY, p.z)} block ${w.blockLight(p.x, p.eyeY, p.z)}`,

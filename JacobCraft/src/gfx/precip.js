@@ -1,5 +1,6 @@
 // GPU precipitation (rain streaks / snow flakes occluded by a height map) and lightning bolts.
 import { createProgram } from './gl.js';
+import { lite } from './lite.js';
 import { HEADER } from './shaders.js';
 
 const HM = 128; // heightmap window size (blocks)
@@ -87,8 +88,7 @@ export class PrecipRenderer {
   constructor(renderer) {
     this.r = renderer;
     const gl = this.gl = renderer.gl;
-    this.p = createProgram(gl, PRECIP_VS, PRECIP_FS, 'precip');
-    this.pBolt = createProgram(gl, BOLT_VS, BOLT_FS, 'bolt');
+    this.prog = {};
     this.vao = gl.createVertexArray();
     gl.bindVertexArray(this.vao);
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
@@ -114,6 +114,10 @@ export class PrecipRenderer {
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 16, 12);
     gl.bindVertexArray(null);
   }
+
+  _p(name, vs, fs) { const L = this.r.lite, k = name + (L ? '+' : ''); return this.prog[k] || (this.prog[k] = createProgram(this.gl, vs, L ? lite(fs) : fs, k)); }
+  get p() { return this._p('precip', PRECIP_VS, PRECIP_FS); }
+  get pBolt() { return this._p('bolt', BOLT_VS, BOLT_FS); }
 
   // rebuild heightmap window around camera (cheap; called a few times per second)
   updateHeightmap(world, cx, cz, dt, force = false) {
@@ -144,7 +148,7 @@ export class PrecipRenderer {
     if (amount > 0.01) {
       const snow = W.localSnow > W.localRain ? 1 : 0;
       const p = this.p;
-      gl.useProgram(p.program);
+      gl.useProgram(p.program); r.setTone(p);
       gl.uniformMatrix4fv(p.u.u_viewProj, false, r.viewProj);
       gl.uniform3fv(p.u.u_camPos, F.camPos);
       gl.uniform3fv(p.u.u_camFrac, r.camFrac);
@@ -195,7 +199,7 @@ export class PrecipRenderer {
     if (!verts.length) return;
     const arr = new Float32Array(verts.slice(0, 4 * 6 * 2000));
     const p = this.pBolt;
-    gl.useProgram(p.program);
+    gl.useProgram(p.program); r.setTone(p);
     gl.uniformMatrix4fv(p.u.u_viewProj, false, r.viewProj);
     gl.uniform1f(p.u.u_int, this._int || 1);
     gl.bindVertexArray(this.boltVAO);

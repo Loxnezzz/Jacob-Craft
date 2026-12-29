@@ -1,22 +1,53 @@
 // Frame renderer: shadows, sky/clouds, opaque, SSR, water, volumetrics, bloom, exposure, tonemap, FXAA.
 import { createProgram, createTexture2D, createDepthTexture, createFBO } from './gl.js';
 import * as S from './shaders.js';
+import * as L1 from './lite.js';
 import { mat4, frustumPlanes, aabbInFrustum } from '../core/math.js';
 import { generateTextures, TS } from './texgen.js';
 import { TEXTURE_NAMES } from '../world/blocks.js';
 import { generateNoise3D, generateWaterNormals } from './sky.js';
 import { HEIGHT } from '../world/constants.js';
 
+const NS = HEIGHT >> 4, ALL = (1 << NS) - 1; // chunks are handled in slices 16 blocks high
+
+// shadowEvery: the shadow map is redrawn once per this many frames (in between, it is slid along with the camera)
+// stillShadows: the shadows of the land are kept in a map of their own that is only redrawn when the player has moved a
+// little, the sun has or a block changed; creatures are added on top of a copy
 const QUALITY = {
-  low: { shadowRes: 1024, shadowDist: 72, cloudSteps: 12, cloudScale: 0.25, volSteps: 12, vol: false, ssr: false, renderScale: 0.75, fxaa: true },
-  medium: { shadowRes: 2048, shadowDist: 96, cloudSteps: 18, cloudScale: 0.35, volSteps: 16, vol: true, ssr: true, renderScale: 1.0, fxaa: true },
-  high: { shadowRes: 3072, shadowDist: 128, cloudSteps: 28, cloudScale: 0.5, volSteps: 24, vol: true, ssr: true, renderScale: 1.0, fxaa: true },
-  ultra: { shadowRes: 4096, shadowDist: 160, cloudSteps: 40, cloudScale: 0.5, volSteps: 32, vol: true, ssr: true, renderScale: 1.0, fxaa: true },
+  lite: { lite: true, shadowRes: 1024, shadowDist: 44, shadowEvery: 2, stillShadows: true, skyEvery: 20, renderScale: 1, dpr: 1 },
+  low: { shadowEvery: 2, stillShadows: true, skyEvery: 8, dpr: 1, shadowRes: 1024, shadowDist: 64, cloudSteps: 12, cloudScale: 0.25, volSteps: 12, vol: false, ssr: false, renderScale: 0.75, fxaa: true },
+  medium: { shadowEvery: 2, skyEvery: 4, dpr: 1.5, shadowRes: 2048, shadowDist: 96, cloudSteps: 18, cloudScale: 0.35, volSteps: 16, vol: true, ssr: true, renderScale: 1.0, fxaa: true },
+  high: { shadowEvery: 2, skyEvery: 4, dpr: 2, shadowRes: 3072, shadowDist: 128, cloudSteps: 28, cloudScale: 0.5, volSteps: 24, vol: true, ssr: true, renderScale: 1.0, fxaa: true },
+  ultra: { shadowEvery: 1, skyEvery: 1, dpr: 2, shadowRes: 4096, shadowDist: 160, cloudSteps: 40, cloudScale: 0.5, volSteps: 32, vol: true, ssr: true, renderScale: 1.0, fxaa: true },
+};
+
+const PROGRAMS = {
+  pChunk: ['chunk', S.CHUNK_VS, S.CHUNK_FS],
+  pShadow: ['shadow', S.SHADOW_VS, S.SHADOW_FS],
+  pWater: ['water', S.WATER_VS, S.WATER_FS],
+  pSkyLUT: ['skylut', S.FS_VS, S.SKYLUT_FS],
+  pClouds: ['clouds', S.FS_VS, S.CLOUDS_FS],
+  pSky: ['sky', S.FS_VS, S.SKY_FS],
+  pEnv: ['env', S.FS_VS, S.ENV_FS],
+  pReflect: ['reflect', S.FS_VS, S.REFLECT_FS],
+  pVol: ['volumetric', S.FS_VS, S.VOLUMETRIC_FS],
+  pDown: ['down', S.FS_VS, S.DOWNSAMPLE_FS],
+  pUp: ['up', S.FS_VS, S.UPSAMPLE_FS],
+  pExposure: ['exposure', S.FS_VS, S.EXPOSURE_FS],
+  pComposite: ['composite', S.FS_VS, S.COMPOSITE_FS],
+  pFXAA: ['fxaa', S.FS_VS, S.FXAA_FS],
+  pCopy: ['copy', S.FS_VS, S.COPY_FS],
+  pLine: ['line', S.LINE_VS, S.LINE_FS],
+  pCrack: ['crack', S.CRACK_VS, S.CRACK_FS],
+  pChunkL: ['chunk light', L1.CHUNK_VS, L1.CHUNK_FS],
+  pWaterL: ['water light', L1.WATER_VS, L1.WATER_FS],
+  pSkyL: ['sky light', L1.SKY_VS, L1.SKY_FS],
+  pTintL: ['tint light', S.FS_VS, L1.TINT_FS],
 };
 
 const ONE3 = [1, 1, 1];
 export class Renderer {
-  constructor(canvas) {
+  constructor(canvas, quality = 'high') {
     this.canvas = canvas;
     const gl = canvas.getContext('webgl2', { antialias: false, depth: false, stencil: false, alpha: false, powerPreference: 'high-performance', premultipliedAlpha: false, preserveDrawingBuffer: false });
     if (!gl) throw new Error('WebGL2 is not available in this browser.');
@@ -26,8 +57,14 @@ export class Renderer {
     this.aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     this.hdrFormat = this.extCBF ? gl.RGBA16F : gl.RGBA8;
     this.hdrType = this.extCBF ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
-    this.quality = 'high';
-    this.q = Object.assign({}, QUALITY.high);
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    this.gpuName = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
+    this.quality = quality;
+    this.q = Object.assign({}, QUALITY[quality] || QUALITY.high);
+    this.dyn = 1;            // share of the full resolution being drawn right now (only the light mode changes it)
+    this.prog = {};
+    this.meshRev = 0;        // goes up whenever a chunk's mesh changes
+    this.list = [];          // chunks to draw this frame, nearest first
     this.stats = { drawn: 0, shadowDrawn: 0, tris: 0 };
     this.view = mat4.create(); this.proj = mat4.create(); this.viewProj = mat4.create();
     this.invViewProj = mat4.create(); this.invProj = mat4.create(); this.invView = mat4.create();
@@ -43,32 +80,19 @@ export class Renderer {
   }
 
   setQuality(name) {
+    if (typeof name === 'string' && name === this.quality && this._ready) return;
     this.quality = name;
     this.q = Object.assign({}, QUALITY[name] || QUALITY.high);
+    this.dyn = 1; this._skyAge = 1e9; this._shadowAge = 1e9;
     this._initShadow();
     this.resize(true);
   }
 
+  get lite() { return !!this.q.lite; }
+  // Shaders are built the first time something is drawn with them, so a slow computer never waits for the ones its
+  // graphics level does not use.
   _initPrograms() {
-    const gl = this.gl;
-    const P = (vs, fs, n) => createProgram(gl, vs, fs, n);
-    this.pChunk = P(S.CHUNK_VS, S.CHUNK_FS, 'chunk');
-    this.pShadow = P(S.SHADOW_VS, S.SHADOW_FS, 'shadow');
-    this.pWater = P(S.WATER_VS, S.WATER_FS, 'water');
-    this.pSkyLUT = P(S.FS_VS, S.SKYLUT_FS, 'skylut');
-    this.pClouds = P(S.FS_VS, S.CLOUDS_FS, 'clouds');
-    this.pSky = P(S.FS_VS, S.SKY_FS, 'sky');
-    this.pEnv = P(S.FS_VS, S.ENV_FS, 'env');
-    this.pReflect = P(S.FS_VS, S.REFLECT_FS, 'reflect');
-    this.pVol = P(S.FS_VS, S.VOLUMETRIC_FS, 'volumetric');
-    this.pDown = P(S.FS_VS, S.DOWNSAMPLE_FS, 'down');
-    this.pUp = P(S.FS_VS, S.UPSAMPLE_FS, 'up');
-    this.pExposure = P(S.FS_VS, S.EXPOSURE_FS, 'exposure');
-    this.pComposite = P(S.FS_VS, S.COMPOSITE_FS, 'composite');
-    this.pFXAA = P(S.FS_VS, S.FXAA_FS, 'fxaa');
-    this.pCopy = P(S.FS_VS, S.COPY_FS, 'copy');
-    this.pLine = P(S.LINE_VS, S.LINE_FS, 'line');
-    this.pCrack = P(S.CRACK_VS, S.CRACK_FS, 'crack');
+    for (const k in PROGRAMS) Object.defineProperty(this, k, { configurable: true, get: () => this.prog[k] || (this.prog[k] = createProgram(this.gl, PROGRAMS[k][1], PROGRAMS[k][2], PROGRAMS[k][0])) });
   }
 
   _initStatic() {
@@ -142,6 +166,7 @@ export class Renderer {
 
     this._initShadow();
     this.resize(true);
+    this._ready = true;
   }
 
   // Build a TEXTURE_2D_ARRAY with CPU-generated mips (alpha-preserving for cutouts)
@@ -195,15 +220,17 @@ export class Renderer {
 
   _initShadow() {
     const gl = this.gl;
-    if (this.shadowTex) { gl.deleteTexture(this.shadowTex); gl.deleteFramebuffer(this.shadowFBO); }
+    for (const k of ['shadow', 'land']) if (this[k + 'Tex']) { gl.deleteTexture(this[k + 'Tex']); gl.deleteFramebuffer(this[k + 'FBO']); this[k + 'Tex'] = null; }
     const r = this.q.shadowRes;
     this.shadowTex = createDepthTexture(gl, r, r, true, gl.DEPTH_COMPONENT24);
     this.shadowFBO = createFBO(gl, [], this.shadowTex);
+    if (this.q.stillShadows) { this.landTex = createDepthTexture(gl, r, r, false, gl.DEPTH_COMPONENT24); this.landFBO = createFBO(gl, [], this.landTex); }
+    this._shadowAge = 1e9;
   }
 
   resize(force = false) {
     const gl = this.gl;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, this.q.dpr || 2);
     const cw = Math.max(1, Math.floor(this.canvas.clientWidth * dpr));
     const ch = Math.max(1, Math.floor(this.canvas.clientHeight * dpr));
     if (!force && cw === this.canvas.width && ch === this.canvas.height) return;
@@ -217,6 +244,21 @@ export class Renderer {
     [this.hdrTex, this.nrmTex, this.depthTex, this.copyTex, this.copyDepth, this.volTex, this.cloudTex, this.ldrTex].forEach(del);
     [this.mainFBO, this.fwdFBO, this.copyFBO, this.volFBO, this.cloudFBO, this.ldrFBO].forEach(delF);
     if (this.bloomTex) { this.bloomTex.forEach(del); this.bloomFBO.forEach(delF); }
+    if (this.liteTex) { del(this.liteTex); gl.deleteRenderbuffer(this.liteDepth); delF(this.liteFBO); this.liteTex = null; }
+    for (const k of ['hdrTex', 'nrmTex', 'depthTex', 'copyTex', 'copyDepth', 'volTex', 'cloudTex', 'ldrTex', 'mainFBO', 'fwdFBO', 'copyFBO', 'volFBO', 'cloudFBO', 'ldrFBO', 'bloomTex', 'bloomFBO']) this[k] = null;
+    this._volClear = false;
+    if (this.q.lite) { // one colour and one depth buffer is all the light mode needs
+      this.liteTex = createTexture2D(gl, W, H, {});
+      this.liteDepth = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, this.liteDepth);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, W, H);
+      this.liteFBO = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.liteFBO);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.liteTex, 0);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.liteDepth);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return;
+    }
 
     const hdr = { internal: this.hdrFormat, type: this.hdrType };
     this.hdrTex = createTexture2D(gl, W, H, hdr);
@@ -257,6 +299,8 @@ export class Renderer {
     m.opaque = this._uploadBuf(m.opaque, d.opaque, d.opaqueCount);
     m.trans = this._uploadBuf(m.trans, d.trans, d.transCount);
     m.minY = d.minY; m.maxY = d.maxY;
+    m.secO = d.secO; m.secT = d.secT; m.conn = d.conn; m.skyLo = d.skyLo;
+    m.vis = ALL; this.meshRev++;
     gl.bindVertexArray(null);
   }
 
@@ -288,7 +332,84 @@ export class Renderer {
     const m = chunk.mesh;
     if (!m) return;
     for (const o of [m.opaque, m.trans]) if (o) { gl.deleteVertexArray(o.vao); gl.deleteBuffer(o.vbo); }
-    chunk.mesh = null;
+    chunk.mesh = null; this.meshRev++;
+  }
+
+  // ---------- what can be seen ----------
+  // Walks outwards from the camera through see-through blocks, slice by slice, never turning back. Slices it cannot
+  // reach (closed caves, the far side of a mountain's inside) are not drawn. Only redone when the camera enters another
+  // slice or a chunk changes.
+  _findVisible(F) {
+    const cx = Math.floor(F.camPos[0] / 16), cz = Math.floor(F.camPos[2] / 16), cy = Math.floor(F.camPos[1] / 16);
+    const key = cx + ',' + cy + ',' + cz + ',' + this.meshRev + ',' + F.renderDist;
+    if (key === this._visKey) return;
+    this._visKey = key;
+    const R = F.renderDist + 1, D = 2 * R + 1, grid = new Array(D * D).fill(null);
+    for (const c of F.chunks) {
+      if (c.mesh) c.mesh.vis = 0;
+      const x = c.cx - cx + R, z = c.cz - cz + R;
+      if (x >= 0 && z >= 0 && x < D && z < D) grid[z * D + x] = c;
+    }
+    const all = () => { for (const c of F.chunks) if (c.mesh) c.mesh.vis = ALL; };
+    if (cy < 0) return all();
+    // node: column | slice << 12 | side it was entered by << 16 | directions used so far << 20
+    const done = new Uint8Array(D * D * NS), q = [];
+    const DX = [1, -1, 0, 0, 0, 0], DY = [0, 0, 1, -1, 0, 0], DZ = [0, 0, 0, 0, 1, -1], DC = [1, -1, 0, 0, D, -D];
+    if (cy >= NS) { for (let i = 0; i < D * D; i++) q.push(i | (NS - 1) << 12 | 2 << 16 | 8 << 20); } else q.push((R * D + R) | cy << 12 | 7 << 16);
+    for (let h = 0; h < q.length; h++) {
+      const n = q[h], ci = n & 4095, s = (n >> 12) & 15, from = (n >> 16) & 15, used = n >> 20, c = grid[ci], m = c && c.mesh;
+      if (m) m.vis |= 1 << s;
+      const open = from === 7 || !m || !m.conn ? 63 : m.conn[s * 6 + from], x = ci % D, z = (ci / D) | 0;
+      for (let f = 0; f < 6; f++) {
+        if (!(open & (1 << f)) || used & (1 << (f ^ 1))) continue;
+        const ns = s + DY[f], nx = x + DX[f], nz = z + DZ[f];
+        if (ns < 0 || ns >= NS || nx < 0 || nz < 0 || nx >= D || nz >= D) continue;
+        const ni = ci + DC[f], di = ni * NS + ns, bit = 1 << (f ^ 1);
+        if (done[di] & bit) continue;
+        done[di] |= bit;
+        q.push(ni | ns << 12 | (f ^ 1) << 16 | (used | 1 << f) << 20);
+      }
+    }
+    // standing inside a block (or in a chunk that is still loading): show everything rather than nothing
+    if (cy < NS) { const m = grid[R * D + R] && grid[R * D + R].mesh; if (!m || (m.conn && !m.conn.subarray(cy * 6, cy * 6 + 6).some(v => v))) all(); }
+  }
+
+  // fills this.list with the chunks in view, nearest first (near things then hide far ones before they cost anything)
+  _gather(F) {
+    this._findVisible(F);
+    const cam = F.camPos, R = F.renderDist * 16 + 16, list = this.list; list.length = 0;
+    for (const c of F.chunks) {
+      const m = c.mesh;
+      if (!m || !m.vis || !(m.opaque || m.trans)) continue;
+      const ox = c.cx * 16 - cam[0], oz = c.cz * 16 - cam[2];
+      if (ox > R || ox + 16 < -R || oz > R || oz + 16 < -R) continue;
+      const lo = Math.max(m.minY, (31 - Math.clz32(m.vis & -m.vis)) * 16 - 1), hi = Math.min(m.maxY, (32 - Math.clz32(m.vis)) * 16 + 1);
+      if (!aabbInFrustum(this.planes, ox, lo - cam[1], oz, ox + 16, hi - cam[1], oz + 16)) continue;
+      // and trim off the slices above and below the view
+      let v = m.vis;
+      for (let s = 0; s < NS; s++) if (v & (1 << s) && !aabbInFrustum(this.planes, ox, s * 16 - 1 - cam[1], oz, ox + 16, s * 16 + 17 - cam[1], oz + 16)) v &= ~(1 << s);
+      if (!v) continue;
+      m.now = v; m.ox = ox; m.oz = oz; m.d = (ox + 8) ** 2 + (oz + 8) ** 2;
+      list.push(m);
+    }
+    list.sort((a, b) => a.d - b.d);
+  }
+
+  // draws the slices of one mesh whose bits are set, joining neighbours into one call; returns the triangle count
+  _drawSlices(o, sec, mask) {
+    const gl = this.gl;
+    if (!sec) { gl.bindVertexArray(o.vao); gl.drawElements(gl.TRIANGLES, o.count / 4 * 6, gl.UNSIGNED_INT, 0); return o.count / 2; }
+    let bound = false, t = 0;
+    for (let s = 0; s < NS; s++) {
+      if (!(mask & (1 << s))) continue;
+      const a = sec[s];
+      while (s + 1 < NS && (mask & (1 << (s + 1)) || sec[s + 2] === sec[s + 1])) s++;
+      const n = Math.min(sec[s + 1], this.maxQuads) - a;
+      if (n <= 0) continue;
+      if (!bound) { gl.bindVertexArray(o.vao); bound = true; }
+      gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_INT, a * 24); t += n * 2;
+    }
+    return t;
   }
 
   // ---------- frame ----------
@@ -323,9 +444,19 @@ export class Renderer {
     const camFrac = [cam[0] - Math.floor(cam[0] / 1024) * 1024, cam[1], cam[2] - Math.floor(cam[2] / 1024) * 1024];
     this.camFrac = camFrac;
 
-    this._buildShadowMatrix(F);
-
     const L = F.light;
+    const shadowNow = F.shadowsOn && L.lightColor[0] + L.lightColor[1] + L.lightColor[2] > 0.002;
+    const moved = this._shadowCam ? Math.abs(cam[0] - this._shadowCam[0]) + Math.abs(cam[1] - this._shadowCam[1]) + Math.abs(cam[2] - this._shadowCam[2]) : 1e9;
+    const age = ++this._shadowAge, still = this.q.stillShadows, sl = this._shadowSun, ld = L.lightDir;
+    const redraw = !(age < 1e8) || (still
+      ? moved > 1.5 || age > 90 || (age > 8 && (this._shadowRev !== this.meshRev || Math.abs(sl[0] - ld[0]) + Math.abs(sl[1] - ld[1]) > 0.003))
+      : age >= (this.q.shadowEvery || 1) || moved > 3);
+    const mobsToo = shadowNow && (redraw || (still && this.frame % this.q.shadowEvery === 0)); // time to redraw creatures' shadows
+    if (redraw) { this._shadowRev = this.meshRev; this._shadowSun = [ld[0], ld[1]]; }
+    if (redraw) { this._buildShadowMatrix(F); this._shadowCam = [cam[0], cam[1], cam[2]]; this._shadowBase = this.shadowMat.slice(); this._shadowAge = 0; }
+    else mat4.translate(this.shadowMat, this._shadowBase, cam[0] - this._shadowCam[0], cam[1] - this._shadowCam[1], cam[2] - this._shadowCam[2]);
+    this._gather(F);
+
     const fogDensity = F.fogDensity;
     // ---- common uniforms set per program ----
     const setCommon = (p) => {
@@ -356,16 +487,16 @@ export class Renderer {
       if (u.u_shadowTexel) gl.uniform1f(u.u_shadowTexel, this.shadowTexel);
       if (u.u_shadowsOn) gl.uniform1f(u.u_shadowsOn, F.shadowsOn ? 1 : 0);
       if (u.u_debug) gl.uniform1i(u.u_debug, this.debugMode | 0);
+      this.setTone(p);
     };
     this.setCommon = setCommon;
 
     // ---- shadow pass ----
-    this.stats.shadowDrawn = 0;
-    if (F.shadowsOn && L.lightColor[0] + L.lightColor[1] + L.lightColor[2] > 0.002) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFBO);
+    if (mobsToo) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, still ? this.landFBO : this.shadowFBO);
       gl.viewport(0, 0, this.q.shadowRes, this.q.shadowRes);
       gl.depthMask(true);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
+      if (redraw) gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       gl.disable(gl.CULL_FACE);
@@ -380,29 +511,38 @@ export class Renderer {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.albedoArray);
       gl.uniform1i(p.u.u_albedo, 0);
       const sd = this.q.shadowDist + 24;
-      for (const c of F.chunks) {
+      if (redraw) this.stats.shadowDrawn = 0;
+      if (redraw) for (const c of F.chunks) {
         const m = c.mesh;
         if (!m || !m.opaque) continue;
         const ox = c.cx * 16 - cam[0], oz = c.cz * 16 - cam[2];
         if (ox > sd || ox + 16 < -sd || oz > sd || oz + 16 < -sd) continue;
         if (!aabbInFrustum(this.shadowPlanes, ox, m.minY - cam[1], oz, ox + 16, m.maxY - cam[1], oz + 16)) continue;
         gl.uniform3f(p.u.u_chunkOff, ox, -cam[1], oz);
-        gl.bindVertexArray(m.opaque.vao);
-        gl.drawElements(gl.TRIANGLES, m.opaque.count / 4 * 6, gl.UNSIGNED_INT, 0);
+        this._drawSlices(m.opaque, m.secO, ALL & ~((1 << (m.skyLo | 0)) - 1)); // only what daylight can reach
         this.stats.shadowDrawn++;
+      }
+      if (still) {
+        const r = this.q.shadowRes;
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.landFBO); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.shadowFBO);
+        gl.blitFramebuffer(0, 0, r, r, 0, 0, r, r, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFBO);
       }
       for (const h of this.shadowHooks) h(gl, this, F);
       gl.disable(gl.POLYGON_OFFSET_FILL);
     }
 
-    // ---- sky LUT ----
+    // ---- sky LUT ---- (the sky changes slowly, so it is repainted every few frames)
+    const ss = this._skySun, sd = F.sunDir, turned = !ss || Math.abs(ss[0] - sd[0]) + Math.abs(ss[1] - sd[1]) > 0.004 || Math.abs(ss[2] - F.overcast) + Math.abs(ss[3] - F.skyDarken) > 0.01;
+    const skyNow = ++this._skyAge >= (this.q.skyEvery || 1) || !(this._skyAge < 1e8) || F.flash > 0 || turned;
+    if (skyNow) { this._skyAge = 0; this._skySun = [sd[0], sd[1], F.overcast, F.skyDarken]; }
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
     gl.depthMask(false);
     gl.bindVertexArray(this.emptyVAO);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.skyLUTFBO);
-    gl.viewport(0, 0, 192, 108);
-    {
+    if (skyNow) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.skyLUTFBO);
+      gl.viewport(0, 0, 192, 108);
       const p = this.pSkyLUT; gl.useProgram(p.program);
       gl.uniform3fv(p.u.u_sunDir, F.sunDir);
       gl.uniform3fv(p.u.u_moonDir, F.moonDir);
@@ -412,10 +552,11 @@ export class Renderer {
       gl.uniform1f(p.u.u_withSunGlow, 1);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
+    if (this.q.lite) { this._renderLite(F, setCommon); return; }
     // ---- env (reflections) ----
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.envFBO);
-    gl.viewport(0, 0, 256, 128);
-    {
+    if (skyNow) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.envFBO);
+      gl.viewport(0, 0, 256, 128);
       const p = this.pEnv; gl.useProgram(p.program);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.skyLUT); gl.uniform1i(p.u.u_skyLUT, 0);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_3D, this.noise3D); gl.uniform1i(p.u.u_noise3D, 1);
@@ -491,17 +632,10 @@ export class Renderer {
       setCommon(p);
       this._bindLitTextures(p);
       let drawn = 0, tris = 0;
-      const R = F.renderDist * 16 + 16;
-      for (const c of F.chunks) {
-        const m = c.mesh;
-        if (!m || !m.opaque) continue;
-        const ox = c.cx * 16 - cam[0], oz = c.cz * 16 - cam[2];
-        if (ox > R || ox + 16 < -R || oz > R || oz + 16 < -R) continue;
-        if (!aabbInFrustum(this.planes, ox, m.minY - cam[1], oz, ox + 16, m.maxY - cam[1], oz + 16)) continue;
-        gl.uniform3f(p.u.u_chunkOff, ox, -cam[1], oz);
-        gl.bindVertexArray(m.opaque.vao);
-        gl.drawElements(gl.TRIANGLES, m.opaque.count / 4 * 6, gl.UNSIGNED_INT, 0);
-        drawn++; tris += m.opaque.count / 2;
+      for (const m of this.list) {
+        if (!m.opaque) continue;
+        gl.uniform3f(p.u.u_chunkOff, m.ox, -cam[1], m.oz);
+        tris += this._drawSlices(m.opaque, m.secO, m.now); drawn++;
       }
       this.stats.drawn = drawn; this.stats.tris = tris;
     }
@@ -557,21 +691,10 @@ export class Renderer {
       gl.uniform1f(u.u_near, this.near); gl.uniform1f(u.u_far, this.far);
       gl.uniform1f(u.u_ssrOn, F.ssrOn && this.q.ssr ? 1 : 0);
       gl.uniform1f(u.u_rain, F.rain);
-      const R = F.renderDist * 16 + 16;
-      const list = [];
-      for (const c of F.chunks) {
-        const m = c.mesh;
-        if (!m || !m.trans) continue;
-        const ox = c.cx * 16 - cam[0], oz = c.cz * 16 - cam[2];
-        if (ox > R || ox + 16 < -R || oz > R || oz + 16 < -R) continue;
-        if (!aabbInFrustum(this.planes, ox, m.minY - cam[1], oz, ox + 16, m.maxY - cam[1], oz + 16)) continue;
-        list.push([(ox + 8) ** 2 + (oz + 8) ** 2, c, ox, oz]);
-      }
-      list.sort((a, b) => a[0] - b[0]); // front to back for early-z
-      for (const [, c, ox, oz] of list) {
-        gl.uniform3f(u.u_chunkOff, ox, -cam[1], oz);
-        gl.bindVertexArray(c.mesh.trans.vao);
-        gl.drawElements(gl.TRIANGLES, c.mesh.trans.count / 4 * 6, gl.UNSIGNED_INT, 0);
+      for (const m of this.list) { // front to back for early-z
+        if (!m.trans) continue;
+        gl.uniform3f(u.u_chunkOff, m.ox, -cam[1], m.oz);
+        this._drawSlices(m.trans, m.secT, m.now);
       }
     }
     gl.bindVertexArray(null);
@@ -607,10 +730,11 @@ export class Renderer {
       gl.uniform2f(p.u.u_jitter, (this.frame % 32) * 3.17, 0);
       gl.bindVertexArray(this.emptyVAO);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-    } else {
+      this._volClear = false;
+    } else if (!this._volClear) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.volFBO);
       gl.viewport(0, 0, this.volTex.width, this.volTex.height);
-      gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); this._volClear = true;
     }
 
     // ---- bloom ----
@@ -707,6 +831,87 @@ export class Renderer {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     gl.bindVertexArray(null);
+  }
+
+  // ---------- the light mode ----------
+  // brightness for the light mode's shaders: the full mode measures its own picture, this one works it out from the light
+  // where the player stands
+  _tone(F) {
+    const L = F.light, lum = (c) => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722, sky = F.skyHere ?? 1, blk = F.blockHere ?? 0;
+    const out = lum(L.lightColor) * (0.55 + 0.45 * Math.max(0, L.lightDir[1])) * 0.105 + lum(L.ambUp) * 0.2;
+    const avg = out * Math.max(0.12, sky * sky) + blk * blk * 0.16 + 0.003;
+    const want = Math.max(0.35, Math.min(F.maxExposure || 9, 0.16 * (F.exposureBias || 1) / avg));
+    this.expo = this.expo ? this.expo + (want - this.expo) * (1 - Math.exp(-(F.dt || 0) * (want > this.expo ? 1.2 : 2.2))) : want;
+    const g = F.grade || ONE3;
+    this.tone = [this.expo * g[0], this.expo * g[1], this.expo * g[2]]; this.sat = F.saturation ?? 1.08;
+    const u = F.underwater ? F.underwaterColor || [0.02, 0.08, 0.12] : null;
+    this.murk = F.inLava ? [4, 1.2, 0.2, 1.6] : u ? [u[0] * (0.25 + out * 3), u[1] * (0.25 + out * 3), u[2] * (0.25 + out * 3), 0.075] : [0, 0, 0, 0];
+  }
+  setTone(p) {
+    const gl = this.gl, u = p.u;
+    if (u.u_tone) { gl.uniform3fv(u.u_tone, this.tone || ONE3); gl.uniform1f(u.u_sat, this.sat ?? 1); }
+    if (u.u_murk) gl.uniform4fv(u.u_murk, this.murk);
+  }
+
+  _renderLite(F, setCommon) {
+    const gl = this.gl, cam = F.camPos, L = F.light, cw = this.canvas.width, ch = this.canvas.height;
+    this._tone(F);
+    const W = Math.max(1, Math.round(this.W * this.dyn)), H = Math.max(1, Math.round(this.H * this.dyn));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.liteFBO);
+    gl.viewport(0, 0, W, H);
+    gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+    gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
+    let p = this.pChunkL, drawn = 0, tris = 0;
+    setCommon(p); this._bindLitTextures(p);
+    for (const m of this.list) {
+      if (!m.opaque) continue;
+      gl.uniform3f(p.u.u_chunkOff, m.ox, -cam[1], m.oz);
+      tris += this._drawSlices(m.opaque, m.secO, m.now); drawn++;
+    }
+    this.stats.drawn = drawn; this.stats.tris = tris;
+    for (const h of this.opaqueHooks) h(gl, this, F);
+    // sky, only where the world left a gap
+    gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    p = this.pSkyL; setCommon(p);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.skyLUT); gl.uniform1i(p.u.u_skyLUT, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_3D, this.noise3D); gl.uniform1i(p.u.u_noise3D, 1);
+    gl.uniformMatrix4fv(p.u.u_invViewProj, false, this.invViewProj);
+    gl.uniform3fv(p.u.u_camPos, cam);
+    gl.uniform3fv(p.u.u_moonDir, F.moonDir); gl.uniform3fv(p.u.u_sunDisk, L.sunDisk); gl.uniform3fv(p.u.u_moonColor, L.moonDisk);
+    gl.uniform1f(p.u.u_starVis, L.starVis); gl.uniform1f(p.u.u_coverage, F.cloudsOn ? F.cloudCoverage : 0);
+    gl.bindVertexArray(this.emptyVAO);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // water, ice and glass, blended over the rest
+    if (this.list.some(m => m.trans)) {
+      p = this.pWaterL; setCommon(p);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.albedoArray); gl.uniform1i(p.u.u_albedo, 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.waterNormal); gl.uniform1i(p.u.u_waterNormal, 1);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.skyLUT); gl.uniform1i(p.u.u_skyLUT, 3);
+      gl.uniform1f(p.u.u_rain, F.rain);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(true);
+      for (const m of this.list) {
+        if (!m.trans) continue;
+        gl.uniform3f(p.u.u_chunkOff, m.ox, -cam[1], m.oz);
+        this._drawSlices(m.trans, m.secT, m.now);
+      }
+      gl.disable(gl.BLEND);
+    }
+    gl.bindVertexArray(null);
+    gl.depthMask(true); gl.enable(gl.CULL_FACE);
+    for (const h of this.overlays) h(gl, this, F);
+    // corners and hurt flash
+    gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    p = this.pTintL; gl.useProgram(p.program);
+    gl.uniform4f(p.u.u_tint, 0.6, 0, 0, Math.min(1, F.hurt || 0) * 0.7); gl.uniform1f(p.u.u_vignette, (F.vignette ?? 0.5) * 0.8);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindVertexArray(this.emptyVAO); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.BLEND); gl.bindVertexArray(null); gl.depthMask(true);
+    // stretch onto the screen
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.liteFBO); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+    gl.blitFramebuffer(0, 0, W, H, 0, 0, cw, ch, gl.COLOR_BUFFER_BIT, W === cw && H === ch ? gl.NEAREST : gl.LINEAR);
+    gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
   _bindLitTextures(p) {

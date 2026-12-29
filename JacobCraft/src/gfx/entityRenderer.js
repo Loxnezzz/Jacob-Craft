@@ -1,5 +1,6 @@
 // Renders entities (instanced box models with procedural pixel textures), 3D item models, particles and the held item.
 import { createProgram } from './gl.js';
+import { lite } from './lite.js';
 import { HEADER, COMMON } from './shaders.js';
 import { mat4 } from '../core/math.js';
 import { ITEMS } from '../game/items.js';
@@ -42,7 +43,11 @@ void main() {
   // soften every edge: the flat faces shrink by the bevel and extra strips join them up
   int bp = int(i_col.a + 0.5);
   vec3 sz = max(i_size.xyz, vec3(1e-3));
+  #ifdef LITE
+  float bev = 0.0;
+#else
   float bev = u_shadowPass > 0.5 || bp == 18 || bp == 21 ? 0.0 : min(min(sz.x, min(sz.y, sz.z)) * 0.24, bp == 16 || bp == 17 || bp == 19 ? 0.75 : 0.45);
+#endif
   vec3 lpos = a_pos + a_off * bev / sz;
   vec4 wp = M * vec4(lpos, 1.0);
   v_local = lpos;
@@ -452,9 +457,7 @@ export class EntityRenderer {
   constructor(renderer, iconFactory) {
     this.r = renderer;
     const gl = this.gl = renderer.gl;
-    this.pBox = createProgram(gl, BOX_VS, BOX_FS, 'box');
-    this.pItem = createProgram(gl, ITEM_VS, ITEM_FS, 'item');
-    this.pPart = createProgram(gl, PART_VS, PART_FS, 'particle');
+    this.prog = {};
     this.icons = iconFactory;
     // cube
     const cube = cubeGeometry();
@@ -576,9 +579,15 @@ export class EntityRenderer {
     gl.bindVertexArray(this.boxVAO);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.instData, 0, this.instCount * 32);
-    gl.drawElementsInstanced(gl.TRIANGLES, shadowPass ? 36 : this.boxIdx, gl.UNSIGNED_SHORT, 0, this.instCount);
+    gl.drawElementsInstanced(gl.TRIANGLES, shadowPass || r.lite ? 36 : this.boxIdx, gl.UNSIGNED_SHORT, 0, this.instCount);
     gl.bindVertexArray(null);
   }
+
+  // shaders are built the first time they are needed, in the version the chosen graphics level uses
+  _p(name, vs, fs) { const L = this.r.lite, k = name + (L ? '+' : ''); return this.prog[k] || (this.prog[k] = createProgram(this.gl, L ? lite(vs) : vs, L ? lite(fs) : fs, k)); }
+  get pBox() { return this._p('box', BOX_VS, BOX_FS); }
+  get pItem() { return this._p('item', ITEM_VS, ITEM_FS); }
+  get pPart() { return this._p('particle', PART_VS, PART_FS); }
 
   // ---------------- item models ----------------
   itemMesh(id) {

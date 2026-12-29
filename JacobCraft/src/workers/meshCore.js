@@ -11,7 +11,7 @@ export function createMeshHandler(post) {
       post({ key: m.key, ver: m.ver, error: String(err && err.stack || err) });
       return;
     }
-    post({ key: m.key, ver: m.ver, opaque: r.opaque, opaqueCount: r.opaqueCount, trans: r.trans, transCount: r.transCount, minY: r.minY, maxY: r.maxY },
+    post({ key: m.key, ver: m.ver, opaque: r.opaque, opaqueCount: r.opaqueCount, trans: r.trans, transCount: r.transCount, secO: r.secO, secT: r.secT, conn: r.conn, skyLo: r.skyLo, minY: r.minY, maxY: r.maxY },
       [r.opaque, r.trans]);
   };
 }

@@ -313,7 +313,9 @@ export function meshChunk(pb, pm, pl, ptint) {
     }
   }
 
+  const NS = HEIGHT >> 4, secO = new Uint32Array(NS + 1), secT = new Uint32Array(NS + 1); // first quad of every slice
   for (let y = 0; y < HEIGHT; y++) {
+    if (!(y & 15)) { secO[y >> 4] = opq.n >> 2; secT[y >> 4] = trn.n >> 2; }
     for (let z = 0; z < 16; z++) {
       for (let x = 0; x < 16; x++) {
         const i = P(x, y, z);
@@ -608,11 +610,52 @@ export function meshChunk(pb, pm, pl, ptint) {
   }
 
   void cur;
+  secO[NS] = opq.n >> 2; secT[NS] = trn.n >> 2;
   return {
     opaque: opq.result(), opaqueCount: opq.n,
     trans: trn.result(), transCount: trn.n,
+    secO, secT, conn: sectionLinks(pb), skyLo: lowestSky(pl),
     minY: minY > maxY ? 0 : minY, maxY: minY > maxY ? 0 : maxY + 1,
   };
+}
+
+// For every 16-high slice: from each of its six sides, which sides can be reached through see-through blocks
+// (one 6-bit mask per side). The renderer uses it to skip caves nobody can see into.
+const seen = new Uint8Array(4096), stack = new Int16Array(4096);
+function sectionLinks(pb) {
+  const NS = HEIGHT >> 4, out = new Uint8Array(NS * 6);
+  for (let s = 0; s < NS; s++) {
+    let solid = 0;
+    for (let y = 0; y < 16; y++) for (let z = 0; z < 16; z++) {
+      const row = ((s << 4) + y) * PA + (z + 1) * PW + 1, o = (y << 8) | (z << 4);
+      for (let x = 0; x < 16; x++) solid += seen[o | x] = IS_OPAQUE[pb[row + x]] ? 1 : 0;
+    }
+    if (solid < 256) { out.fill(63, s * 6, s * 6 + 6); continue; } // too few to wall anything off
+    if (solid === 4096) continue;
+    for (let i = 0; i < 4096; i++) {
+      if (seen[i]) continue;
+      const bx = i & 15, bz = (i >> 4) & 15, by = i >> 8;
+      if (bx && bx < 15 && bz && bz < 15 && by && by < 15) continue;
+      let n = 0, sides = 0;
+      stack[n++] = i; seen[i] = 1;
+      while (n) {
+        const k = stack[--n], x = k & 15, z = (k >> 4) & 15, y = k >> 8;
+        if (x === 15) sides |= 1; else if (!seen[k + 1]) { seen[k + 1] = 1; stack[n++] = k + 1; }
+        if (x === 0) sides |= 2; else if (!seen[k - 1]) { seen[k - 1] = 1; stack[n++] = k - 1; }
+        if (y === 15) sides |= 4; else if (!seen[k + 256]) { seen[k + 256] = 1; stack[n++] = k + 256; }
+        if (y === 0) sides |= 8; else if (!seen[k - 256]) { seen[k - 256] = 1; stack[n++] = k - 256; }
+        if (z === 15) sides |= 16; else if (!seen[k + 16]) { seen[k + 16] = 1; stack[n++] = k + 16; }
+        if (z === 0) sides |= 32; else if (!seen[k - 16]) { seen[k - 16] = 1; stack[n++] = k - 16; }
+      }
+      for (let f = 0; f < 6; f++) if (sides & (1 << f)) out[s * 6 + f] |= sides;
+    }
+  }
+  return out;
+}
+// lowest slice that any daylight reaches (nothing below it can cast a shadow that matters)
+function lowestSky(pl) {
+  for (let y = 0; y < HEIGHT; y++) for (let z = 1; z <= 16; z++) for (let i = y * PA + z * PW + 1, e = i + 16; i < e; i++) if (pl[i] >> 4) return y >> 4;
+  return (HEIGHT >> 4) - 1;
 }
 
 // Build the padded arrays from a 3x3 neighbourhood of chunk data (main thread helper).

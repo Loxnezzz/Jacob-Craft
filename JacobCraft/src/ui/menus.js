@@ -229,7 +229,8 @@ export class Menus {
     };
     const pct = (v) => Math.round(v * 100) + '%';
     if (tab === 'video') {
-      choice('Graphics', 'quality', [['low', 'Fast'], ['medium', 'Fancy'], ['high', 'Shaders'], ['ultra', 'Ultra RTX']]);
+      choice('Graphics', 'quality', [['lite', 'Chromebook'], ['low', 'Fast'], ['medium', 'Fancy'], ['high', 'Shaders'], ['ultra', 'Ultra RTX']]);
+      toggle('Auto Smooth', 'autoPerf');
       choice('Display', 'displayMode', [['windowed', 'Windowed'], ['borderless', 'Borderless Fullscreen'], ['fullscreen', 'Fullscreen']]);
       range('Render Distance', 'renderDistance', 4, 16, 1, (v) => v + ' chunks');
       range('Field of View', 'fov', 50, 110, 1);
