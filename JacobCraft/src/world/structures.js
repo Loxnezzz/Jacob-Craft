@@ -6,8 +6,10 @@ import { SEA, HEIGHT } from './constants.js';
 import { RNG, hash2 } from '../core/noise.js';
 
 const REGION = 384;
-const regionCache = new Map();
-const planCache = new Map();
+// Plans are cached per generator: two worlds open in the same page (the title screen's and the player's) must never share them.
+const caches = new WeakMap();
+const cacheOf = (gen) => { let c = caches.get(gen); if (!c) caches.set(gen, c = { regions: new Map(), plans: new Map() }); return c; };
+const touching = (a, b, pad = 0) => !(a[2] + pad < b[0] || a[0] - pad > b[2] || a[3] + pad < b[1] || a[1] - pad > b[3]);
 
 // ---------------------------------------------------------------- builder with rotation
 // local: x right, z into the building, front (door) at z = 0 facing -z.  rot rotates facing by +rot.
@@ -81,6 +83,7 @@ const JOB_BLOCK = { farmer: B.hay_bale, blacksmith: B.anvil, fisher: B.barrel, m
 
 // ---------------------------------------------------------------- region planning
 function regionStructures(gen, rx, rz) {
+  const regionCache = cacheOf(gen).regions;
   const key = rx + ',' + rz;
   let list = regionCache.get(key);
   if (list) return list;
@@ -180,6 +183,12 @@ function regionStructures(gen, rx, rz) {
       if ((o.biome === BIOME.MOUNTAINS || o.biome === BIOME.SNOWY_PEAKS || o.biome === BIOME.VOLCANIC) && o.height > SEA + 50) { list.push({ type: 'dragon_roost', x, z, y: T.surfaceY(x, z, o), seed: r.nextInt(), bbox: [x - 10, z - 10, x + 10, z + 10] }); break; }
     }
   }
+  // Nothing may be built on top of a village: small extras give way, and houses keep clear of the big landmarks.
+  const village = list.find(s => s.type === 'village');
+  if (village) {
+    list = list.filter(s => !(['ruin', 'ancient_ruin', 'wizard_tower'].includes(s.type) && touching(s.bbox, village.bbox)));
+    village.avoid = list.filter(s => s !== village && s.type !== 'mineshaft' && touching(s.bbox, village.bbox)).map(s => s.bbox);
+  }
   regionCache.set(key, list);
   if (regionCache.size > 64) regionCache.delete(regionCache.keys().next().value);
   return list;
@@ -221,6 +230,7 @@ const NAME_B = ['wen', 'ric', 'a', 'den', 'iel', 'ora', 'tho', 'ka', 'mund', 'et
 export function villagerName(r) { return r.pick(NAME_A) + r.pick(NAME_B); }
 
 function villagePlan(gen, s) {
+  const planCache = cacheOf(gen).plans;
   const key = s.x + ',' + s.z;
   let plan = planCache.get(key);
   if (plan) return plan;
@@ -269,7 +279,7 @@ function villagePlan(gen, s) {
           switch (rot) { case 0: return [ox + lx, oz + lz]; case 1: return [ox - lz, oz + lx]; case 2: return [ox - lx, oz - lz]; default: return [ox + lz, oz - lx]; }
         });
         const bb = [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1])), Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))];
-        if (overl(bb)) continue;
+        if (overl(bb) || (s.avoid && s.avoid.some(a => touching(bb, a, 2)))) continue;
         // terrain check
         const hc = hAt(Math.round((bb[0] + bb[2]) / 2), Math.round((bb[1] + bb[3]) / 2));
         if (hc < SEA) continue;
@@ -345,9 +355,12 @@ function buildHouse(gen, ctx, p, style, out, plan, pieceIndex) {
   sb.set(dx + 1, 2, -1, B.torch, 1 + 2);
   // roof
   if (style.flat) {
+    // stepped adobe roof: a wide ledge, a solid tier on top of it and a raised cap, so it reads as a roof from every side
     sb.fill(-1, H, -1, w, H, d, style.wall);
-    for (let x = -1; x <= w; x++) { sb.set(x, H + 1, -1, style.slab); sb.set(x, H + 1, d, style.slab); }
-    for (let z = 0; z < d; z++) { sb.set(-1, H + 1, z, style.slab); sb.set(w, H + 1, z, style.slab); }
+    sb.fill(0, H + 1, 0, w - 1, H + 1, d - 1, style.wall);
+    sb.fill(1, H + 2, 1, w - 2, H + 2, d - 2, style.slab);
+    for (const [x, z] of [[-1, -1], [w, -1], [-1, d], [w, d]]) sb.set(x, H + 1, z, style.slab);
+    for (const [x, z] of [[0, 0], [w - 1, 0], [0, d - 1], [w - 1, d - 1]]) { sb.set(x, H + 1, z, style.frame); sb.set(x, H + 2, z, style.slab); }
   } else {
     const half = Math.ceil(w / 2);
     for (let i = 0; i <= half; i++) {

@@ -716,12 +716,8 @@ for (const w in WOOD) {
   G[w + '_leaves'] = (img) => leavesPattern(img, d.leaves, { needles: w === 'pine', density: w === 'pine' ? 0.4 : w === 'willow' ? 0.4 : 0.34 });
 }
 G.snowy_pine_leaves = (img) => {
-  leavesPattern(img, ['#24402c', '#2c4c34', '#35583c', '#3f6445', '#4a704f'], { needles: true, density: 0.38, tinted: false });
-  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) {
-    if (img.alpha(x, y) > 0 && fbm(x, y, 4, 2, img.seed + 50) > 0.52) {
-      img.set(x, y, pal(['#dfe8f2', '#eef3f9', '#ffffff'], ihash(x, y, 4))); img.H(x, y, 0.9);
-    }
-  }
+  // branches completely buried in snow: soft white clumps with blue shade between them and only a few gaps
+  leavesPattern(img, ['#b4c6dc', '#ccdaea', '#e0e9f3', '#f0f5fa', '#ffffff'], { density: 0.2, tinted: false });
 };
 G.stripped_oak_log = (img) => {
   for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) {
