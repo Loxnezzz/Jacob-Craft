@@ -110,9 +110,9 @@ ANIMS.reefmaw = (m, P, t) => {
   const step = (n, ph) => set(m, P, n, Math.sin(a + ph) * 0.34 * w, 0, 0, 0, Math.max(0, Math.cos(a + ph)) * 9 * w);
   step('legFL', 0); step('legBR', 0.5); step('legFR', Math.PI); step('legBL', Math.PI + 0.5);
   const slam = m.slamPose || 0, rear = m.rearing || 0, jaw = m.jawOpen || 0, brace = m.brace || 0;
-  set(m, P, 'body', -rear * 0.2 + brace * 0.06, 0, Math.sin(a) * 0.035 * w, 0, Math.abs(Math.sin(a)) * 3 * w + Math.sin(t * 0.9) * 0.8 + rear * 8);
-  set(m, P, 'head', m.headPitch * 0.35 - rear * 0.12 + Math.sin(t * 0.8) * 0.03, m.headYaw * 0.5);
-  set(m, P, 'jaw', jaw * 0.55 + Math.max(0, Math.sin(t * 0.7)) * 0.06);
+  set(m, P, 'body', rear * 0.2 + brace * 0.06, 0, Math.sin(a) * 0.035 * w, 0, Math.abs(Math.sin(a)) * 3 * w + Math.sin(t * 0.9) * 0.8 + rear * 8);
+  set(m, P, 'head', -m.headPitch * 0.35 - rear * 0.12 + Math.sin(t * 0.8) * 0.03, m.headYaw * 0.5);
+  set(m, P, 'jaw', -jaw * 0.55 - Math.max(0, Math.sin(t * 0.7)) * 0.06);
   for (const [s, k] of [['L', -1], ['R', 1]]) {
     const up = m.slamArm === s || m.slamArm === 'B' ? slam : 0;
     set(m, P, 'arm' + s, up * 1.25 + Math.sin(t * 0.8 + k) * 0.05 - Math.sin(a) * 0.12 * w * k, 0, 0);

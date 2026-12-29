@@ -734,6 +734,7 @@ export class Mob extends Entity {
     const light = [(l >> 4) / 15, (l & 15) / 15, Math.max(0, this.hurtT) * 2, this.def.glow || 0];
     if (this.fireT > 0) light[1] = Math.max(light[1], 0.9);
     const mats = this._mats || (this._mats = m.parts.map(() => mat4.create()));
+    const shut = this.sleeping || this.deathT >= 0;
     for (let i = 0; i < m.parts.length; i++) {
       const part = m.parts[i];
       const pose = P[i];
@@ -748,11 +749,13 @@ export class Mob extends Entity {
       if (part.sleepOnly && !(this.sleeping || this.blink || this.deathT >= 0)) continue;
       for (let k = 0; k < part.boxes.length; k++) {
         const b = part.boxes[k];
+        if (this.sleeping ? b.awake : b.asleep) continue; // hats and tools are put away for the night
         TMP.set(M);
         mat4.translate(TMP, TMP, pv[0] + b.o[0], pv[1] + b.o[1], pv[2] + b.o[2]);
         mat4.scale(TMP, TMP, b.s[0], b.s[1], b.s[2]);
         const lt = b.p === PAT.glow ? [light[0], light[1], light[2], 2.5] : light;
-        er.pushBox(TMP, b.c, b.p, b.c2, b.pa, b.s[0], b.s[1], b.s[2], (this.mid * 7 + i * 3 + k) % 97, lt);
+        if (b.p === PAT.eye) er.pushBox(TMP, b.c, b.p, b.c2, shut ? b.pa + Math.sign(b.pa) * 10 : b.pa, b.s[0], b.s[1], b.s[2], (this.mid || 0) % 97, lt); // same seed for both eyes, so they blink together
+        else er.pushBox(TMP, b.c, b.p, b.c2, b.pa, b.s[0], b.s[1], b.s[2], (this.mid * 7 + i * 3 + k) % 97, lt);
       }
     }
     // saddle

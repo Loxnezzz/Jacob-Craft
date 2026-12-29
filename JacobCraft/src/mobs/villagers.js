@@ -29,11 +29,12 @@ const OUTFIT = {
 const EYES = ['#3a5a8a', '#4a6a2a', '#5a3a22', '#2a2a2a', '#6a5a2a', '#4a7a8a'];
 const LIP = ['#8a4a44', '#9a5248', '#7a3e3a', '#a85a50'];
 const HAT = {
-  straw: [box([-6, 7.6, -6], [12, 0.8, 12], '#e0c070', PAT.cloth, '#c8a850', 1), box([-3.8, 8.3, -3.8], [7.6, 2.6, 7.6], '#e0c070', PAT.cloth, '#c8a850', 1), box([-3.9, 8.4, -3.9], [7.8, 0.9, 7.8], '#a83a2a', PAT.flat)],
+  straw: [box([-6, 7.7, -6], [12, 0.7, 12], '#e0c070', PAT.cloth, '#c8a850', 2), box([-6.3, 8, -6.3], [12.6, 0.7, 12.6], '#d0b05e', PAT.cloth, '#b89a48', 2), box([-3.8, 8.4, -3.8], [7.6, 2.2, 7.6], '#e0c070', PAT.cloth, '#c8a850', 2), box([-3.1, 10.4, -3.1], [6.2, 0.8, 6.2], '#e0c070', PAT.cloth, '#c8a850', 2), box([-4, 8.6, -4], [8, 1, 8], '#a83a2a', PAT.cloth, '#8a2c20')],
   souwester: [box([-5, 7.2, -5.6], [10, 0.9, 11.6], '#e8c020', PAT.noise), box([-4.2, 7.9, -4.2], [8.4, 2.6, 8.4], '#e8c020', PAT.noise)],
   cap: [box([-4.4, 7.2, -4.4], [8.8, 2.4, 8.8], '#7a2a4a', PAT.cloth), box([-4.4, 7.2, -6], [8.8, 0.7, 1.8], '#5a1a34', PAT.flat), box([2.6, 9, 0.6], [0.7, 3.6, 2], '#f0ece0', PAT.feathers)],
   hardhat: [box([-4.6, 6.8, -4.6], [9.2, 3, 9.2], '#e8c020', PAT.metal), box([-4.6, 6.8, -6.2], [9.2, 0.8, 1.7], '#d8b018', PAT.metal), box([-0.6, 9.7, -4.7], [1.2, 0.4, 9.4], '#c8a010', PAT.flat)],
-  hood: [box([-4.7, 7.8, -4.7], [9.4, 1.3, 9.4], '#3e5a24', PAT.cloth), box([-4.7, -0.5, -4.3], [0.7, 8.4, 8.9], '#3e5a24', PAT.cloth), box([4, -0.5, -4.3], [0.7, 8.4, 8.9], '#3e5a24', PAT.cloth), box([-4.7, -0.5, 3.6], [9.4, 8.4, 1.1], '#3e5a24', PAT.cloth), box([-1.5, 2, 4.4], [3, 4, 1.6], '#3e5a24', PAT.cloth)],
+  hood: [box([-5, 7.6, -4.9], [10, 1.6, 10], '#3e5a24', PAT.cloth, '#2c421a'), box([-3.6, 8.9, -3.4], [7.2, 0.8, 7.6], '#3e5a24', PAT.cloth, '#2c421a'), box([-5, -0.6, -4.5], [0.9, 8.6, 9.3], '#3e5a24', PAT.cloth, '#2c421a'), box([4.1, -0.6, -4.5], [0.9, 8.6, 9.3], '#3e5a24', PAT.cloth, '#2c421a'),
+    box([-5, -0.6, 4], [10, 8.6, 1.2], '#3e5a24', PAT.cloth, '#2c421a'), box([-1.8, 2.6, 5], [3.6, 4.4, 1.5], '#3e5a24', PAT.cloth, '#2c421a'), box([-1, 1.2, 5.8], [2, 2.4, 1.6], '#3e5a24', PAT.cloth, '#2c421a'), box([-5.1, 6.9, -5.1], [10.2, 0.9, 0.7], '#6a4a2a', PAT.leather, '#4a3218')],
   kerchief: [box([-4.4, 6.2, -4.4], [8.8, 2.4, 8.8], '#f0ece4', PAT.cloth), box([-1, 4.5, 3.9], [2, 2, 1], '#f0ece4', PAT.cloth)],
   headband: [box([-4.2, 5.4, -4.25], [8.4, 1.1, 8.5], '#7a2a1a', PAT.cloth)],
   pointy: (c, c2) => [box([-6, 7.4, -6], [12, 0.8, 12], c, PAT.cloth), box([-4, 8.2, -4], [8, 3.4, 8], c, PAT.cloth, c2, 3), box([-3, 11.6, -2.6], [6, 3, 6], c, PAT.cloth), box([-2, 14.6, -1.4], [4, 3, 4], c, PAT.cloth), box([-1, 17.6, -0.2], [2, 2.6, 2], c, PAT.cloth),
@@ -74,7 +75,7 @@ function villagerLook(job, r, gender, kind) {
     case 'fisher': Object.assign(o, { shirt: '#3a6a8a', shirt2: '#e8e8e0', stripe: 3, pants: '#4a4a3a', boots: '#2a3a2a', hat: HAT.souwester, handR: PROPS.rod, scarf: '#c84030' }); break;
     case 'merchant': Object.assign(o, { shirt: '#7a2a4a', shirt2: '#e0b040', vest: '#e0b040', pants: '#3a2a3a', belt: '#4a3020', pouch: '#e0b040', hat: HAT.cap, back: BACKS.pack, cuff: '#e0b040' }); break;
     case 'builder': Object.assign(o, { shirt: '#c86a2a', pants: '#4a5a6a', belt: '#5a4a3a', pouch: '#6a5a4a', rolled: true, hat: HAT.hardhat, handR: PROPS.plank }); break;
-    case 'hunter': Object.assign(o, { shirt: '#4a5a2a', vest: '#6a4a2a', pants: '#5a4a2a', belt: '#3a2a1a', hat: HAT.hood, back: BACKS.quiver, cape: '#3e5a24' }); break;
+    case 'hunter': Object.assign(o, { shirt: '#4a5a2a', vest: '#6a4a2a', pants: '#5a4a2a', belt: '#3a2a1a', hat: HAT.hood, hideEars: true, back: BACKS.quiver, cape: '#3e5a24' }); break;
     case 'librarian': Object.assign(o, { shirt: '#3a4a7a', cuff: '#c8b070', pants: '#2a3050', robe: '#3a4a7a', robeTrim: '#c8b070', glasses: '#5a4a3a', handR: PROPS.book, collar: '#c8b070' }); break;
     case 'healer': Object.assign(o, { shirt: '#e8e8e0', cuff: '#c83030', pants: '#d0d0c8', robe: '#e8e8e0', robeTrim: '#c83030', hat: HAT.kerchief, handR: PROPS.satchel, collar: '#c83030' }); break;
     case 'apprentice': Object.assign(o, { shirt: '#5a2a8a', cuff: '#e0c040', pants: '#3a1a5a', robe: '#5a2a8a', robeTrim: '#e0c040', hat: HAT.pointy('#4a1a7a', '#e0c040').slice(0, 4), handR: PROPS.wand }); break;
@@ -209,7 +210,12 @@ export class Villager extends Mob {
       const dist = Math.hypot(goal[0] + 0.5 - this.x, goal[2] + 0.5 - this.z);
       if (dist < 1.4 && Math.abs(goal[1] - this.y) < 2.5) {
         this.path = null;
-        if (ph === 'sleep') { this.sleeping = true; this.x += (goal[0] + 0.5 - this.x) * 0.2; this.z += (goal[2] + 0.5 - this.z) * 0.2; this.vx = this.vz = 0; return; }
+        if (ph === 'sleep') {
+          this.sleeping = true;
+          const bed = g.world.bedAt(goal[0], goal[1], goal[2]);
+          if (bed) { this.x = bed.x - bed.dx * 0.5; this.z = bed.z - bed.dz * 0.5; this.y = Math.floor(goal[1]) + 9 / 16; this.yaw = bed.yaw; this.vx = this.vy = this.vz = 0; return; } // tucked in, head on the pillow
+          this.x += (goal[0] + 0.5 - this.x) * 0.2; this.z += (goal[2] + 0.5 - this.z) * 0.2; this.vx = this.vz = 0; return;
+        }
         if (ph === 'work') { this.working = true; this.workTick(dt); if (Math.random() < dt * 0.1) this.wanderNear(goal, 3); return; }
         if (ph === 'social' || ph === 'wake') {
           // look at nearby villagers, small wanders

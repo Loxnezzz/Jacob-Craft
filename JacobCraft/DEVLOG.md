@@ -88,3 +88,21 @@
 - Fixed: the creative trash slot crashed `refreshSlots`; Delete World now confirms on the button (no `confirm()`).
 - Checked headless: fire rate, reload, ammo use, save of magazines, rocket group kill and self damage, all five kaiju
   attacks (hit when standing still, miss when dodged), lure stun, phase 2, loot, blessing, house crushing, old weapons.
+
+## Phase 9: character overhaul (2026-12)
+- Box shader (`gfx/entityRenderer.js`): cubes have rounded edges (`cubeGeometry()`, the first 36 indices are the plain cube used
+  for shadows), crease shading, rim and bounce light. New patterns: `skin`, `hair`, `eye`, `wool`, `leather`; fur and cloth redone.
+  Per-box varyings must stay `flat`, or patterns turn into static.
+- `PAT.eye`: |param| 1 = person, 2 = animal, 3 = glowing, sign = side, +10 = shut. It is drawn on the wide face of the eye box
+  (the side of the head when z is the long axis, otherwise the front). Both eyes need the same seed so they blink together.
+- `mobs/people.js`: `personModel` has knees and elbows (`shinL/R`, `foreL/R`), hands, tilted hair locks, jackets, vests, robes. Boxes
+  marked `awake` (hats, tools) are hidden while sleeping, `asleep` ones only show then.
+- **Pose convention**: in every `set()`/`S()` helper rx > 0 tips a part forward and down and swings a limb back, rx < 0 raises it
+  forward. The matrix maths is the opposite, so the helpers subtract. Before this, arms reached and aimed backwards, grazing animals
+  looked at the sky and rearing bosses nose-dived. `rest` angles, `mobs/kaiju.js` and the wyrm use the raw matrix sign.
+- Beast ear pivots are relative to the head (they used to float by the front feet).
+- `World.bedAt(x, y, z)` gives the middle and direction of a bed; villagers and the player lie along it. Bed pillows now face the
+  right way on south and west beds.
+- `gfx/portrait.js` paints the inventory portrait from the same model, in software.
+- Checked headless: line-ups of every villager job, 16 animals, 11 monsters; walk, run, sneak, jump, ride, swing, aim, sleep; four
+  armour sets; all bosses rearing/slamming; kaiju fight, firearms and old weapons re-run. A crowd of 40 costs about 5% more frame time.

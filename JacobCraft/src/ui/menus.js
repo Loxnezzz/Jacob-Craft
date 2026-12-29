@@ -70,6 +70,7 @@ export function makeLogo(texData, text = 'JACOB CRAFT') {
 }
 
 const WHATS_NEW = [
+  ['Characters', 'Jacob, villagers, animals and monsters all redrawn: real faces that blink and glance around, layered hair, hands, bending knees and elbows, fur and wool. They finally aim, graze and rear up the right way round.'],
   ['Modern Firearms', 'The full-auto Ironstorm AR and the Skybreaker RPG. Left click fires, right click aims, R reloads. Type /kit in chat to try them.'],
   ['Kaiju', 'Blow the Tide Horn under open sky and face Reefmaw, the Walking Reef: twenty blocks of coral, claws and lure-light. Shoot the lure!'],
   ['Sound', 'Rebuilt gunfire, explosions, creature voices, footsteps and impacts, with muffled distance and rolling echoes.'],

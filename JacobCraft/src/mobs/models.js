@@ -1,7 +1,7 @@
 // Box-model definitions for creatures. Units are pixels (1/16 block). Model faces -Z.
 // A part rotates around its pivot; box offsets are relative to the pivot.
 
-export const PAT = { noise: 0, fur: 1, spots: 2, stripes: 3, belly: 4, rock: 5, moss: 6, cloth: 7, metal: 8, bark: 9, scales: 10, lava: 11, ice: 12, glow: 13, feathers: 14, flat: 15 };
+export const PAT = { noise: 0, fur: 1, spots: 2, stripes: 3, belly: 4, rock: 5, moss: 6, cloth: 7, metal: 8, bark: 9, scales: 10, lava: 11, ice: 12, glow: 13, feathers: 14, flat: 15, skin: 16, hair: 17, eye: 18, wool: 19, leather: 20 };
 
 function C(h) { const v = parseInt(h.slice(1), 16); return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255]; }
 export function box(o, s, c, p = 0, c2 = null, pa = 0, e = 0) { return { o, s, c: C(c), p, c2: C(c2 || c), pa, e }; }
@@ -60,8 +60,8 @@ function humanoid(o) {
   parts.push(part('armR', 'body', [tw / 2 + aw / 2, sh, 0], [box([-aw / 2, -ah + 1, -aw / 2], [aw, ah, aw], col.arm || col.body, o.armPat ?? PAT.cloth, col.arm2 || col.arm || col.body, 0)].concat(o.handR || [])));
   const hb = [box([-hw / 2, 0, -hd / 2], [hw, hh, hd], col.head, o.headPat ?? PAT.noise, col.head2 || col.head, o.headParam || 0)];
   const ey = o.eyeY ?? hh * 0.45;
-  hb.push(box([-hw / 2 + 1, ey, -hd / 2 - 0.05], [o.eyeW || 1.5, o.eyeH || 1, 0.1], col.eye || '#202020', o.eyeGlow ? PAT.glow : PAT.flat));
-  hb.push(box([hw / 2 - 1 - (o.eyeW || 1.5), ey, -hd / 2 - 0.05], [o.eyeW || 1.5, o.eyeH || 1, 0.1], col.eye || '#202020', o.eyeGlow ? PAT.glow : PAT.flat));
+  hb.push(box([-hw / 2 + 1, ey, -hd / 2 - 0.16], [o.eyeW || 1.5, o.eyeH || 1, 0.3], col.eye || '#202020', o.eyeGlow ? PAT.glow : PAT.flat));
+  hb.push(box([hw / 2 - 1 - (o.eyeW || 1.5), ey, -hd / 2 - 0.16], [o.eyeW || 1.5, o.eyeH || 1, 0.3], col.eye || '#202020', o.eyeGlow ? PAT.glow : PAT.flat));
   parts.push(part('head', 'body', [0, legH + th, 0], hb.concat(o.headExtra || [])));
   if (o.extraParts) parts.push(...o.extraParts);
   return finalize({ parts, anim: o.anim || 'biped', height: legH + th + hh });
@@ -79,8 +79,11 @@ function bird(o) {
   const [hw, hh, hl] = o.head;
   const hb = [box([-hw / 2, 0, -hl / 2], [hw, hh, hl], col.head || col.body, PAT.feathers, col.head2 || col.head || col.body)];
   hb.push(box([-o.beak[0] / 2, hh * 0.35, -hl / 2 - o.beak[2]], o.beak, col.beak, PAT.noise, col.beak2 || col.beak));
-  hb.push(box([-hw / 2 - 0.05, hh * 0.6, -hl / 2 + 0.6], [0.1, 1, 1], '#101010', PAT.flat));
-  hb.push(box([hw / 2 - 0.05, hh * 0.6, -hl / 2 + 0.6], [0.1, 1, 1], '#101010', PAT.flat));
+  const er = o.eyeRing; // pale patch around the eye, for dark-headed birds
+  for (const s of [-1, 1]) {
+    if (er) hb.push(box([s * hw / 2 - 0.08, hh * 0.52, -hl / 2 + 0.25], [0.16, 1.9, 1.8], er, PAT.feathers));
+    hb.push(box([s * hw / 2 - 0.12, hh * 0.6, -hl / 2 + 0.5], [0.24, 1.3, 1.3], col.eye || '#5a3418', PAT.eye, col.head || col.body, s * 2));
+  }
   if (col.wattle) hb.push(box([-0.75, hh * 0.1, -hl / 2 - 1], [1.5, 2, 1], col.wattle, PAT.flat));
   parts.push(part('head', 'body', [0, legH + bh * (o.headUp ?? 0.7), -bl / 2 + (o.headInset ?? 1.5)], hb.concat(o.headExtra || [])));
   parts.push(part('wingL', 'body', [-bw / 2, legH + bh * 0.8, 0], [box([-1, -bh * 0.75, -bl / 2 + 1], [1, bh * 0.75, bl - 2], col.wing || col.body, PAT.feathers, col.wing2 || col.body)]));
@@ -123,7 +126,7 @@ MODELS.sheep = quadruped({
   colors: { body: '#efe9df', body2: '#d8d0c4', leg: '#3a3430', head: '#3a3430', hoof: '#1e1a18' },
   pat: PAT.fur, headPat: PAT.noise, legPat: PAT.noise,
   bodyExtra: [],
-  headExtra: [box([-3.5, 3, -5.5], [7, 3, 5], '#efe9df', PAT.fur, '#d8d0c4'), box([-5, 2, -3.5], [2, 1.5, 2.5], '#3a3430'), box([3, 2, -3.5], [2, 1.5, 2.5], '#3a3430')],
+  headExtra: [box([-3.5, 3, -5.5], [7, 3, 5], '#efe9df', PAT.wool, '#d8d0c4'), box([-5, 2, -3.5], [2, 1.5, 2.5], '#3a3430'), box([3, 2, -3.5], [2, 1.5, 2.5], '#3a3430')],
   tail: { boxes: [box([-1.5, -3, 0], [3, 3, 2], '#efe9df', PAT.fur)] },
 });
 
@@ -209,12 +212,14 @@ MODELS.toucan = bird({
   colors: { body: '#141414', body2: '#262626', head: '#141414', head2: '#f0f0e8', leg: '#4a7ad8', beak: '#f0a820', beak2: '#e85a1a', wing: '#141414' },
   bodyExtra: [box([-2, -2, -3.2], [4, 4, 0.5], '#f8f0c8', PAT.noise)],
   tail: [box([-1.5, -3, 0], [3, 6, 2], '#141414', PAT.feathers)],
+  eyeRing: '#58b4e0',
 });
 
 MODELS.penguin = bird({
   legH: 2, body: [7, 11, 6], head: [5, 5, 5], beak: [1.5, 1, 2.5], headUp: 1.0, headInset: 3,
   colors: { body: '#1a1c22', body2: '#2a2c34', head: '#1a1c22', leg: '#f08a20', beak: '#f08a20', wing: '#1a1c22' },
-  bodyExtra: [box([-2.8, -4.5, -3.1], [5.6, 8, 0.5], '#f4f4f0', PAT.noise)],
+  bodyExtra: [box([-2.9, -5, -3.2], [5.8, 8.6, 0.6], '#f4f4f0', PAT.feathers, '#dcdfe4'), box([-2.3, 3.2, -3.15], [4.6, 1.8, 0.5], '#f0c84a', PAT.feathers, '#f4f0d8')],
+  eyeRing: '#f4f4f0', headExtra: [box([-1.5, 0.2, -2.65], [3, 1.4, 0.4], '#f4f4f0', PAT.feathers, '#dcdfe4')],
   anim: 'waddle',
 });
 
@@ -222,7 +227,8 @@ MODELS.rabbit = finalize({
   anim: 'hop', height: 8,
   parts: [
     part('body', null, [0, 3.5, 0], [box([-2.5, -2.5, -3.5], [5, 5, 7], '#8a6a4a', PAT.fur, '#a88a6a')]),
-    part('head', 'body', [0, 5, -3], [box([-2, 0, -3], [4, 4, 4], '#8a6a4a', PAT.fur), box([-1.6, 3.5, -1], [1.2, 5, 1], '#8a6a4a'), box([0.4, 3.5, -1], [1.2, 5, 1], '#8a6a4a'), box([-2.05, 2, -2.5], [0.1, 1, 1], '#101010', PAT.flat), box([1.95, 2, -2.5], [0.1, 1, 1], '#101010', PAT.flat), box([-0.5, 1, -3.1], [1, 0.7, 0.2], '#e8a0a8', PAT.flat)]),
+    part('head', 'body', [0, 5, -3], [box([-2, 0, -3], [4, 4, 4], '#8a6a4a', PAT.fur), box([-1.7, 3.5, -1], [1.3, 5, 1], '#8a6a4a', PAT.fur, '#a88a6a'), box([0.4, 3.5, -1], [1.3, 5, 1], '#8a6a4a', PAT.fur, '#a88a6a'), box([-1.4, 4, -1.1], [0.7, 4, 0.2], '#e0a8a0', PAT.skin), box([0.7, 4, -1.1], [0.7, 4, 0.2], '#e0a8a0', PAT.skin),
+      box([-2.1, 1.8, -2.6], [0.2, 1.4, 1.4], '#5a3418', PAT.eye, '#8a6a4a', -2), box([1.9, 1.8, -2.6], [0.2, 1.4, 1.4], '#5a3418', PAT.eye, '#8a6a4a', 2), box([-1.3, 0, -3.5], [2.6, 1.6, 0.8], '#c8b09a', PAT.fur), box([-0.5, 1.1, -3.7], [1, 0.7, 0.4], '#e8a0a8', PAT.flat)]),
     part('legFL', null, [-1.5, 2, -2.5], [box([-0.75, -2, -0.75], [1.5, 2, 1.5], '#8a6a4a')]),
     part('legFR', null, [1.5, 2, -2.5], [box([-0.75, -2, -0.75], [1.5, 2, 1.5], '#8a6a4a')]),
     part('legBL', null, [-2, 2, 2.5], [box([-1, -2, -1.5], [2, 2, 4], '#8a6a4a')]),
@@ -235,7 +241,7 @@ MODELS.frog = finalize({
   anim: 'hop', height: 5,
   parts: [
     part('body', null, [0, 2.5, 0], [box([-3, -1.5, -3.5], [6, 3.5, 7], '#4a7a2e', PAT.spots, '#2e5a1e', 2), box([-2.5, -1.6, -3], [5, 0.5, 6], '#c8d890')]),
-    part('head', 'body', [0, 2.5, -3], [box([-3, -1, -2.5], [6, 2.5, 3], '#4a7a2e', PAT.noise), box([-3, 1.2, -1.5], [2, 2, 2], '#4a7a2e'), box([1, 1.2, -1.5], [2, 2, 2], '#4a7a2e'), box([-2.6, 1.8, -1.6], [1.2, 1.2, 0.2], '#e8c020', PAT.flat), box([1.4, 1.8, -1.6], [1.2, 1.2, 0.2], '#e8c020', PAT.flat)]),
+    part('head', 'body', [0, 2.5, -3], [box([-3, -1, -2.5], [6, 2.5, 3], '#4a7a2e', PAT.noise), box([-3, 1.2, -1.5], [2, 2, 2], '#4a7a2e'), box([1, 1.2, -1.5], [2, 2, 2], '#4a7a2e'), box([-2.8, 1.5, -1.65], [1.6, 1.6, 0.25], '#e8c020', PAT.eye, '#4a7a2e', -2), box([1.2, 1.5, -1.65], [1.6, 1.6, 0.25], '#e8c020', PAT.eye, '#4a7a2e', 2), box([-2.6, -0.1, -2.6], [5.2, 0.3, 0.2], '#2e4a1a', PAT.flat)]),
     part('legFL', null, [-2.5, 1.5, -2.5], [box([-1, -1.5, -1], [1.5, 1.5, 1.5], '#4a7a2e')]),
     part('legFR', null, [2.5, 1.5, -2.5], [box([-0.5, -1.5, -1], [1.5, 1.5, 1.5], '#4a7a2e')]),
     part('legBL', null, [-3, 1.5, 2.5], [box([-1.5, -1.5, -2], [2.5, 1.5, 4], '#4a7a2e', PAT.spots, '#2e5a1e', 2)]),
@@ -246,7 +252,7 @@ MODELS.frog = finalize({
 MODELS.fish = finalize({
   anim: 'fish', height: 4,
   parts: [
-    part('body', null, [0, 2, 0], [box([-1.5, -2, -4], [3, 4, 7], '#c8a06a', PAT.scales, '#a8804a'), box([-0.25, 2, -2], [0.5, 1.5, 3], '#a8804a'), box([-1.55, 0.5, -3.3], [0.1, 1, 1], '#101010', PAT.flat), box([1.45, 0.5, -3.3], [0.1, 1, 1], '#101010', PAT.flat)]),
+    part('body', null, [0, 2, 0], [box([-1.5, -2, -4], [3, 4, 7], '#c8a06a', PAT.scales, '#a8804a'), box([-0.25, 2, -2], [0.5, 1.5, 3], '#a8804a'), box([-1.6, 0.4, -3.4], [0.2, 1.2, 1.2], '#d8b040', PAT.eye, '#a8804a', -2), box([1.4, 0.4, -3.4], [0.2, 1.2, 1.2], '#d8b040', PAT.eye, '#a8804a', 2)]),
     part('tail', 'body', [0, 2, 3], [box([-0.25, -2, 0], [0.5, 4, 3], '#a8804a', PAT.noise)]),
   ],
 });
@@ -255,7 +261,11 @@ MODELS.monkey = humanoid({
   legH: 5, legW: 2, tw: 6, th: 7, td: 4, aw: 2, ah: 9, hw: 5, hh: 5, hd: 5,
   colors: { leg: '#5a3e22', body: '#6a4a2a', arm: '#5a3e22', head: '#6a4a2a', head2: '#d8b890' },
   legPat: PAT.fur, bodyPat: PAT.fur, armPat: PAT.fur, headPat: PAT.fur,
-  headExtra: [box([-2, 0.5, -2.6], [4, 3, 0.3], '#d8b890', PAT.noise), box([-3.5, 2.5, -0.5], [1.5, 2, 1], '#d8b890'), box([2, 2.5, -0.5], [1.5, 2, 1], '#d8b890')],
+  headExtra: [box([-2.1, 0.4, -2.75], [4.2, 3.5, 0.5], '#d8b890', PAT.skin, '#b8946a'), box([-1.5, 0.1, -3.4], [3, 1.6, 1], '#d8b890', PAT.skin, '#b8946a'), box([-0.6, 1.3, -3.6], [1.2, 0.5, 0.4], '#6a4430', PAT.flat), box([-0.9, 0.55, -3.45], [1.8, 0.25, 0.15], '#7a4a38', PAT.flat),
+    box([-1.75, 1.9, -2.95], [1.35, 1.5, 0.3], '#7a4a22', PAT.eye, '#c8a47c', -2), box([0.4, 1.9, -2.95], [1.35, 1.5, 0.3], '#7a4a22', PAT.eye, '#c8a47c', 2), box([-2.3, 3.5, -3], [4.6, 0.7, 0.8], '#5a3e22', PAT.fur, '#4a3018'), box([-1.2, 4.7, -1.6], [2.4, 1, 2.6], '#6a4a2a', PAT.fur, '#5a3e22'),
+    box([-3.6, 1.6, -0.6], [1.5, 2.2, 1.2], '#d8b890', PAT.skin, '#b8946a'), box([2.1, 1.6, -0.6], [1.5, 2.2, 1.2], '#d8b890', PAT.skin, '#b8946a')],
+  bodyExtra: [box([-2.2, 0.8, -2.2], [4.4, 5, 0.4], '#a8845a', PAT.fur, '#c0a078')],
+  handL: [box([-1.1, -8.4, -1.3], [2.2, 1.6, 2.4], '#d8b890', PAT.skin, '#b8946a')], handR: [box([-1.1, -8.4, -1.3], [2.2, 1.6, 2.4], '#d8b890', PAT.skin, '#b8946a')],
   extraParts: [part('tail', 'body', [0, 6, 2], [box([-0.5, -0.5, 0], [1, 1, 8], '#5a3e22', PAT.fur), box([-0.5, 0, 7], [1, 4, 1], '#5a3e22')])],
   eyeY: 2.5, anim: 'monkey',
 });
@@ -272,8 +282,8 @@ MODELS.bat = finalize({
 // ======================================================================= monsters
 MODELS.shambler = humanoid({
   legH: 12, legW: 3.5, tw: 8, th: 12, td: 5, aw: 3, ah: 15, hw: 7, hh: 7, hd: 7,
-  colors: { leg: '#3a382c', leg2: '#2a281e', body: '#4a4a36', body2: '#2e2e22', arm: '#6e7a5c', arm2: '#4a5a32', head: '#7a8a6a', head2: '#3e6a22', eye: '#9aff4a' },
-  bodyPat: PAT.cloth, bodyParam: 3, armPat: PAT.moss, headPat: PAT.moss, eyeGlow: true, eyeY: 3.5, eyeW: 1.5,
+  colors: { leg: '#3a382c', leg2: '#2a281e', body: '#4a4a36', body2: '#2e2e22', arm: '#6e7a5c', arm2: '#5a6a42', head: '#7a8a6a', head2: '#55643f', eye: '#9aff4a', foot: '#2a2119' },
+  bodyPat: PAT.cloth, bodyParam: 3, armPat: PAT.moss, headPat: PAT.skin, eyeGlow: true, eyeY: 3.4, eyeW: 1.3, eyeH: 1.2,
   headExtra: [box([-2.5, 0.5, -3.6], [5, 1.5, 0.4], '#2a1a14', PAT.flat), box([-3.5, 6.5, -3.5], [7, 1.5, 7], '#3e6a22', PAT.moss, '#5a8a2a')],
   bodyExtra: [box([-4.2, 2, -2.7], [8.4, 4, 0.5], '#3e6a22', PAT.moss, '#2a4a18')],
   anim: 'shambler',
@@ -300,7 +310,7 @@ MODELS.mire_lurker = finalize({
   anim: 'hop', height: 12,
   parts: [
     part('body', null, [0, 6, 0], [box([-7, -4, -7], [14, 9, 14], '#4a5a2a', PAT.spots, '#2e3a1a', 3), box([-6, -4.1, -6], [12, 0.5, 12], '#a8a870'), box([-7.2, 2, -2], [14.4, 3, 8], '#3a4a22', PAT.moss, '#5a6a2a')]),
-    part('head', 'body', [0, 9, -6], [box([-6.5, -2, -5], [13, 6, 6], '#4a5a2a', PAT.spots, '#2e3a1a', 3), box([-6, -2.2, -5.1], [12, 1.2, 0.3], '#5a1a1a', PAT.flat), box([-6, 3, -3], [3.5, 3.5, 3.5], '#4a5a2a'), box([2.5, 3, -3], [3.5, 3.5, 3.5], '#4a5a2a'), box([-5.4, 4.2, -3.2], [2.2, 2, 0.3], '#f0e040', PAT.glow), box([3.2, 4.2, -3.2], [2.2, 2, 0.3], '#f0e040', PAT.glow)]),
+    part('head', 'body', [0, 9, -6], [box([-6.5, -2, -5], [13, 6, 6], '#4a5a2a', PAT.spots, '#2e3a1a', 3), box([-6, -2.2, -5.1], [12, 1.2, 0.3], '#5a1a1a', PAT.flat), box([-6, 3, -3], [3.5, 3.5, 3.5], '#4a5a2a'), box([2.5, 3, -3], [3.5, 3.5, 3.5], '#4a5a2a'), box([-5.6, 3.8, -3.3], [2.7, 2.4, 0.5], '#f0d020', PAT.eye, '#4a5a2a', -3), box([2.9, 3.8, -3.3], [2.7, 2.4, 0.5], '#f0d020', PAT.eye, '#4a5a2a', 3)]),
     part('legFL', null, [-6, 4, -5], [box([-1.5, -4, -1.5], [3, 4, 3], '#4a5a2a')]),
     part('legFR', null, [6, 4, -5], [box([-1.5, -4, -1.5], [3, 4, 3], '#4a5a2a')]),
     part('legBL', null, [-7, 4, 5], [box([-2.5, -4, -3], [4, 4, 7], '#4a5a2a', PAT.spots, '#2e3a1a', 3)]),
@@ -412,7 +422,7 @@ function beast(o) {
   parts.push(part('head', o.neck ? 'neck' : 'body', H.pivot, H.boxes, { rest: [H.tilt || 0, 0, 0] }));
   if (H.lids) parts.push(part('lids', 'head', H.pivot, H.lids, { sleepOnly: true }));
   if (o.ears) {
-    const E = o.ears;
+    const E = Object.assign({}, o.ears, { pivot: o.ears.pivot.map((v, k) => v + H.pivot[k]) }); // ear pivots are relative to the head's
     parts.push(part('earL', 'head', [-E.pivot[0], E.pivot[1], E.pivot[2]], mirrorBoxes(E.boxes), { rest: [E.rx || 0, 0, -(E.rz || 0)] }));
     parts.push(part('earR', 'head', E.pivot, E.boxes, { rest: [E.rx || 0, 0, E.rz || 0] }));
   }
@@ -423,11 +433,11 @@ function beast(o) {
   if (o.extraParts) parts.push(...o.extraParts);
   return finalize({ parts, anim: 'beast', height: o.height, saddle: o.saddle });
 }
-// eyes with a white glint, plus matching eyelid boxes for sleeping/blinking
-function eyes(x, y, z, h, w, lid, col = '#141210') {
-  const e = [box([-x - 0.06, y, z], [0.12, h, w], col, PAT.flat), box([x - 0.06, y, z], [0.12, h, w], col, PAT.flat),
-    box([-x - 0.08, y + h * 0.55, z + w * 0.15], [0.1, h * 0.3, w * 0.3], '#f4f4f0', PAT.flat), box([x - 0.02, y + h * 0.55, z + w * 0.15], [0.1, h * 0.3, w * 0.3], '#f4f4f0', PAT.flat)];
-  const l = [box([-x - 0.14, y - 0.1, z - 0.1], [0.12, h + 0.2, w + 0.2], lid, PAT.flat), box([x + 0.02, y - 0.1, z - 0.1], [0.12, h + 0.2, w + 0.2], lid, PAT.flat)];
+// living eyes (iris, pupil and glint come from the box shader) plus matching eyelid boxes for sleeping/blinking
+function eyes(x, y, z, h, w, lid, col = '#6a4424') {
+  y -= h * 0.12; z -= w * 0.12; h *= 1.24; w *= 1.24;
+  const e = [box([-x - 0.24, y, z], [0.4, h, w], col, PAT.eye, lid, -2), box([x - 0.16, y, z], [0.4, h, w], col, PAT.eye, lid, 2)];
+  const l = [box([-x - 0.32, y - 0.1, z - 0.1], [0.4, h + 0.2, w + 0.2], lid, PAT.noise), box([x - 0.08, y - 0.1, z - 0.1], [0.4, h + 0.2, w + 0.2], lid, PAT.noise)];
   return [e, l];
 }
 
@@ -488,15 +498,15 @@ function eyes(x, y, z, h, w, lid, col = '#141210') {
   const [E, Lid] = eyes(4.05, 0.5, -6.2, 1, 1.2, '#e8a3a2');
   MODELS.pig = beast({
     height: 16,
-    body: { pivot: [0, 9, 0], boxes: [box([-5, -4.5, -8], [10, 9, 16], '#e8a3a2', PAT.noise, '#d88a8c'), box([-4.6, -5, -6], [9.2, 1, 12], '#d88a8c', PAT.noise)] },
-    legs: { x: 3, zf: -5.2, zb: 5.2, top: 6, knee: 3, w: 3.2, w2: 2.8, c: '#e0989a', hoof: '#8a5a50', hoofH: 1, pat: PAT.noise },
+    body: { pivot: [0, 9, 0], boxes: [box([-5, -4.5, -8], [10, 9, 16], '#e8a3a2', PAT.skin, '#d88a8c'), box([-4.6, -5, -6], [9.2, 1, 12], '#d88a8c', PAT.skin)] },
+    legs: { x: 3, zf: -5.2, zb: 5.2, top: 6, knee: 3, w: 3.2, w2: 2.8, c: '#e0989a', hoof: '#8a5a50', hoofH: 1, pat: PAT.skin },
     head: { pivot: [0, 11, -7.5], tilt: -0.1, boxes: [
-      box([-4, -4, -7], [8, 8, 7.5], '#e8a3a2', PAT.noise, '#d88a8c'),
-      box([-2.3, -3.2, -8.8], [4.6, 3.4, 2], '#f2b4b6', PAT.noise),
+      box([-4, -4, -7], [8, 8, 7.5], '#e8a3a2', PAT.skin, '#d88a8c'),
+      box([-2.3, -3.2, -8.8], [4.6, 3.4, 2], '#f2b4b6', PAT.skin),
       box([-1.4, -2.2, -8.85], [0.9, 1, 0.2], '#7a3a3a', PAT.flat), box([0.5, -2.2, -8.85], [0.9, 1, 0.2], '#7a3a3a', PAT.flat),
     ].concat(E), lids: Lid },
-    ears: { pivot: [2.6, 3.6, -3.5], rx: 0.75, rz: 0.2, boxes: [box([-1.4, 0, -2.6], [2.8, 0.7, 3], '#d88a8c', PAT.noise)] },
-    tail: { pivot: [0, 12, 8], rx: -0.4, boxes: [box([-0.5, -0.5, 0], [1, 1, 1.6], '#d88a8c', PAT.noise), box([-0.5, 0.3, 1.2], [1, 1.4, 1], '#d88a8c', PAT.noise)] },
+    ears: { pivot: [2.6, 3.6, -3.5], rx: 0.75, rz: 0.2, boxes: [box([-1.4, 0, -2.6], [2.8, 0.7, 3], '#d88a8c', PAT.skin)] },
+    tail: { pivot: [0, 12, 8], rx: -0.4, boxes: [box([-0.5, -0.5, 0], [1, 1, 1.6], '#d88a8c', PAT.skin), box([-0.5, 0.3, 1.2], [1, 1.4, 1], '#d88a8c', PAT.skin)] },
   });
 }
 
@@ -523,18 +533,18 @@ function eyes(x, y, z, h, w, lid, col = '#141210') {
   MODELS.sheep = beast({
     height: 22,
     body: { pivot: [0, 13, 0], boxes: [
-      box([-6.5, -5.5, -9], [13, 11, 18], '#efe9df', PAT.fur, '#d8d0c4'),
-      box([-5.5, 4.5, -7.5], [11, 2, 15], '#efe9df', PAT.fur, '#d8d0c4'),
-      box([-7, -3, -6], [14, 6, 12], '#efe9df', PAT.fur, '#d8d0c4'),
+      box([-6.5, -5.5, -9], [13, 11, 18], '#efe9df', PAT.wool, '#d8d0c4'),
+      box([-5.5, 4.5, -7.5], [11, 2, 15], '#efe9df', PAT.wool, '#d8d0c4'),
+      box([-7, -3, -6], [14, 6, 12], '#efe9df', PAT.wool, '#d8d0c4'),
     ] },
     legs: { x: 3.6, zf: -6, zb: 6, top: 9, knee: 4.5, w: 2.6, w2: 2.1, c: '#3a3430', hoof: '#1e1a18', hoofH: 1, pat: PAT.noise },
     head: { pivot: [0, 16, -8.5], tilt: -0.2, boxes: [
       box([-2.5, -3, -6.2], [5, 6, 6.5], '#3a3430', PAT.noise),
-      box([-3.3, 1.6, -5], [6.6, 3.4, 5.8], '#efe9df', PAT.fur, '#d8d0c4'),
+      box([-3.3, 1.6, -5], [6.6, 3.4, 5.8], '#efe9df', PAT.wool, '#d8d0c4'),
       box([-1.4, -2.6, -6.4], [2.8, 1.2, 0.2], '#2a2420', PAT.flat),
     ].concat(E), lids: Lid },
     ears: { pivot: [2.4, 1, -2.2], rz: 0.5, boxes: [box([0, -0.6, -0.9], [2.8, 1.2, 1.8], '#3a3430', PAT.noise)] },
-    tail: { pivot: [0, 15, 9], rx: 0.5, boxes: [box([-1.5, -4, -0.5], [3, 4.5, 2.2], '#efe9df', PAT.fur, '#d8d0c4')] },
+    tail: { pivot: [0, 15, 9], rx: 0.5, boxes: [box([-1.5, -4, -0.5], [3, 4.5, 2.2], '#efe9df', PAT.wool, '#d8d0c4')] },
   });
 }
 
@@ -661,7 +671,7 @@ function eyes(x, y, z, h, w, lid, col = '#141210') {
     head: { pivot: [0, 12, -8], boxes: [
       box([-3, -2.5, -4.8], [6, 5, 5.2], '#1a1814', PAT.spots, '#2e2a24', 2), box([-1.6, -2.5, -7], [3.2, 2.6, 2.6], '#24201a', PAT.fur),
       box([-1.6, -2.6, -5.8], [0.6, 2.2, 0.6], '#e8e4d8', PAT.flat), box([1, -2.6, -5.8], [0.6, 2.2, 0.6], '#e8e4d8', PAT.flat),
-    ].concat(E.map(b => b.c[2] < 0.5 ? Object.assign({}, b, { p: PAT.glow }) : b)), lids: Lid },
+    ].concat(E.map(b => Object.assign({}, b, { pa: Math.sign(b.pa) * 3 }))), lids: Lid },
     ears: { pivot: [2, 2.4, -1.6], boxes: [box([-0.8, 0, -0.5], [1.6, 1.6, 1], '#1a1814', PAT.fur)] },
     tail: { pivot: [0, 11.5, 8], rx: 0.4, boxes: [box([-0.75, -0.75, 0], [1.5, 1.5, 6], '#1a1814', PAT.spots, '#2e2a24', 2)], tip: { pivot: [0, 11.5, 14], rx: -0.4, boxes: [box([-0.75, -0.75, 0], [1.5, 1.5, 6], '#1a1814', PAT.spots, '#2e2a24', 2)] } },
   });
@@ -678,6 +688,11 @@ function eyes(x, y, z, h, w, lid, col = '#141210') {
     box([-4.1, 0.2, -2.6], [8.2, 1, 5.2], '#5a4632', PAT.noise),                          // rope belt
     box([2.6, 9, -2.7], [1.6, 2, 0.4], '#2e2e22', PAT.cloth));
   head.boxes.push(
+    box([-3.1, 2.7, -3.62], [2.6, 2.6, 0.2], '#22281a', PAT.flat), box([0.5, 2.7, -3.62], [2.6, 2.6, 0.2], '#22281a', PAT.flat),   // sunken sockets
+    box([-3.2, 5, -4.1], [2.7, 0.9, 0.9], '#5e6e4c', PAT.skin, '#46553a'), box([0.5, 4.8, -4.1], [2.7, 0.9, 0.9], '#5e6e4c', PAT.skin, '#46553a'), // heavy brows
+    box([-0.6, 2.2, -4], [1.2, 1.5, 0.7], '#66765a', PAT.skin, '#46553a'),
+    box([-2, 1.55, -4.05], [0.6, 0.6, 0.2], '#d8d0b0', PAT.flat), box([-0.7, 1.45, -4.05], [0.6, 0.7, 0.2], '#d8d0b0', PAT.flat), box([1.1, 1.55, -4.05], [0.6, 0.6, 0.2], '#d8d0b0', PAT.flat),
+    box([-4, 2.2, -0.8], [0.7, 1.8, 1.4], '#6a7a5a', PAT.skin, '#46553a'), box([3.3, 2.2, -0.8], [0.7, 1.4, 1.4], '#6a7a5a', PAT.skin, '#46553a'),
     box([-2.2, 7.2, -1.2], [1.3, 1.5, 1.3], '#e8e0d0', PAT.flat), box([-2.5, 8.6, -1.5], [2, 0.9, 2], '#b82a2a', PAT.spots, '#f0e8d8', 1), // mushroom
     box([1.5, 7.2, 1], [1, 1, 1], '#e8e0d0', PAT.flat), box([1.2, 8.1, 0.7], [1.6, 0.7, 1.6], '#a8803a', PAT.noise));
   m.parts.push(part('jaw', 'head', [0, 23.5, -1.5], [box([-2.6, -1.8, -2.2], [5.2, 1.8, 4], '#6a7a5a', PAT.moss, '#3e6a22'), box([-2, -0.6, -2.3], [4, 0.6, 0.2], '#d8d0b0', PAT.flat)]));

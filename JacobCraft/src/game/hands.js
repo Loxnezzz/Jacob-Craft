@@ -4,9 +4,10 @@ import { ITEMS, I } from './items.js';
 import { PAT } from '../mobs/models.js';
 import { heldModel, pushHeldModel, SIGHTS } from '../gfx/heldModels.js';
 
-const SKIN = [0.82, 0.62, 0.47], SKIN2 = [0.74, 0.54, 0.40];
-const SLEEVE = [0.20, 0.36, 0.62], SLEEVE2 = [0.14, 0.26, 0.48];
-const CUFF = [0.86, 0.80, 0.64];
+// same colours as the third-person player model
+const SKIN = [0.859, 0.647, 0.494], SKIN2 = [0.71, 0.486, 0.341];
+const SLEEVE = [0.208, 0.388, 0.624], SLEEVE2 = [0.157, 0.314, 0.541];
+const CUFF = [0.875, 0.824, 0.675];
 
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function easeOut(t) { return 1 - (1 - t) * (1 - t); }
@@ -195,12 +196,19 @@ export class FirstPerson {
         mat4.scale(M, M, x1 - x0, y1 - y0, z1 - z0);
         er.pushBox(mat4.multiply(mat4.create(), r.invView, M), col, pat, col2, 0, (x1 - x0) * 16, (y1 - y0) * 16, (z1 - z0) * 16, 3, light);
       };
-      const fs = kind === 'empty' ? 0.07 : 0.065;
-      box(-fs, -fs, -0.05, fs, fs, 0.1, SKIN, PAT.noise, SKIN2);               // fist
-      box(-0.075, -0.06, -0.075, -0.035, 0.0, -0.035, SKIN2, PAT.noise, SKIN);  // thumb knuckle
-      box(-0.058, -0.058, 0.1, 0.058, 0.058, 0.3, SKIN, PAT.noise, SKIN2);      // forearm
-      box(-0.07, -0.07, 0.28, 0.07, 0.07, 0.33, CUFF, PAT.cloth, CUFF);         // cuff
-      box(-0.068, -0.068, 0.33, 0.068, 0.068, 0.85, SLEEVE, PAT.cloth, SLEEVE2); // sleeve
+      // a closed hand: palm, four curled fingers and a thumb, then wrist, rolled cuff and sleeve
+      const hand = (s) => {
+        const w = s * 2 / 4;
+        box(-s * 0.97, -s * 0.95, -0.02, s * 0.97, s * 0.95, 0.1, SKIN, PAT.skin, SKIN2);
+        for (let k = 0; k < 4; k++) { const d = k === 0 || k === 3 ? 0.006 : 0; box(-s + k * w + 0.0008, -s * 0.98 + d, -0.056 + d, -s + (k + 1) * w - 0.0008, s * 0.94 - d, 0.012, SKIN, PAT.skin, SKIN2); }
+        box(-s - 0.02, -s * 0.72, -0.045, -s + 0.012, -s * 0.05, 0.05, SKIN, PAT.skin, SKIN2);
+      };
+      const arm = (s, z) => {
+        box(-s, -s, z, s, s, z + 0.2, SKIN, PAT.skin, SKIN2);
+        box(-s - 0.013, -s - 0.013, z + 0.17, s + 0.013, s + 0.013, z + 0.235, CUFF, PAT.cloth, CUFF);
+        box(-s - 0.009, -s - 0.009, z + 0.23, s + 0.009, s + 0.009, 0.85, SLEEVE, PAT.cloth, SLEEVE2);
+      };
+      hand(kind === 'empty' ? 0.07 : 0.065); arm(0.057, 0.09);
       if (modern) {
         // the off hand steadies the front of the gun, and goes for the magazine during a reload
         const load = g.interaction.loadT || 0, reach = load > 0 ? clamp(Math.min(load * 7, (0.8 - load) * 7), 0, 1) : 0;
@@ -208,10 +216,7 @@ export class FirstPerson {
         const big = it.tool.gun === 'launcher';
         mat4.translate(LM, LM, -0.02, (big ? -0.03 : 0.02) - 0.16 * reach, (big ? -0.27 : -0.35) + 0.2 * reach);
         mat4.rotateY(LM, LM, -0.85); mat4.rotateX(LM, LM, 0.78);
-        box(-0.052, -0.052, -0.04, 0.052, 0.052, 0.09, SKIN, PAT.noise, SKIN2);
-        box(-0.05, -0.05, 0.09, 0.05, 0.05, 0.26, SKIN, PAT.noise, SKIN2);
-        box(-0.06, -0.06, 0.24, 0.06, 0.06, 0.285, CUFF, PAT.cloth, CUFF);
-        box(-0.058, -0.058, 0.285, 0.058, 0.058, 0.85, SLEEVE, PAT.cloth, SLEEVE2);
+        hand(0.056); arm(0.049, 0.08);
       }
       if (model) {
         const Q0 = this.cfg.model[kind] || this.cfg.model.gun;

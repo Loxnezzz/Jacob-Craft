@@ -690,7 +690,7 @@ class Wyrm extends Boss {
       mat4.translate(M, M, pv[0], pv[1], pv[2]);
       const rest = part.rest || [0, 0, 0];
       let rx = rest[0];
-      if (part.name === 'jaw') rx += (this.jawOpen || 0) * 0.6;
+      if (part.name === 'jaw') rx -= (this.jawOpen || 0) * 0.6;
       if (rest[1]) mat4.rotateY(M, M, rest[1]);
       if (rx) mat4.rotateX(M, M, rx);
       mat4.translate(M, M, -pv[0], -pv[1], -pv[2]);
@@ -828,9 +828,10 @@ MOB_CLASSES.volcanic_behemoth = Behemoth;
 
 // ---------------------------------------------------------------- boss animations
 import { ANIMS } from './anim.js';
+// same convention as anim.js: rx > 0 tips forward and down, rx < 0 rears up
 function set(m, P, name, rx = 0, ry = 0, rz = 0, tx = 0, ty = 0, tz = 0) {
   const i = m.model.index[name]; if (i === undefined) return;
-  const p = P[i]; p[0] += rx; p[1] += ry; p[2] += rz; p[3] += tx; p[4] += ty; p[5] += tz;
+  const p = P[i]; p[0] -= rx; p[1] += ry; p[2] += rz; p[3] += tx; p[4] += ty; p[5] += tz;
 }
 ANIMS.mammoth = (m, P, t) => {
   const s = Math.sin(m.walkPhase * 0.55) * m.walkAmt * 0.45;

@@ -99,6 +99,13 @@ export class World {
     if (!c) return 0;
     return c.blocks[idx(x & 15, y, z & 15)];
   }
+  // where and which way someone lies in the bed at x, y, z: { x, z } is its middle, dx, dz points from the feet to the pillow
+  bedAt(x, y, z) {
+    x = Math.floor(x); y = Math.floor(y); z = Math.floor(z);
+    if (BLOCKS[this.getBlock(x, y, z)].shape !== SHAPE.BED) return null;
+    const meta = this.getMeta(x, y, z), [dx, dz] = [[0, -1], [1, 0], [0, 1], [-1, 0]][meta & 3], k = (meta & 4) ? -0.5 : 0.5;
+    return { x: x + 0.5 + dx * k, z: z + 0.5 + dz * k, dx, dz, yaw: Math.atan2(dx, dz) };
+  }
   getMeta(x, y, z) {
     if (y < 0 || y >= HEIGHT) return 0;
     x = Math.floor(x); y = Math.floor(y); z = Math.floor(z);

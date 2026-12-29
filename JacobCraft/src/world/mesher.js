@@ -560,7 +560,7 @@ export function meshChunk(pb, pm, pl, ptint) {
               if (!faceVisible(f, [0, 0, 0], [1, 9 / 16, 1])) continue;
               let opts = null;
               if (f === 2) {
-                opts = rotTop ? { rot: true } : null;
+                opts = { rot: rotTop, uvOff: facing >= 2 ? [1, 1, -1, -1] : null };
               }
               boxFace(vb, f, [0, 0, 0], [1, 9 / 16, 1], texs[f], [255, 255, 255], 0, emis, mat, opts);
             }

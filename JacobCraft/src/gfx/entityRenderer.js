@@ -19,6 +19,7 @@ layout(location=6) in vec4 i_col;
 layout(location=7) in vec4 i_col2;
 layout(location=8) in vec4 i_size;
 layout(location=9) in vec4 i_light;
+layout(location=10) in vec3 a_off;   // direction away from the box edges, used to round them off
 uniform mat4 u_viewProj;
 uniform mat4 u_shadowMat;
 uniform float u_shadowTexel;
@@ -27,15 +28,21 @@ out vec3 v_local;
 out vec3 v_nrm;
 out vec3 v_wn;
 out vec3 v_rel;
-out vec4 v_col;
-out vec4 v_col2;
-out vec4 v_size;
-out vec4 v_light;
+// per-box values must be flat: interpolating them wobbles in the last bits, which the pattern hashes turn into static
+flat out vec4 v_col;
+flat out vec4 v_col2;
+flat out vec4 v_size;
+flat out vec4 v_light;
 out vec3 v_shadow;
 void main() {
   mat4 M = mat4(i_m0, i_m1, i_m2, i_m3);
-  vec4 wp = M * vec4(a_pos, 1.0);
-  v_local = a_pos;
+  // soften every edge: the flat faces shrink by the bevel and extra strips join them up
+  int bp = int(i_col.a + 0.5);
+  vec3 sz = max(i_size.xyz, vec3(1e-3));
+  float bev = u_shadowPass > 0.5 || bp == 18 ? 0.0 : min(min(sz.x, min(sz.y, sz.z)) * 0.24, bp == 16 || bp == 17 || bp == 19 ? 0.75 : 0.45);
+  vec3 lpos = a_pos + a_off * bev / sz;
+  vec4 wp = M * vec4(lpos, 1.0);
+  v_local = lpos;
   v_nrm = a_nrm;
   v_wn = normalize(mat3(M) * a_nrm);
   v_rel = wp.xyz;
@@ -58,10 +65,10 @@ in vec3 v_local;
 in vec3 v_nrm;
 in vec3 v_wn;
 in vec3 v_rel;
-in vec4 v_col;
-in vec4 v_col2;
-in vec4 v_size;
-in vec4 v_light;
+flat in vec4 v_col;
+flat in vec4 v_col2;
+flat in vec4 v_size;
+flat in vec4 v_light;
 in vec3 v_shadow;
 uniform sampler2DShadow u_shadowMap;
 uniform float u_shadowPass;
@@ -82,25 +89,47 @@ float shadowAt(vec3 sp) {
   return mix(s / 6.0, 1.0, smoothstep(0.85, 0.99, edge));
 }
 
+// smooth blotches, for tone that drifts across a surface
+float vn2(vec2 p, float s) {
+  vec2 i = floor(p), q = fract(p); q = q * q * (3.0 - 2.0 * q);
+  return mix(mix(h21(i, s), h21(i + vec2(1, 0), s), q.x), mix(h21(i + vec2(0, 1), s), h21(i + vec2(1, 1), s), q.x), q.y);
+}
+
+// brightness of fur at p: fine short hairs lying over soft tufts, fading to a plain tone before it can shimmer
+float furAt(vec2 p, float s, float dist) {
+  float w = (vn2(p * vec2(0.45, 0.3), s + 8.0) - 0.5) * 1.2;             // hairs wander instead of running dead straight
+  float c = floor((p.x + w) * 4.0), y = p.y * 0.85 + h21(vec2(c, 0.0), s) * 6.0;
+  float hair = (h21(vec2(c, floor(y)), s + 3.0) - 0.5) * 0.17 + (fract(y) - 0.5) * 0.07;
+  float tuft = (vn2(vec2(p.x + w, p.y * 0.5) * 1.1, s + 4.0) - 0.5) * 0.14;
+  return 0.97 + tuft + hair * (1.0 - smoothstep(6.0, 20.0, dist));
+}
+
 void main() {
   if (u_shadowPass > 0.5) { o_col = vec4(1.0); o_nrm = vec4(0.0); return; }
   vec3 an = abs(v_nrm);
+  bool fx = an.x >= an.y && an.x >= an.z, fy = !fx && an.y >= an.z;
   vec3 lp = v_local * v_size.xyz;
-  vec2 puv = an.x > 0.5 ? lp.zy : an.y > 0.5 ? lp.xz : lp.xy;
-  vec2 cell = floor(puv + 1e-3);
-  float seed = v_size.w + (an.x > 0.5 ? 3.0 : an.y > 0.5 ? 7.0 : 11.0) + sign(dot(v_nrm, vec3(1.0, 2.0, 3.0))) * 5.0;
-  float n = h21(cell, seed);
+  vec2 puv = fx ? lp.zy : fy ? lp.xz : lp.xy;
+  vec2 fsz = fx ? v_size.zy : fy ? v_size.xz : v_size.xy;
+  vec2 cell = floor(puv + 1e-3), fine = floor(puv * 2.0 + 1e-3);
+  float fsgn = fx ? sign(v_nrm.x) : fy ? sign(v_nrm.y) : sign(v_nrm.z);
+  float seed = v_size.w + (fx ? 3.0 : fy ? 7.0 : 11.0) + fsgn * 5.0;
+  float n = h21(cell, seed), nf = h21(fine, seed + 2.0);
+  float dist = length(v_rel);
+  float fade = 1.0 - smoothstep(14.0, 42.0, dist);       // fine detail melts away with distance instead of shimmering
+  nf = mix(0.5, nf, fade);
   int pat = int(v_col.a + 0.5);
   vec3 c1 = pow(v_col.rgb, vec3(2.2)), c2 = pow(v_col2.rgb, vec3(2.2));
   float param = v_col2.a;
   vec3 base = c1;
   float emis = v_light.w;
-  float spec = 0.0;
-  if (pat == 0) base = c1 * (0.9 + 0.12 * n);
-  else if (pat == 1) { // fur
-    float streak = h21(vec2(cell.x, floor(cell.y / 3.0)), seed + 1.0);
-    base = c1 * (0.78 + 0.18 * streak + 0.1 * n);
-    if (n > 0.92) base = mix(base, c2, 0.6);
+  float spec = 0.0, rimK = 0.35, sss = 0.0;
+  bool shade = true;                                      // painted-in shading at the box borders
+  if (pat == 0) base = c1 * (0.9 + 0.08 * nf + 0.08 * vn2(puv * 0.4, seed));
+  else if (pat == 1) { // fur: soft tapering tufts over drifting patches of the second colour
+    float patchy = vn2(puv * 0.28, seed + 5.0);
+    base = mix(c1, c2, smoothstep(0.5, 0.95, patchy) * 0.6) * (0.9 + (patchy - 0.5) * 0.16) * furAt(puv, seed, dist);
+    rimK = 0.7;
   } else if (pat == 2) { // spots: smooth blobs in box space, snapped to pixel cells so they read as pixel art
     vec3 q = (floor(v_local * v_size.xyz + 1e-3) + 0.5) / max(param, 1.0) * 0.62 + v_size.w * 0.37;
     vec3 qi = floor(q), qf = fract(q); qf = qf * qf * (3.0 - 2.0 * qf);
@@ -109,29 +138,34 @@ void main() {
     float a001 = h21(qi.xy + (qi.z + 1.0) * 7.31, 2.0), a101 = h21(qi.xy + vec2(1, 0) + (qi.z + 1.0) * 7.31, 2.0);
     float a011 = h21(qi.xy + vec2(0, 1) + (qi.z + 1.0) * 7.31, 2.0), a111 = h21(qi.xy + vec2(1, 1) + (qi.z + 1.0) * 7.31, 2.0);
     float sp = mix(mix(mix(a000, a100, qf.x), mix(a010, a110, qf.x), qf.y), mix(mix(a001, a101, qf.x), mix(a011, a111, qf.x), qf.y), qf.z);
-    base = (sp > 0.56 ? c2 : c1) * (0.93 + 0.07 * n);
+    base = (sp > 0.56 ? c2 : c1) * 0.95 * furAt(puv, seed, dist);
+    rimK = 0.6;
   } else if (pat == 3) { // stripes
     float st = fract((puv.x + puv.y * 0.35) / max(param, 1.0));
-    base = (st < 0.4 ? c2 : c1) * (0.9 + 0.12 * n);
+    base = (st < 0.4 ? c2 : c1) * 0.95 * furAt(puv, seed, dist);
+    rimK = 0.6;
   } else if (pat == 4) { // belly gradient (lighter underside)
     float t = clamp(1.0 - v_local.y * 1.6, 0.0, 1.0);
-    base = mix(c1, c2, t * t) * (0.9 + 0.12 * n);
+    base = mix(c1, c2, t * t) * 0.95 * furAt(puv, seed, dist);
+    rimK = 0.6;
   } else if (pat == 5) { // rock with cracks
     float cr = h21(floor(cell / 2.0), seed + 4.0);
-    base = c1 * (0.75 + 0.3 * n);
+    base = c1 * (0.72 + 0.2 * n + 0.14 * nf);
     if (cr > 0.86 || n < 0.08) base = c2 * 0.7;
   } else if (pat == 6) { // moss / leaves patches
     float m = h21(floor(cell / 2.0), seed + 6.0);
-    base = mix(c1, c2, step(0.5, m)) * (0.75 + 0.3 * n);
-  } else if (pat == 7) { // cloth weave
-    float w = mod(cell.x + cell.y, 2.0);
-    base = c1 * (0.88 + 0.08 * w + 0.06 * n);
+    base = mix(c1, c2, step(0.5, m)) * (0.72 + 0.18 * n + 0.18 * nf);
+  } else if (pat == 7) { // cloth: a fine weave with soft folds running down it
+    float w = mod(fine.x + fine.y, 2.0) - 0.5;
+    float fold = vn2(vec2(puv.x * 0.55, puv.y * 0.16), seed + 1.0) - 0.5;
+    base = c1;
     if (param > 0.5 && mod(cell.y, max(param, 2.0)) < 1.0) base = c2;
-  } else if (pat == 8) { // metal
-    base = c1 * (0.85 + 0.15 * n); spec = 0.8;
+    base *= 0.94 + w * 0.045 * fade + (nf - 0.5) * 0.06 + fold * 0.26;
+  } else if (pat == 8) { // metal: brushed, with a pale sheen near the top of each plate
+    base = c1 * (0.84 + 0.1 * h21(vec2(floor(puv.y * 3.0), 0.0), seed) + 0.06 * n + 0.14 * smoothstep(0.55, 0.95, v_local.y)); spec = 0.8;
   } else if (pat == 9) { // bark
     float st = h21(vec2(cell.x, floor(cell.y / 4.0)), seed + 3.0);
-    base = mix(c1, c2, step(0.65, st)) * (0.8 + 0.2 * n);
+    base = mix(c1, c2, step(0.65, st)) * (0.78 + 0.12 * n + 0.14 * h21(vec2(fine.x, floor(puv.y / 3.0)), seed + 8.0));
   } else if (pat == 10) { // scales
     vec2 sc = vec2(puv.x + mod(floor(puv.y / 2.0), 2.0), puv.y);
     vec2 f = fract(sc / 2.0);
@@ -141,37 +175,104 @@ void main() {
     float cr = h21(floor(cell / 2.0), seed + 9.0);
     bool crack = cr > 0.78 || n > 0.93;
     base = crack ? c2 : c1 * (0.7 + 0.3 * n);
-    if (crack) emis = max(emis, 2.5);
+    if (crack) { emis = max(emis, 2.5); shade = false; }
   } else if (pat == 12) { // ice
-    base = c1 * (0.9 + 0.15 * n); spec = 0.9;
+    base = c1 * (0.9 + 0.15 * n); spec = 0.9; rimK = 1.2;
     if (h21(vec2(cell.x - cell.y, 0.0), seed) > 0.85) base = c2;
   } else if (pat == 13) { // glow (eyes etc)
-    base = c1; emis = max(emis, 3.0);
+    base = c1; emis = max(emis, 3.0); shade = false;
   } else if (pat == 14) { // feathers
     vec2 f = fract(vec2(puv.x / 2.0 + floor(puv.y / 2.0) * 0.5, puv.y / 2.0));
-    base = mix(c1, c2, smoothstep(0.55, 0.9, f.y)) * (0.88 + 0.12 * n);
+    base = mix(c1, c2, smoothstep(0.55, 0.9, f.y)) * (0.88 + 0.12 * n) * (1.0 - 0.1 * fade * step(0.86, f.x));
+    rimK = 0.6;
   } else if (pat == 15) { // flat (no noise)
-    base = c1;
+    base = c1; shade = false;
+  } else if (pat == 16) { // skin: smooth, warm where light passes through it; param > 0 paints a face on the front (-Z)
+    base = c1 * (0.97 + 0.04 * vn2(puv * 0.5, seed) + 0.02 * nf);
+    sss = 1.0;
+    if (param > 0.01 && !fx && !fy && fsgn < 0.0) {
+      vec2 q = (floor(puv * 2.0) + 0.5) / 2.0 / fsz;
+      float cheek = max(0.0, 1.0 - length((vec2(abs(q.x - 0.5), q.y) - vec2(0.36, 0.27)) * vec2(5.5, 8.0)));
+      base = mix(base, base * vec3(1.02, 0.7, 0.66), min(1.0, cheek * 1.6) * param);
+      base = mix(base, c2, 0.35 * smoothstep(0.66, 0.86, q.y));                                         // shade cast by the fringe
+      base = mix(base, c2, 0.4 * smoothstep(0.1, 0.0, q.y));                                           // under the chin
+      base = mix(base, c2, 0.3 * max(0.0, 1.0 - length((vec2(abs(q.x - 0.5), q.y) - vec2(0.23, 0.5)) * vec2(5.0, 5.0)))); // eye sockets
+    }
+  } else if (pat == 17) { // hair: long strands with a band of shine
+    float st = h21(vec2(fine.x, 0.0), seed), lk = h21(vec2(floor(puv.x / 1.5), 0.0), seed + 4.0);
+    float seg = h21(vec2(fine.x, floor(puv.y / 3.0 + st * 3.0)), seed + 1.0);
+    base = mix(c2, c1, 0.3 + 0.45 * lk + 0.4 * mix(0.5, st * 0.6 + seg * 0.4, fade));
+    float band = fy ? 0.35 : smoothstep(0.2, 0.0, abs(v_local.y - 0.68 - (st - 0.5) * 0.18));
+    base *= 0.92 + 0.42 * band * fade; rimK = 0.7;
+  } else if (pat == 18) { // living eye. param: 1 person, 2 animal, 3 glowing, sign = which side; +10 closed
+    shade = false; rimK = 0.0;
+    float mode = floor(abs(param) + 0.5), sg = param < 0.0 ? -1.0 : 1.0;
+    bool shut = mode > 9.5; if (shut) mode -= 10.0;
+    float ph = h21(vec2(v_size.w, 3.0), 1.0);
+    vec2 q = puv / fsz;
+    base = c2 * 0.8;
+    if (mode < 1.5 && !fx && !fy) {
+      vec2 g = (floor(q * vec2(8.0, 9.0)) + 0.5) / vec2(8.0, 9.0);
+      float gz = (h21(vec2(floor(u_time * 0.4 + ph * 9.0), 1.0), 5.0) - 0.5) * 0.2;                    // glances about
+      vec2 d = g - vec2(0.5 - sg * 0.07 + gz, 0.45);
+      base = vec3(0.74, 0.73, 0.71) * (1.0 - 0.45 * smoothstep(0.4, 0.85, g.y));
+      if (length(d / vec2(0.38, 0.5)) < 1.0) base = c1 * (1.8 - 1.6 * g.y);
+      if (length(d / vec2(0.2, 0.29)) < 1.0) base = vec3(0.012);
+      if (abs(d.x + 0.13) < 0.07 && abs(g.y - 0.62) < 0.1) { base = vec3(1.0); emis += 0.35; }
+      if (g.y > 0.87) base = vec3(0.028, 0.017, 0.013);                                                // lashes
+      float bt = fract(u_time * 0.21 + ph);
+      float lid = shut ? 1.0 : max(0.0, 1.0 - abs(bt / 0.018 - 1.0));
+      if (g.y > 1.0 - lid) base = c2;
+      if (lid > 0.5 && g.y < 0.16) base = vec3(0.03, 0.018, 0.014);
+    } else if (mode > 1.5 && (v_size.x < v_size.z ? fx : !fx && !fy && fsgn < 0.0)) {                  // set in the side of the head, or the front
+      vec2 g = (floor(q * 9.0) + 0.5) / 9.0;
+      base = vec3(0.012, 0.01, 0.009);
+      if (length((g - vec2(0.5, 0.48)) / vec2(0.46, 0.46)) < 1.0) base = c1 * (1.55 - 1.0 * g.y);
+      if (mode > 2.5) { emis = max(emis, 2.2); if (abs(g.x - 0.5) < 0.1) { base = vec3(0.01); emis = 0.0; } }
+      else {
+        if (length((g - vec2(0.5, 0.5)) / vec2(0.26, 0.32)) < 1.0) base = vec3(0.01);
+        if (abs(g.x - 0.33) < 0.12 && abs(g.y - 0.68) < 0.12) { base = vec3(1.0); emis += 0.3; }
+      }
+      if (shut) base = c2;
+    }
+  } else if (pat == 19) { // wool and tight curls: little rounded tufts
+    vec2 w = puv / 1.6; w.x += mod(floor(w.y), 2.0) * 0.5;
+    vec2 wi = floor(w), wf = fract(w) - 0.5;
+    float r = length(wf + (vec2(h21(wi, seed), h21(wi, seed + 1.0)) - 0.5) * 0.34) + (nf - 0.5) * 0.08;
+    base = mix(c1, c2, h21(wi, seed + 2.0) * 0.5) * mix(0.94, 1.04 - 0.33 * smoothstep(0.16, 0.64, r) + 0.12 * wf.y, fade);
+    rimK = 0.8;
+  } else if (pat == 20) { // leather: fine grain, scuffs and a dull shine
+    float sc = vn2(puv * vec2(1.4, 0.7), seed + 2.0);
+    base = mix(c1, c2, 0.35 * smoothstep(0.5, 0.9, sc)) * (0.92 + (nf - 0.5) * 0.14 + (sc - 0.5) * 0.16); spec = 0.3;
+  }
+  if (shade) {
+    float big = smoothstep(1.2, 2.6, min(fsz.x, fsz.y));
+    vec2 b2 = min(puv, fsz - puv);
+    base *= 1.0 - 0.16 * big * (1.0 - smoothstep(0.0, 0.9, min(b2.x, b2.y)));                          // creases between parts
+    if (!fy) base *= mix(1.0, 0.86 + 0.18 * v_local.y, smoothstep(2.0, 5.0, v_size.y));                // each part darkens towards its foot
   }
   vec3 albedo = base;
   vec3 N = normalize(v_wn);
+  vec3 V = -v_rel / max(dist, 1e-4);
   float sky = v_light.x, blk = v_light.y;
-  float NdotL = max(dot(N, u_lightDir), 0.0);
+  float rawL = dot(N, u_lightDir), NdotL = max(rawL, 0.0);
   float sh = (u_shadowsOn > 0.5 && NdotL > 0.0) ? shadowAt(v_shadow) : 1.0;
   sh *= smoothstep(0.35, 0.85, sky);
   vec3 direct = u_lightColor * NdotL * sh;
   vec3 amb = mix(u_ambDown, u_ambUp, N.y * 0.5 + 0.5) * sky * sky;
+  // light bounced back onto the shaded side, and a soft halo of sky along the outline
+  direct += u_lightColor * vec3(1.0, 0.93, 0.85) * (0.055 + 0.06 * (rawL * 0.5 + 0.5)) * sky * sky;
+  float rim = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0) * rimK;
+  amb += (u_ambUp * 1.6 + u_lightColor * 0.12 * sh) * rim * sky * sky;
+  if (sss > 0.0) direct += u_lightColor * sh * vec3(0.16, 0.045, 0.02) * (1.0 - NdotL) * smoothstep(-0.05, 0.25, rawL);
   float bl = blk * blk * blk * 0.6 + blk * blk * 0.6;
-  vec3 col = albedo * (direct + amb + u_blockColor * bl * 2.2 + vec3(0.012) + u_flash * sky * vec3(0.5, 0.55, 0.8));
+  vec3 col = albedo * (direct + amb + u_blockColor * bl * 2.2 * (1.0 + rim * 0.6) + vec3(0.012) + u_flash * sky * vec3(0.5, 0.55, 0.8));
   if (spec > 0.0) {
-    float dist0 = length(v_rel);
-    vec3 V = -v_rel / max(dist0, 1e-4);
     vec3 H = normalize(V + u_lightDir);
-    col += u_lightColor * sh * pow(max(dot(N, H), 0.0), 60.0) * spec * 0.6;
+    col += u_lightColor * sh * pow(max(dot(N, H), 0.0), spec > 0.5 ? 60.0 : 18.0) * spec * (spec > 0.5 ? 0.6 : 0.22);
   }
   col += albedo * emis;
   col = mix(col, vec3(0.85, 0.1, 0.07) * (0.3 + 0.7 * sky), clamp(v_light.z, 0.0, 1.0) * 0.42);
-  float dist = length(v_rel);
   col = applyFog(col, v_rel, dist);
   o_col = vec4(col, 1.0);
   o_nrm = vec4(N * 0.5 + 0.5, spec > 0.5 ? 0.35 : 0.0);
@@ -299,23 +400,36 @@ void main() {
 }`;
 
 // ------------------------------------------------------------------ geometry helpers
-// unit cube 0..1 with normals; 24 verts / 36 idx
+// Unit cube 0..1 with normals. The first 36 indices are the plain cube (used for shadows); the full list adds a strip
+// along each edge and a triangle at each corner, so the vertex shader can pull the faces in (O) and round the box off.
 function cubeGeometry() {
-  const P = [], N = [], idx = [];
-  const faces = [
-    [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 0]],
-    [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0], [-1, 0, 0]],
-    [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0], [0, 1, 0]],
-    [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1], [0, -1, 0]],
-    [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]],
-    [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, -1]],
-  ];
-  faces.forEach((f, fi) => {
-    for (let k = 0; k < 4; k++) { P.push(...f[k]); N.push(...f[4]); }
-    const b = fi * 4;
-    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
-  });
-  return { P: new Float32Array(P), N: new Float32Array(N), idx: new Uint16Array(idx) };
+  const P = [], N = [], O = [], idx = [], at = new Map();
+  const nrm = [], pos = []; // slightly inset copies, only used to get the triangle winding right
+  for (let f = 0; f < 6; f++) {
+    const ax = f >> 1, dir = f & 1 ? 1 : -1, n = [0, 0, 0]; n[ax] = dir;
+    for (let c = 0; c < 8; c++) {
+      const v = [c & 1, (c >> 1) & 1, (c >> 2) & 1];
+      if (v[ax] !== (dir > 0 ? 1 : 0)) continue;
+      const o = [0, 1, 2].map(k => k === ax ? 0 : v[k] ? -1 : 1);
+      at.set(f * 8 + c, P.length / 3);
+      P.push(...v); N.push(...n); O.push(...o); nrm.push(n); pos.push(v.map((q, k) => q + o[k] * 0.1));
+    }
+  }
+  const tri = (a, b, c) => {
+    const A = pos[a], B = pos[b], D = pos[c], u = B.map((q, k) => q - A[k]), w = D.map((q, k) => q - A[k]);
+    const g = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    const s = g.reduce((t, q, k) => t + q * (nrm[a][k] + nrm[b][k] + nrm[c][k]), 0);
+    if (s >= 0) idx.push(a, b, c); else idx.push(a, c, b);
+  };
+  for (let f = 0; f < 6; f++) { const v = []; for (let c = 0; c < 8; c++) if (at.has(f * 8 + c)) v.push(at.get(f * 8 + c)); tri(v[0], v[1], v[3]); tri(v[0], v[3], v[2]); }
+  for (let c = 0; c < 8; c++) for (let ax = 0; ax < 3; ax++) {
+    const d = c ^ (1 << ax); if (d < c) continue;          // edge from corner c to d along ax, shared by one face on each other axis
+    const [p, q] = [0, 1, 2].filter(k => k !== ax).map(k => k * 2 + ((c >> k) & 1));
+    const a = at.get(p * 8 + c), b = at.get(p * 8 + d), e = at.get(q * 8 + c), g = at.get(q * 8 + d);
+    tri(a, b, g); tri(a, g, e);
+  }
+  for (let c = 0; c < 8; c++) tri(...[0, 1, 2].map(k => at.get((k * 2 + ((c >> k) & 1)) * 8 + c)));
+  return { P: new Float32Array(P), N: new Float32Array(N), O: new Float32Array(O), idx: new Uint16Array(idx) };
 }
 
 const DEFAULT_TINT = { [TINT.GRASS]: [0.52, 0.74, 0.34], [TINT.FOLIAGE]: [0.42, 0.64, 0.28], [TINT.BIRCH]: BIRCH_TINT, [TINT.PINE]: PINE_TINT, [TINT.WATER]: [0.3, 0.5, 0.9] };
@@ -336,7 +450,10 @@ export class EntityRenderer {
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
     const nb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nb); gl.bufferData(gl.ARRAY_BUFFER, cube.N, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+    const ob = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ob); gl.bufferData(gl.ARRAY_BUFFER, cube.O, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(10); gl.vertexAttribPointer(10, 3, gl.FLOAT, false, 0, 0);
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, cube.idx, gl.STATIC_DRAW);
+    this.boxIdx = cube.idx.length;
     this.instBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
     this.instCap = 4096;
@@ -420,7 +537,7 @@ export class EntityRenderer {
     gl.bindVertexArray(this.boxVAO);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.instData, 0, this.instCount * 32);
-    gl.drawElementsInstanced(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0, this.instCount);
+    gl.drawElementsInstanced(gl.TRIANGLES, shadowPass ? 36 : this.boxIdx, gl.UNSIGNED_SHORT, 0, this.instCount);
     gl.bindVertexArray(null);
   }
 

@@ -311,7 +311,7 @@ export class Dragon extends Mob {
 // whole-body pitch for flight is applied through the body part
 ANIMS.dragon = (m, P, t) => {
   const idx = m.model.index;
-  const add = (n, rx = 0, ry = 0, rz = 0, tx = 0, ty = 0, tz = 0) => { const i = idx[n]; if (i === undefined) return; const p = P[i]; p[0] += rx; p[1] += ry; p[2] += rz; p[3] += tx; p[4] += ty; p[5] += tz; };
+  const add = (n, rx = 0, ry = 0, rz = 0, tx = 0, ty = 0, tz = 0) => { const i = idx[n]; if (i === undefined) return; const p = P[i]; p[0] -= rx; p[1] += ry; p[2] += rz; p[3] += tx; p[4] += ty; p[5] += tz; };
   const flying = m.flying && !m.onGround;
   const flap = flying ? Math.sin(m.flapT || t * 6) : 0;
   const glide = flying ? 0.15 : 0;
