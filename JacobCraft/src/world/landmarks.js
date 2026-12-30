@@ -98,6 +98,7 @@ class LB extends SB {
   }
   chest(x, y, z, loot, meta = 0) { this.set(x, y, z, B.chest, meta); if (this.inChunk(x, z)) { const [wx, wz] = this.w(x, z); this.out.push({ type: 'chest', x: wx, y: this.oy + y, z: wz, loot }); } }
   who(kind, x, y, z, n = 1, more = {}) { if (this.inChunk(x, z)) { const [wx, wz] = this.w(x, z); this.out.push(Object.assign({ type: 'mobs', kind, x: wx, y: this.oy + y, z: wz, n }, more)); } }
+  npc(role, x, y, z) { if (this.inChunk(x, z)) { const [wx, wz] = this.w(x, z); this.out.push({ type: 'npc', role, x: wx, y: this.oy + y, z: wz, seed: (this.seed ^ (x * 73 + z * 179)) >>> 0 }); } }
   post(x, y0, z, y1, id) { for (let y = y0; y <= y1; y++) this.set(x, y, z, id); }
 }
 const topOf = (biome) => biome === BIOME.DESERT ? B.sand : biome === BIOME.BADLANDS ? B.red_sand : COLD.includes(biome) ? B.snowy_grass : B.grass;
@@ -165,7 +166,7 @@ export const LANDMARKS = {
     for (const [x, z] of [[-14, 8], [-14, 12], [-17, 10]]) { b.set(x, 0, z, B.oak_fence); b.set(x, 1, z, B.hay_bale); b.set(x, 2, z, B.pumpkin, 1); }
     for (const [x, z] of [[-4, -15], [4, -15], [-4, 0], [4, 0], [-13, 3], [13, 3]]) b.set(x, 0, z, B.lamp_post);
     b.each(-19, -19, 19, 19, (x, z, wx, wz) => { const v = b.h(wx, 99, wz); if (v < 0.1 && b.ctx.get(wx, s.y, wz) === 0 && b.ctx.get(wx, s.y - 1, wz) === turf) b.set(x, 0, z, v < 0.07 ? B.tall_grass : [B.flower_rosebell, B.flower_sunpetal, B.flower_skybloom][floor(v * 1e4) % 3]); });
-    b.who('cursed_knight', 0, 1, 15); b.who('cursed_knight', -5, 0, -4); b.who('cursed_knight', 5, 0, -4); b.who('cursed_knight', -20, 9, 6); b.who('cursed_knight', 6, 7, 9);
+    b.who('cursed_knight', 0, 1, 15); b.who('cursed_knight', -5, 0, -4); b.who('cursed_knight', 5, 0, -4); b.who('cursed_knight', -20, 9, 6); b.who('cursed_knight', 6, 7, 9); b.npc('ruler', 4, 7, 13); b.npc('stablehand', 14, 0, -8);
   },
 
   // =============================================================== pirate ship
@@ -205,7 +206,7 @@ export const LANDMARKS = {
     for (const z of [-10, -7]) { b.set(-2, -2, z, B.bed, 2); b.set(-2, -2, z + 1, B.bed, 6); }
     b.chest(0, -2, 16, 'pirate', 0); b.chest(-1, -2, 16, 'pirate', 0); b.fill(1, -2, 16, 2, -2, 17, B.gold_block); b.set(1, -1, 17, B.gold_block);
     b.set(-3, 4, 17, B.bed, 2); b.set(-3, 4, 18, B.bed, 6); b.set(0, 4, 16, B.oak_table); b.set(0, 5, 16, B.candle); b.set(0, 4, 17, B.oak_chair, 0); b.chest(3, 4, 17, 'pirate', 3); b.set(3, 4, 14, B.bookshelf); b.set(3, 5, 14, B.bookshelf); b.set(0, 6, 15, B.lantern, 1);
-    b.who('pirate', 0, 4, 15, 1, { variant: 3 }); b.who('pirate', 1, 4, -4, 2, { variant: 0 }); b.who('pirate', -1, 4, 7, 1, { variant: 1 }); b.who('pirate', 0, 8, 17, 1, { variant: 2 }); b.who('pirate', 0, -2, 2, 1, { variant: 2 });
+    b.who('pirate', 0, 4, 15, 1, { variant: 3 }); b.who('pirate', 1, 4, -4, 2, { variant: 0 }); b.who('pirate', -1, 4, 7, 1, { variant: 1 }); b.who('pirate', 0, 8, 17, 1, { variant: 2 }); b.who('pirate', 0, -2, 2, 1, { variant: 2 }); b.npc('castaway', 1, -2, -9);
   },
 
   // =============================================================== lighthouse
@@ -226,6 +227,7 @@ export const LANDMARKS = {
     // the keeper's rooms
     b.set(-3, 0, 1, B.bed, 2); b.set(-3, 0, 2, B.bed, 6); b.set(3, 0, 0, B.furnace, 3); b.set(3, 0, 1, B.crafting_table); b.set(2, 0, 2, B.barrel); b.set(2, 3, -2, B.torch, 0); b.set(-2, 6, 0, B.lantern, 0); b.set(-2, 5, 0, B.oak_fence);
     b.chest(2, 9, 1, 'lighthouse', 3); b.set(-2, 9, 1, B.bookshelf); b.set(-2, 10, 1, B.bookshelf); b.set(2, 19, 0, B.barrel); b.set(-2, 12, 0, B.lantern, 0); b.set(-2, 11, 0, B.oak_fence); b.set(-2, 9, 0, B.oak_fence); b.set(-2, 10, 0, B.oak_fence);
+    b.npc('keeper', 1, 0, -2);
   },
 
   // =============================================================== windmill
@@ -242,6 +244,7 @@ export const LANDMARKS = {
     b.set(0, 11, -4, B.oak_log, 2); b.set(0, 11, -5, B.stripped_oak_log, 2); b.set(0, 11, -3, B.oak_log, 2);
     for (let k = 1; k <= 8; k++) for (const [dx, dy, px, py] of [[1, 0, 0, 1], [-1, 0, 0, -1], [0, 1, -1, 0], [0, -1, 1, 0]]) { b.set(dx * k, 11 + dy * k, -5, B.oak_fence); if (k > 1) for (const q of [1, 2]) b.set(dx * k + px * q, 11 + dy * k + py * q, -5, k === 8 && q === 2 ? 0 : B.wool_white); }
     b.set(-2, 0, 1, B.hay_bale); b.set(-2, 1, 1, B.hay_bale); b.set(-2, 0, 0, B.hay_bale); b.set(2, 0, 1, B.barrel); b.set(2, 0, 0, B.crafting_table); b.chest(-2, 6, 0, 'village', 1); b.set(2, 6, 0, B.crate); b.who('chicken', 3, 0, -5, 3); b.who('cat', 0, 6, 0);
+    b.npc('miller', 1, 0, -1);
   },
 
   // =============================================================== treehouse
@@ -258,7 +261,7 @@ export const LANDMARKS = {
     for (let y = 0; y <= H; y++) b.set(0, y, -2, B.ladder, 2); b.set(0, H, -2, B.ladder, 2); b.set(0, H + 1, -2, 0); b.fill(-1, 0, -2, -1, 2, -2, 0); b.set(0, H, -3, 0); b.set(0, H + 1, -3, 0); b.set(0, H + 2, -3, pl); b.set(0, H - 1, -3, pl);
     b.set(-3, H, 2, B.bed, 2); b.set(-3, H, 3, B.bed, 6); b.chest(3, H, 3, 'treehouse', 3); b.set(2, H, 3, B.crafting_table); b.set(-3, H, -2, B.bookshelf); b.set(-3, H + 1, -2, B.flower_pot); b.set(2, H + 2, 2, B.lantern, 1); b.set(-2, H + 2, 2, B.lantern, 1);
     for (const [x, z] of [[6, 0], [-6, 0], [0, 6]]) b.set(x, H + 1, z, B.lantern, 0); for (const [x, y, z] of [[-3, H - 2, -3], [3, H - 2, 3], [4, H - 2, -2]]) { b.set(x, y, z, B.oak_fence); b.set(x, y - 1, z, B.lantern, 1); }
-    if (jungle) b.who('monkey', 2, H, 2, 2);
+    if (jungle) b.who('monkey', 2, H, 2, 2); b.npc('hermit', -2, H, 0);
   },
 
   // =============================================================== jungle temple
@@ -276,7 +279,7 @@ export const LANDMARKS = {
     b.fill(-5, -6, -4, 5, -2, 6, 0); b.walls(-6, -7, -5, 6, -2, 7, M); b.fill(-6, -7, -5, 6, -7, 7, B.ancient_bricks); for (let y = -6; y <= 0; y++) { b.set(-5, y, 0, B.ladder, 3); b.set(-6, y, 0, B.mossy_cobblestone); } b.set(-5, 0, 0, 0);
     b.chest(4, -6, 0, 'temple', 3); b.chest(4, -6, 2, 'jungle', 3); b.set(4, -6, 1, B.emerald_block); b.set(0, -6, -3, B.lantern, 0); b.set(0, -6, 5, B.lantern, 0); b.fill(-1, -7, 0, 1, -7, 2, B.lava);
     b.each(-12, -12, 12, 12, (x, z, wx, wz) => { const v = b.h(wx, 55, wz); if (v < 0.16) for (let y = 14; y > 0; y--) { if (b.ctx.get(wx, s.y + y, wz) === 0 && b.ctx.get(wx, s.y + y - 1, wz) > 0 && BLOCKS[b.ctx.get(wx, s.y + y - 1, wz)].opaque && (x < -7 || x > 7 || z > 7)) { b.set(x, y, z, v < 0.06 ? B.fern : B.teak_leaves); break; } } });
-    b.who('mummy', 0, 0, 2, 2); b.who('mummy', 2, -6, 4, 2); b.who('jaguar', 0, 0, -6);
+    b.who('mummy', 0, 0, 2, 2); b.who('mummy', 2, -6, 4, 2); b.who('jaguar', 0, 0, -6); b.npc('explorer', 4, 0, -13);
   },
 
   // =============================================================== igloo
@@ -288,6 +291,7 @@ export const LANDMARKS = {
     // under the rug: a frozen cellar
     b.fill(-3, -7, 0, 3, -3, 5, 0); b.walls(-4, -8, -1, 4, -3, 6, B.frost_bricks); b.fill(-4, -8, -1, 4, -8, 6, B.stone_bricks); b.fill(-4, -2, -1, 4, -2, 6, B.stone_bricks); for (let y = -7; y <= -1; y++) { b.set(1, y, 3, B.ladder, 2); b.set(1, y, 4, B.frost_bricks); } b.set(1, 0, 3, B.carpet_blue);
     b.chest(-3, -7, 5, 'igloo', 0); b.set(3, -7, 5, B.alchemy_table); b.set(3, -7, 1, B.frostite_block); b.set(-3, -7, 1, B.glow_lantern, 0); b.set(2, -7, 1, B.glow_lantern, 0);
+    b.npc('icefisher', 2, 0, -1);
   },
 
   // =============================================================== bandit camp
@@ -303,7 +307,7 @@ export const LANDMARKS = {
     // lookout
     for (const [x, z] of [[-3, -8], [-1, -8], [-3, -6], [-1, -6]]) b.post(x, 0, z, 6, log); b.fill(-4, 5, -9, 0, 5, -5, B.oak_planks); b.walls(-4, 6, -9, 0, 6, -5, B.oak_fence); b.fill(-3, 5, -8, -1, 5, -6, B.oak_planks); b.fill(-4, 8, -9, 0, 8, -5, B.thatch); b.post(-3, 6, -8, 7, B.oak_fence); b.post(-1, 6, -8, 7, B.oak_fence); b.post(-3, 6, -6, 7, B.oak_fence); b.post(-1, 6, -6, 7, B.oak_fence);
     for (let y = 0; y <= 5; y++) b.set(-2, y, -5, B.ladder, 0), y < 5 && b.set(-2, y, -6, B.oak_planks); b.set(-2, 6, -5, 0); b.set(-2, 7, -7, B.lantern, 1);
-    b.who('bandit', 0, 0, -2, 2); b.who('bandit', 3, 0, 2, 1, { variant: 2 }); b.who('bandit', -2, 6, -7, 1, { variant: 1 }); b.who('horse', 6, 0, 0);
+    b.who('bandit', 0, 0, -2, 2); b.who('bandit', 3, 0, 2, 1, { variant: 2 }); b.who('bandit', -2, 6, -7, 1, { variant: 1 }); b.who('horse', 6, 0, 0); b.npc('tradesman', 5, 0, 3);
   },
 
   // =============================================================== stone circle
@@ -314,6 +318,7 @@ export const LANDMARKS = {
     for (const [x, z, m] of [[0, 8, 0], [0, -8, 0], [8, 0, 1], [-8, 0, 1]]) { b.fill(x - (m ? 0 : 3), 6, z - (m ? 3 : 0), x + (m ? 0 : 3), 6, z + (m ? 3 : 0), S); for (const q of [-3, 3]) b.post(x + (m ? 0 : q), 0, z + (m ? q : 0), 5, B.mossy_cobblestone); }
     b.fill(-1, 0, -1, 1, 0, 1, B.marble_bricks); b.set(0, 1, 0, B.runic_altar); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.set(x, 1, z, B.candle); for (const [x, z] of [[4, 4], [-4, 4], [4, -4], [-4, -4]]) { b.set(x, 0, z, B.rune_stone); b.set(x, 1, z, B.glow_lantern, 0); }
     b.fill(-1, -4, -1, 1, -2, 1, 0); b.walls(-2, -5, -2, 2, -2, 2, B.ancient_bricks); b.fill(-2, -5, -2, 2, -5, 2, B.ancient_bricks); b.chest(0, -4, 0, 'ancient', 0); b.set(1, -4, -1, B.glowcap); b.fill(-1, -5, 3, 1, -2, 3, B.ancient_bricks); for (let y = -4; y < 0; y++) b.set(0, y, 2, B.ladder, 2); b.set(0, -1, 3, B.ancient_bricks); b.set(0, 0, 2, 0); b.who('glowmoth', 0, 3, 3, 4, { spread: 8 });
+    b.npc('druid', 3, 0, -2);
   },
 
   // =============================================================== pagoda
@@ -335,7 +340,7 @@ export const LANDMARKS = {
     for (let k = 1; k < 11; k++) { b.set(3, k, 2, B.ladder, 2); b.set(3, k, 3, B.cherry_planks); } b.set(3, 11, 2, 0);
     b.fill(-2, 1, 3, 2, 1, 4, B.marble_bricks); b.set(0, 2, 4, B.gold_block); b.set(0, 3, 4, B.candle); b.set(-2, 2, 4, B.flower_pot); b.set(2, 2, 4, B.flower_pot); b.fill(0, 1, -4, 0, 1, 2, B.carpet_red); b.chest(-4, 1, 3, 'shrine', 1); b.chest(0, 11, 2, 'shrine', 0); b.set(-3, 6, 3, B.bookshelf); b.set(-2, 6, 3, B.bookshelf);
     b.disc(8, -1, 6, 2, B.water); b.disc(8, -2, 6, 2, B.sand); b.set(8, 0, 6, B.lily_pad); for (const x of [-3, 3]) { b.post(x, 0, -9, 4, B.cherry_log); } b.fill(-4, 5, -9, 4, 5, -9, roof); b.fill(-3, 4, -9, 3, 4, -9, B.cherry_planks); b.fill(-1, 0, -9, 1, 3, -9, 0);
-    b.who('red_panda', -6, 0, -8, 2);
+    b.who('red_panda', -6, 0, -8, 2); b.npc('master', 2, 1, 0);
   },
 
   // =============================================================== mushroom cottage
@@ -348,6 +353,7 @@ export const LANDMARKS = {
     b.set(0, 0, -4, B.oak_door, 0); b.set(0, 1, -4, B.oak_door, 8); b.set(0, 2, -4, B.mushroom_stem); b.set(0, 0, -5, 0); b.set(1, 2, -5, B.torch, 3); for (const x of [-4, 4]) for (const z of [0, 1]) b.set(x, 2, z, B.glass); b.set(-2, 7, -4, 0);
     for (let y = 0; y < 6; y++) { b.set(0, y, 3, B.ladder, 2); b.set(0, y, 4, B.mushroom_stem); } b.set(0, 6, 3, 0);
     b.set(-2, 0, 1, B.furnace, 1); b.set(-2, 0, 0, B.crafting_table); b.set(2, 0, 0, B.oak_table); b.set(2, 1, 0, B.candle); b.set(2, 0, 1, B.oak_chair, 0); b.set(-1, 4, 0, B.lantern, 1); b.set(-3, 6, 0, B.bed, 2); b.set(-3, 6, 1, B.bed, 6); b.chest(3, 6, 0, 'cottage', 3); b.set(3, 6, 1, B.bookshelf); b.set(1, 6, -2, B.lantern, 0); b.set(3, 0, -5, B.glowcap); b.set(-3, 0, -5, B.mushroom_red); b.set(-4, 0, -5, B.mushroom_brown); b.who('frog', 2, 0, -6, 2);
+    b.npc('witch', 1, 0, -1);
   },
 
   // =============================================================== oasis
@@ -355,6 +361,7 @@ export const LANDMARKS = {
     b.level(-10, -10, 10, 10, 6, B.sandstone, 11); b.each(-10, -10, 10, 10, (x, z, wx, wz) => { const d = hypot(x * 0.86, z) + b.h(wx, 0, wz) * 1.4 - 0.7; if (d > 10) return; b.set(x, -2, z, B.sandstone); if (d < 5) { b.set(x, -1, z, B.water); b.set(x, -2, z, d < 3.6 ? B.water : B.sand); b.set(x, -3, z, d < 3.6 ? B.sand : B.sandstone); if (d > 3 && b.h(wx, 7, wz) < 0.09) b.set(x, 0, z, B.lily_pad); return; } b.set(x, -1, z, d < 8 ? B.grass : B.sand); if (d < 8) { const v = b.h(wx, 5, wz); if (v < 0.42) b.set(x, 0, z, d < 6 && v < 0.16 ? B.reeds : v < 0.3 ? B.tall_grass : v < 0.34 ? B.flower_pinkmallow : B.fern); } });
     [[6, 2, 7], [-6, -3, 8], [-4, 6, 6], [3, -7, 7]].forEach(([x, z, h], i) => { b.set(x, -1, z, B.dirt); let px = x; for (let y = 0; y < h; y++) { if (y === 3 || y === 6) px += i & 1 ? 1 : -1; b.set(px, y, z, B.palm_log); } for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) for (let k = 1; k <= (dx && dz ? 2 : 4); k++) b.set(px + dx * k, h - (k > 2 ? k - 2 : 0), z + dz * k, B.palm_leaves); b.set(px, h, z, B.palm_leaves); });
     b.fill(6, 0, 5, 9, 0, 8, B.carpet_red); for (const [x, z] of [[6, 5], [9, 5], [6, 8], [9, 8]]) b.post(x, 0, z, 2, B.oak_fence); b.fill(5, 3, 4, 10, 3, 9, (s.seed & 1) ? B.wool_orange : B.wool_purple); b.fill(6, 4, 5, 9, 4, 8, B.wool_white); b.chest(9, 0, 7, 'camp', 3); b.set(8, 2, 7, B.lantern, 1); b.set(7, 0, 7, B.oak_stool); b.set(4, 0, 9, B.campfire);
+    b.npc('nomad', 7, 0, 6);
   },
 
   // =============================================================== floating island
@@ -371,7 +378,7 @@ export const LANDMARKS = {
     b.disc(3, 1, 1, 4, B.marble_bricks); b.each(-1, -3, 7, 5, (x, z) => { if (hypot(x - 3, z - 1) < 4.4) for (let y = 2; y < 7; y++) b.set(x, y, z, 0); }); for (const [x, z] of [[0, -2], [6, -2], [0, 4], [6, 4]]) { b.post(x, 1, z, 5, B.marble); } b.walls(0, 6, -2, 6, 6, 4, B.marble_bricks); b.set(3, 2, 1, B.gold_block); b.chest(3, 3, 1, 'sky', 0); b.set(1, 2, 1, B.lantern, 0); b.set(5, 2, 1, B.lantern, 0);
     b.fill(-1, 1, -10, 1, 1, -6, B.water); b.fill(-2, 0, -11, 2, 0, -5, B.dirt); b.fill(-2, 1, -5, 2, 1, -5, green); b.fill(-2, 1, -10, -2, 1, -6, green); b.fill(2, 1, -10, 2, 1, -6, green);
     b.each(0, -14, 0, -11, (x, z, wx, wz) => { if (z > -14) { b.set(x, 1, z, B.water); b.set(x, 0, z, green); b.set(x, 2, z, 0); } else for (let y = 1; s.y + y > 1; y--) { const id = b.ctx.get(wx, s.y + y, wz); if (id > 0 && s.y + y <= s.ground + 24 && BLOCKS[id].solid && !BLOCKS[id].name.endsWith('_leaves')) break; b.set(x, y, z, B.water); } });
-    b.who('butterfly', 0, 4, 4, 4, { spread: 9 }); b.who('rabbit', -2, 3, -2, 2);
+    b.who('butterfly', 0, 4, 4, 4, { spread: 9 }); b.who('rabbit', -2, 3, -2, 2); b.npc('sage', 3, 2, -1);
   },
 
   // =============================================================== dungeon
@@ -383,7 +390,7 @@ export const LANDMARKS = {
     for (const x of [-4, 4]) for (const z of [-4, 4]) { b.post(x, 0, z, 4, B.darkstone_bricks); b.set(x, 2, z + Math.sign(-z), B.torch, z > 0 ? 3 : 1); }
     b.fill(-1, 0, -1, 1, 0, 1, B.darkstone_bricks); b.set(0, 1, 0, B.campfire); b.each(-14, -14, 14, 14, (x, z, wx, wz) => { const v = b.h(wx, 17, wz); if (v < 0.05) { const h = max(abs(x), abs(z)) <= 5 ? 4 : 3; if (b.ctx.get(wx, s.y + h, wz) === 0) b.set(x, h, z, B.cobweb); } else if (v > 0.985 && b.ctx.get(wx, s.y, wz) === 0) b.set(x, 0, z, B.bone_block); });
     b.chest(-14, 0, 0, 'dungeon', 1); b.chest(14, 0, 0, 'dungeon', 3); b.chest(0, 0, 14, 'dungeon', 0); b.set(-14, 0, 2, B.barrel); b.set(-14, 0, -2, B.barrel); b.set(2, 0, 14, B.bookshelf); b.set(-2, 0, 14, B.bookshelf); b.set(-11, 3, 0, B.lantern, 1); b.set(11, 3, 0, B.lantern, 1); b.set(0, 3, 11, B.lantern, 1);
-    b.who('bonewalker', 0, 0, 3, 2); b.who('bonewalker', -11, 0, 1, 1); b.who((s.seed & 1) ? 'cave_crawler' : 'shambler', 11, 0, 1, 2); b.who((s.seed & 6) ? 'shambler' : 'cursed_knight', 0, 0, 11, 1);
+    b.who('bonewalker', 0, 0, 3, 2); b.who('bonewalker', -11, 0, 1, 1); b.who((s.seed & 1) ? 'cave_crawler' : 'shambler', 11, 0, 1, 2); b.who((s.seed & 6) ? 'shambler' : 'cursed_knight', 0, 0, 11, 1); b.npc('prisoner', -5, 0, -5);
   },
 };
 export function buildLandmark(gen, ctx, s, out) { LANDMARKS[s.type](new LB(gen, ctx, s, out), s); }

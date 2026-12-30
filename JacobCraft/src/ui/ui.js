@@ -147,6 +147,8 @@ export class UI {
   updateHUD(dt) {
     const g = this.g, p = g.player;
     if (!p) return;
+    const tg = !this.screen && g.interaction && g.interaction.target, who = tg && tg.type === 'entity' && tg.e.isVillager && !tg.e.sleeping && tg.t < 5 ? tg.e : null;
+    if (who !== this._talkTo) { this._talkTo = who; if (!this.talkHint) { this.talkHint = el('div', '', this.hud); this.talkHint.id = 'talkHint'; } this.talkHint.textContent = who ? `Right click to talk to ${who.name}` : ''; }
     if (this.hotbarDirty) {
       for (let i = 0; i < 9; i++) this.renderStackInto(this.hslots[i], p.inventory.slots[i]);
       const off = p.off && p.off.slots[0]; this.renderStackInto(this.offSlot, off); this.offSlot.classList.toggle('hidden', !off);

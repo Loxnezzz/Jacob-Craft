@@ -597,7 +597,7 @@ export class Game {
       this.nearWater = Math.min(1, water / 4); this.nearLava = Math.min(1, lava / 3); this.nearFire = Math.min(1, fire / 2);
       this.nearLeaves = Math.min(1, leaves / 12);
       this.nearOcean = (this.nearOcean || 0) * 0.7 + Math.min(1, sea / 10) * 0.3;
-      if ((this._villT = (this._villT || 0) - 1) <= 0) { this._villT = 8; this.nearVillage = this.entities.list.some(e => e.kind === 'villager' && Math.abs(e.x - p.x) < 48 && Math.abs(e.z - p.z) < 48) ? 1 : 0; }
+      if ((this._villT = (this._villT || 0) - 1) <= 0) { this._villT = 8; this.nearVillage = this.entities.list.some(e => e.kind === 'villager' && !e.data.role && Math.abs(e.x - p.x) < 48 && Math.abs(e.z - p.z) < 48) ? 1 : 0; }
     }
     this.skyExposure += ((this.skyExposureTarget ?? 1) - this.skyExposure) * Math.min(1, dt * 2);
     this.weather.update(dt * ts, { biome: this.currentBiomeId, x: p.x, y: p.y, z: p.z, timeOfDay: this.dayTime, underwater: p.liquid.eyeInWater });

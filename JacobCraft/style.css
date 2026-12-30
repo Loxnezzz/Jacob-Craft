@@ -49,6 +49,27 @@ img.icon, .slot img { image-rendering: pixelated; }
 #faceView.heart_glasses { background: radial-gradient(ellipse at 50% 46%, transparent 60%, rgba(255, 90, 150, 0.3) 100%); }
 #faceView.star_glasses { background: radial-gradient(ellipse at 50% 46%, transparent 60%, rgba(255, 200, 40, 0.28) 100%); }
 #faceView.glasses_3d { background: linear-gradient(90deg, rgba(255, 30, 40, 0.24), transparent 30%, transparent 70%, rgba(30, 110, 255, 0.24)); }
+#talkHint { position: absolute; left: 50%; top: 56%; transform: translateX(-50%); font-size: 22px; color: #ffe9a0; text-shadow: 2px 2px 0 #000; white-space: nowrap; pointer-events: none; }
+/* the talking window */
+.talk { width: min(760px, 96vw); }
+.talk-top { display: flex; gap: 14px; }
+.talk-face { flex: none; width: 168px; height: 184px; border: 3px solid; border-color: #555 #eee #eee #555; background: radial-gradient(circle at 50% 35%, #7d93b4, #2c3448); overflow: hidden; }
+.talk-face canvas { display: block; width: 100%; height: 100%; }
+.talk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.talk-name { font: 17px var(--font-title); color: #6a3a10; }
+.talk-name span { font: 19px var(--font-ui); color: #55504a; margin-left: 10px; }
+.talk-words { min-height: 78px; margin: 6px 0 8px; padding: 7px 10px; font-size: 23px; line-height: 24px; color: #26221c; background: #f0ead8; border: 2px solid; border-color: #8a8272 #fff #fff #8a8272; }
+.talk-asks { display: flex; flex-wrap: wrap; gap: 6px; }
+.talk-asks .seen { opacity: 0.7; }
+.talk-asks .shop { background: linear-gradient(#b08a34, #8a6820); box-shadow: inset 2px 2px 0 #e8cc80, inset -2px -3px 0 #5a4210; }
+.talk-job { margin: 12px 0 4px; padding: 8px 10px; background: #e4d6a4; border: 2px solid; border-color: #fff4c8 #8a7434 #8a7434 #fff4c8; font-size: 21px; line-height: 22px; color: #3a2c08; }
+.talk-job .ask b { display: inline-block; width: 20px; text-align: center; background: #e0a010; color: #fff; margin-right: 4px; }
+.talk-job .row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.talk-job .slot { width: 38px; height: 38px; }
+.talk-job .left { color: #8a3a14; } .talk-job .left.ok { color: #2a7a1c; }
+.talk-job .arrow { font-size: 24px; } .talk-job .btn { margin-left: auto; }
+.talk .trade-list { margin-top: 10px; max-height: 214px; }
+@media (max-width: 560px) { .talk-face { width: 100px; height: 110px; } }
 #stats { width: 100%; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 2px; }
 .statRow { display: flex; gap: 0px; }
 .statCol { display: flex; flex-direction: column; gap: 2px; }

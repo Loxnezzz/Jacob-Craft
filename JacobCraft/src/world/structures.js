@@ -661,6 +661,7 @@ function buildAirstrip(gen, ctx, s, out) {
   if (here(7, -9)) { for (let y = 0; y < 5; y++) sb.set(7, y, -9, B.oak_fence); }
   for (let k = 0; k < 4; k++) if (here(7, -10 - k)) sb.set(7, 4, -10 - k, k & 1 ? B.wool_white : B.wool_orange);
   if (here(X1 - 1, 5)) { sb.set(X1 - 1, 0, 5, B.chest, 1); const [cx, cz] = sb.w(X1 - 1, 5); out.push({ type: 'chest', x: cx, y: s.y, z: cz, loot: 'airstrip' }); }
+  if (here(8, 4)) { const [nx, nz] = sb.w(8, 4); out.push({ type: 'npc', role: 'pilot', x: nx, y: s.y, z: nz, seed: s.seed >>> 0 }); }
   if (here(13, 0)) { const [px, pz] = sb.w(13, 0); out.push({ type: 'plane', kind: r.next() < 0.45 ? 'warbird' : 'biplane', x: px + 0.5, y: s.y, z: pz + 0.5, yaw: Math.PI / 2 - s.rot * Math.PI / 2, paint: r.pick(['red', 'blue', 'yellow', 'green', 'orange', 'white', 'purple', 'black']) }); }
 }
 
@@ -770,6 +771,7 @@ function buildMineshaft(gen, ctx, s, out) {
   walk(s.x, s.z, 0, 1, r.irange(20, 40), 0);
   const y = s.y;
   const T = gen.terrain;
+  if (s.x >= ctx.x0 && s.x < ctx.x0 + 16 && s.z >= ctx.z0 && s.z < ctx.z0 + 16 && T.column(s.x, s.z, {}).height > Math.max(y + 7, SEA)) out.push({ type: 'npc', role: 'oldminer', x: s.x, y, z: s.z, seed: s.seed >>> 0 });
   for (const [x, z, dx, dz, i] of segs) {
     if (x < ctx.x0 - 2 || x > ctx.x0 + 17 || z < ctx.z0 - 2 || z > ctx.z0 + 17) continue;
     const surf = T.column(x, z, {}).height;

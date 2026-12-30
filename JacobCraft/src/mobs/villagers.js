@@ -9,6 +9,9 @@ import { B, BLOCKS, SHAPE } from '../world/blocks.js';
 import { RNG } from '../core/noise.js';
 import { el } from '../ui/ui.js';
 import { escapeHtml } from '../ui/menus.js';
+import { NPCS } from './npcs.js';
+import { openTalk } from '../ui/talk.js';
+import { mat4 } from '../core/math.js';
 
 const SKINS = ['#f0c8a0', '#d8a878', '#b07a50', '#8a5a3a', '#e8b890', '#6a4428'];
 const HAIRS = ['#3a2418', '#6a4428', '#c8a040', '#1a1414', '#8a3a1a', '#d8d0c8', '#4a3020'];
@@ -40,7 +43,7 @@ const HAT = {
   pointy: (c, c2) => [box([-6, 7.4, -6], [12, 0.8, 12], c, PAT.cloth), box([-4, 8.2, -4], [8, 3.4, 8], c, PAT.cloth, c2, 3), box([-3, 11.6, -2.6], [6, 3, 6], c, PAT.cloth), box([-2, 14.6, -1.4], [4, 3, 4], c, PAT.cloth), box([-1, 17.6, -0.2], [2, 2.6, 2], c, PAT.cloth),
     box([-0.5, 20, 0.6], [1, 1, 1], '#ffe070', PAT.glow), box([-3.4, 9.4, -4.1], [0.8, 0.8, 0.1], '#ffe070', PAT.glow), box([2, 12.6, -3.1], [0.7, 0.7, 0.1], '#ffe070', PAT.glow), box([0.6, 15.4, -1.5], [0.6, 0.6, 0.1], '#ffe070', PAT.glow)],
 };
-const PROPS = {
+const PROPS = { // things to carry
   hoe: [box([-0.45, -11.6, -7.5], [0.9, 0.9, 9.5], '#8a6236', PAT.bark), box([-0.5, -14, -7.9], [1, 3, 1.2], '#b8bcc4', PAT.metal)],
   hammer: [box([-0.4, -11.6, -5], [0.8, 0.8, 6.4], '#6a4a2a', PAT.bark), box([-1.3, -12.9, -6.2], [2.6, 3, 1.9], '#5a5e66', PAT.metal)],
   rod: [box([-0.35, -11.5, -13], [0.7, 0.7, 14], '#9a7044', PAT.bark), box([-0.1, -16, -13], [0.2, 4.5, 0.2], '#e8e8e8', PAT.flat)],
@@ -83,6 +86,21 @@ function villagerLook(job, r, gender, kind) {
     default: Object.assign(o, { shirt: pick(['#7a5a3a', '#5a7a4a', '#4a5a8a', '#8a4a3a']), pants: '#3a2a1a' });
   }
   if (o.beard) o.beard = o.hair === '#e8e8e8' ? o.beard : o.hair;
+  return o;
+}
+// the people from the landmarks: a villager's face in the clothes of their role
+function npcLook(role, r, gender) {
+  const o = villagerLook('', r, gender, 'villager'), L = NPCS[role].look(gender);
+  Object.assign(o, L);
+  if (typeof L.handR === 'string') o.handR = PROPS[L.handR];
+  if (typeof L.back === 'string') o.back = BACKS[L.back];
+  if (L.freckles) o.freckles = shade(o.skin, 0.75);
+  if (L.blushy) o.blush = '#e8988a';
+  if (L.elder && !L.hair) o.hair = r.pick(['#d8d0c8', '#b8b4ac', '#e8e4dc', '#9a948c']);
+  o.hair2 = shade(o.hair, 0.82); o.brow = shade(o.hair, 0.75);
+  if (o.hairStyle === 'bald' && gender === 1) o.hairStyle = 'long';
+  o.beard = gender === 0 && L.beardStyle ? o.hair : null;
+  if (gender === 1 || !L.beardStyle) o.beardStyle = null;
   return o;
 }
 
@@ -151,10 +169,11 @@ export class Villager extends Mob {
   setModel() {
     if (!this.data) { this.model = personModel({ skin: '#e0b890', hair: '#3a2418', shirt: '#7a5a3a', pants: '#3a2a1a' }); return; }
     const job = this.kind === 'wizard' ? 'wizard' : this.data.job;
-    const key = job + ':' + (this.data.look >>> 0) + ':' + this.data.gender;
+    const role = NPCS[this.data.role] ? this.data.role : '';
+    const key = job + role + ':' + (this.data.look >>> 0) + ':' + this.data.gender;
     this.model = MODEL_CACHE.get(key) || (() => {
       const r = new RNG(this.data.look >>> 0);
-      const m = personModel(villagerLook(job, r, this.data.gender, this.kind));
+      const m = personModel(role ? npcLook(role, r, this.data.gender) : villagerLook(job, r, this.data.gender, this.kind));
       MODEL_CACHE.set(key, m);
       return m;
     })();
@@ -185,6 +204,7 @@ export class Villager extends Mob {
       this.waveCD = 40 + Math.random() * 40; this.waveT = 1.6;
       g.audio.mob('hmm', this, 1 + (this.data.gender ? 0.25 : 0));
     }
+    if (this.data.role) { this.npcBrain(dt); return; }
     if (this.kind === 'wizard') { this.wizardBrain(dt); return; }
     // danger
     if ((this.age * 2 | 0) !== ((this.age - dt) * 2 | 0)) {
@@ -321,7 +341,48 @@ export class Villager extends Mob {
     if (d > 2) { this.mx = (this.homePos[0] - this.x) / d; this.mz = (this.homePos[2] - this.z) / d; this.wantSpeed = 1; }
   }
 
+  // ---------------------------------------------------------------- people of the landmarks
+  // potter about near their spot, look at whoever comes close
+  npcBrain(dt) {
+    const p = this.game.player, R = NPCS[this.data.role], w = this.game.world;
+    if (!R) return;
+    const H = this.data.spot || (this.data.spot = [this.x, this.y, this.z]);
+    if (Math.abs(this.y - H[1]) > 4 || Math.hypot(this.x - H[0], this.z - H[2]) > 14) { this.x = H[0]; this.y = H[1]; this.z = H[2]; this.vx = this.vy = this.vz = 0; return; } // washed or pushed away
+    const close = !p.dead && this.distTo(p.x, p.y, p.z) < 7;
+    if (close) { this.lookAt = p; this.stroll = null; const a = Math.atan2(-(p.x - this.x), -(p.z - this.z)); let d = a - this.yaw; d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2; if (Math.abs(d) > 0.9) this.yaw += d * Math.min(1, dt * 4); return; }
+    this.lookAt = null;
+    if ((this.stateT -= dt) <= 0) {
+      this.stateT = 4 + Math.random() * 7;
+      const a = Math.random() * Math.PI * 2, r = Math.random() * R.wander, x = H[0] + Math.cos(a) * r, z = H[2] + Math.sin(a) * r;
+      this.stroll = standable(w, Math.floor(x), Math.floor(H[1] + 0.3), Math.floor(z)) ? [x, z] : null;
+    }
+    const g = this.stroll || (Math.hypot(this.x - H[0], this.z - H[2]) > R.wander + 0.6 ? [H[0], H[2]] : null); if (!g) return;
+    const dx = g[0] - this.x, dz = g[1] - this.z, d = Math.hypot(dx, dz);
+    if (d < 0.25) { this.stroll = null; return; }
+    this.mx = dx / d; this.mz = dz / d; this.wantSpeed = 0.9;
+  }
+  foesLeft(c) { let n = 0; for (const e of this.game.entities.list) if (e.type === 'mob' && !e.dead && !(e.deathT >= 0) && c.kinds.includes(e.kind) && e.distTo(this.x, this.y, this.z) < c.r) n++; return n; }
+  findPlace(types) {
+    const g = this.game; let best = null;
+    if (g.locate) for (const s of g.locate(this.x, this.z, 1600)) if (types.includes(s.type)) { const d = Math.hypot(s.x - this.x, s.z - this.z); if (d > 60 && (!best || d < best.d)) best = { d, dir: dirName(s.x - this.x, s.z - this.z) }; }
+    return best;
+  }
+  // a bobbing yellow ! over anybody who still has a job for you
+  render(er, F) {
+    super.render(er, F);
+    const R = this.data && NPCS[this.data.role];
+    if (!R || this.talking || !R.quests[this.data.quest || 0] || F.shadowPass) return;
+    const x = this.x - F.camPos[0], y = this.y - F.camPos[1], z = this.z - F.camPos[2]; if (x * x + y * y + z * z > 900) return;
+    const W = mat4.create(), t = this.game.time, k = NPCS[this.data.role].tall ? 0.3 : 0;
+    mat4.translate(W, W, x, y + 2.72 + k + Math.sin(t * 2.6) * 0.05, z); mat4.rotateY(W, W, t * 1.6);
+    for (const [oy, h] of [[0, 0.1], [0.15, 0.3]]) { MARK.set(W); mat4.translate(MARK, MARK, -0.055, oy, -0.055); mat4.scale(MARK, MARK, 0.11, h, 0.11); er.pushBox(MARK, YELLOW, PAT.glow, YELLOW, 0, 0.11, h, 0.11, 1, [1, 1, 0, 0.35]); }
+  }
+
   hurt(amount, src = {}) {
+    if (this.data && this.data.role) { // they cannot be hurt, so nobody can lose their jobs by accident
+      if (src.entity === this.game.player && !(this._ouch > this.age)) { this._ouch = this.age + 2; this.data.grudge = (this.data.grudge || 0) + 1; this.game.ui.chat(`<${this.name}> Hey! Watch where you swing that!`, '#fc8'); this.game.audio.mob('hurt', this); }
+      return false;
+    }
     const r = super.hurt(amount, src);
     if (r && src.entity === this.game.player) {
       this.game.ui.chat(`<${this.name}> Ow! What was that for?!`, '#fc8');
@@ -388,6 +449,29 @@ export class Villager extends Mob {
   trades() { return TRADES[this.kind === 'wizard' ? 'wizard' : this.data.job] || []; }
 }
 
+const MARK = mat4.create(), YELLOW = [1, 0.78, 0.1];
+// a spot with a floor and room for a head
+export function standable(w, x, y, z) {
+  const clear = (id) => { const b = BLOCKS[id]; return !b.solid && id !== B.water && id !== B.lava; };
+  const floor = BLOCKS[w.getBlock(x, y - 1, z)], at = w.getBlock(x, y, z), thin = BLOCKS[at].name.startsWith('carpet');
+  return (floor.solid || thin) && floor.shape !== SHAPE.DOOR && (thin || clear(at)) && clear(w.getBlock(x, y + 1, z));
+}
+// settle somebody in the place a builder chose for them, or right next to it
+export function settleNPC(game, s, only = null) {
+  const w = game.world, R = NPCS[s.role]; if (!R) return null;
+  let best = null, bd = 1e9;
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
+    const d = dx * dx + dz * dz + dy * dy * 2.5; if (d >= bd) continue;
+    const x = s.x + dx, z = s.z + dz; if (only && (x >> 4 !== only.x || z >> 4 !== only.z)) continue;
+    if (standable(w, x, s.y + dy, z)) { bd = d; best = [x + 0.5, s.y + dy + 0.1, z + 0.5]; }
+  }
+  if (!best) return null;
+  const r = new RNG((s.seed ^ 0x51ab3) >>> 0), gender = r.next() < 0.5 ? 0 : 1;
+  const v = new Villager(game, 'villager', best[0], best[1], best[2], { data: { role: s.role, name: r.pick(R.names[gender]), job: '', gender, look: r.nextInt() >>> 0, spot: best } });
+  game.entities.add(v);
+  return v;
+}
+
 const MODEL_CACHE = new Map();
 function shade(h, f) { const v = parseInt(h.slice(1), 16); const r = Math.round(((v >> 16) & 255) * f), g = Math.round(((v >> 8) & 255) * f), b = Math.round((v & 255) * f); return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1); }
 
@@ -403,10 +487,38 @@ export const QUESTS = [
   { ask: 'The forest guardian\'s Heartwood Core holds old magic. Bring it to me.', need: [['warden_heart', 1]], reward: [['emerald', 20], ['swift_potion', 3]], done: 'The forest remembers. Thank you.' },
 ];
 
+// one row per trade: click to swap
+function tradeRows(game, v, list, trades) {
+  const ui = game.ui, p = game.player;
+  const render = () => {
+    list.innerHTML = '';
+    for (const [cost, give] of trades) {
+      const ok = cost.every(([n, c]) => p.inventory.count(I[n]) >= c);
+      const row = el('div', 'trade' + (ok ? '' : ' no'), list);
+      for (const [n, c] of cost) { const s = el('div', 'slot', row); ui.renderStackInto(s, { id: I[n], count: c }); }
+      el('span', '', row, '&nbsp;➜&nbsp;').style.cssText = 'font-size:26px;color:#333';
+      const s = el('div', 'slot', row); ui.renderStackInto(s, { id: I[give[0]], count: give[1] });
+      el('span', '', row, ITEMS[I[give[0]]].label).style.cssText = 'font-size:20px;color:#303030;margin-left:6px';
+      row.onmousedown = (e) => {
+        e.stopPropagation();
+        if (!cost.every(([n, c]) => p.inventory.count(I[n]) >= c)) { game.audio.play('click'); return; }
+        for (const [n, c] of cost) p.inventory.remove(I[n], c);
+        game.giveItem(I[give[0]], give[1]);
+        game.audio.play('pickup');
+        v.game.particles.sparkle(v.x, v.y + 2, v.z, [0.4, 1, 0.5], 6);
+        p.xp += 1;
+        render();
+      };
+    }
+  };
+  render();
+}
+
 // ---------------------------------------------------------------- UI
 export function installVillagerUI(game) {
   const ui = game.ui;
   ui.openVillager = (v) => {
+    if (v.data && NPCS[v.data.role]) { openTalk(game, v, tradeRows); return; }
     v.talking = true;
     const p = game.player;
     game.audio.mob('hmm', v);
@@ -440,28 +552,7 @@ export function installVillagerUI(game) {
       const list = el('div', 'trade-list', panel);
       const trades = v.trades();
       if (!trades.length) el('div', 'dialogue', list, 'Nothing to trade right now.');
-      const render = () => {
-        list.innerHTML = '';
-        for (const [cost, give] of trades) {
-          const ok = cost.every(([n, c]) => p.inventory.count(I[n]) >= c);
-          const row = el('div', 'trade' + (ok ? '' : ' no'), list);
-          for (const [n, c] of cost) { const s = el('div', 'slot', row); ui.renderStackInto(s, { id: I[n], count: c }); }
-          el('span', '', row, '&nbsp;➜&nbsp;').style.cssText = 'font-size:26px;color:#333';
-          const s = el('div', 'slot', row); ui.renderStackInto(s, { id: I[give[0]], count: give[1] });
-          el('span', '', row, ITEMS[I[give[0]]].label).style.cssText = 'font-size:20px;color:#303030;margin-left:6px';
-          row.onmousedown = (e) => {
-            e.stopPropagation();
-            if (!cost.every(([n, c]) => p.inventory.count(I[n]) >= c)) { game.audio.play('click'); return; }
-            for (const [n, c] of cost) p.inventory.remove(I[n], c);
-            game.giveItem(I[give[0]], give[1]);
-            game.audio.play('pickup');
-            v.game.particles.sparkle(v.x, v.y + 2, v.z, [0.4, 1, 0.5], 6);
-            p.xp += 1;
-            render();
-          };
-        }
-      };
-      render();
+      else tradeRows(game, v, list, trades);
       el('div', '', panel).style.height = '8px';
       ui.playerSlots(panel);
     });

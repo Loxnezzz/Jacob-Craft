@@ -1,7 +1,8 @@
 // Hooks later-phase systems (mobs, projectiles, villages, structures, boats, bosses, dragons) into the Game.
 import { MobSystem, Projectile, createMob } from '../mobs/mobs.js';
 import { MOBS } from '../mobs/defs.js';
-import { installVillagerUI } from '../mobs/villagers.js';
+import { installVillagerUI, settleNPC } from '../mobs/villagers.js';
+import { NPCS } from '../mobs/npcs.js';
 import '../mobs/bosses.js';
 import '../mobs/dragon.js';
 import '../mobs/stormjaw.js';
@@ -81,6 +82,8 @@ export function installExtensions(game) {
         }
         // a cat or two living in the village
         if (Math.random() < 0.6) game.mobs.spawn('cat', s.meet[0], s.meet[1] + 0.5, s.meet[2], { persistent: true });
+      } else if (s.type === 'npc' && fresh) { // somebody to talk to
+        settleNPC(game, s, { x: Math.floor(s.x) >> 4, z: Math.floor(s.z) >> 4 });
       } else if (s.type === 'wizard' && fresh) {
         const wz = createMob(game, 'wizard', s.x, s.y + 0.2, s.z, { data: { name: 'Archmage ' + ['Orrin', 'Velma', 'Thalos', 'Ysolde', 'Grimwald', 'Seraphine'][Math.abs(s.seed) % 6], job: 'wizard', look: s.seed } });
         game.entities.add(wz);
@@ -300,6 +303,7 @@ export function installExtensions(game) {
   game.extraCommand = (name, args) => {
     if (name === 'spawn' || name === 'summon') {
       const kind = args[0];
+      if (NPCS[kind]) { const q = game.player, l = q.lookDir(), n = settleNPC(game, { role: kind, x: Math.floor(q.x + l[0] * 3), y: Math.floor(q.y), z: Math.floor(q.z + l[2] * 3), seed: Math.floor(Math.random() * 1e9) }); game.ui.chat(n ? `${n.name} is here.` : 'There is no room here.', '#7f7'); return true; }
       if (!MOBS[kind]) { game.ui.chat('Unknown creature. Try: ' + Object.keys(MOBS).join(', '), '#f88'); return true; }
       const p = game.player, d = p.lookDir();
       if (MOBS[kind].giant) {
