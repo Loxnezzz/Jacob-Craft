@@ -24,19 +24,20 @@ export function makeLogo(texData, text = 'JACOB CRAFT') {
     const bctx = big.getContext('2d'); bctx.imageSmoothingEnabled = false; bctx.drawImage(pc, 0, 0, TS * scale, TS * scale);
     return big;
   };
-  const FONT = 'bold 120px Silkscreen, "VT323", monospace';
+  const FONT = 'bold 180px Silkscreen, "VT323", monospace';
   const probe = document.createElement('canvas').getContext('2d');
-  probe.font = FONT;
+  probe.font = FONT; probe.textBaseline = 'middle';
   const m = probe.measureText(text);
-  const ext = 16, pad = 28;
+  const ext = 24, pad = 20;
   const textW = Math.ceil(Math.max(m.width, (m.actualBoundingBoxLeft || 0) + (m.actualBoundingBoxRight || m.width)));
-  const W = textW + pad * 2 + ext, H = 190;
+  const asc = Math.ceil(m.actualBoundingBoxAscent), desc = Math.ceil(m.actualBoundingBoxDescent);
+  const W = textW + pad * 2 + ext, H = asc + desc + pad * 2 + ext;
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const ctx = c.getContext('2d');
   ctx.font = FONT;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const x = (W - ext) / 2, y = H / 2;
+  const x = (W - ext) / 2, y = pad + asc;
   // soft back glow
   ctx.shadowColor = 'rgba(255, 210, 120, 0.35)'; ctx.shadowBlur = 28;
   ctx.fillStyle = '#000'; ctx.fillText(text, x, y + ext * 0.5);
@@ -47,22 +48,22 @@ export function makeLogo(texData, text = 'JACOB CRAFT') {
     ctx.fillStyle = `rgb(${k},${k},${k + 6})`;
     ctx.fillText(text, x + d * 0.55, y + d);
   }
-  ctx.lineWidth = 9; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0d0d10'; ctx.strokeText(text, x, y);
+  ctx.lineWidth = 13; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0d0d10'; ctx.strokeText(text, x, y);
   // stone body
-  ctx.fillStyle = ctx.createPattern(texCanvas('stone', 4), 'repeat'); ctx.fillText(text, x, y);
+  ctx.fillStyle = ctx.createPattern(texCanvas('stone', 6), 'repeat'); ctx.fillText(text, x, y);
   // grass cap on the upper part of every letter
   const cap = document.createElement('canvas'); cap.width = W; cap.height = H;
   const cc = cap.getContext('2d');
   cc.font = FONT; cc.textAlign = 'center'; cc.textBaseline = 'middle';
   cc.fillStyle = '#fff'; cc.fillText(text, x, y);
   cc.globalCompositeOperation = 'source-in';
-  const grass = texCanvas('moss', 4);
+  const grass = texCanvas('moss', 6);
   cc.fillStyle = cc.createPattern(grass, 'repeat');
-  cc.fillRect(0, y - 60, W, 26);
+  cc.fillRect(0, y - asc - 4, W, (asc + desc) * 0.34);
   cc.fillStyle = 'rgba(0,0,0,0)';
   ctx.drawImage(cap, 0, 0);
   // light from above, shade below
-  const g = ctx.createLinearGradient(0, y - 62, 0, y + 56);
+  const g = ctx.createLinearGradient(0, y - asc, 0, y + desc);
   g.addColorStop(0, 'rgba(255,255,255,0.32)'); g.addColorStop(0.45, 'rgba(255,255,255,0.0)'); g.addColorStop(1, 'rgba(0,0,0,0.38)');
   ctx.fillStyle = g; ctx.globalCompositeOperation = 'source-atop'; ctx.fillRect(0, 0, W, H);
   ctx.globalCompositeOperation = 'source-over';

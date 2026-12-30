@@ -122,7 +122,9 @@ class App {
     const k = S.uiScale === 'auto' ? Math.min(kH, kW) : +S.uiScale;
     const ui = document.getElementById('ui');
     if (ui.style.zoom !== String(k)) ui.style.zoom = k;
-    document.documentElement.style.setProperty('--ui-zoom', k);
+    const root = document.documentElement.style; root.setProperty('--ui-zoom', k);
+    // menu windows (worlds, settings...) grow with the room there is
+    root.setProperty('--dz', Math.max(1, Math.min(1.35, innerHeight / k / 560, innerWidth / k / 900)).toFixed(3));
   }
 
   // Windowed / Borderless Fullscreen / Fullscreen (fullscreen also captures system keys where the browser allows it)
