@@ -100,6 +100,7 @@ export class Player {
 
     let speed = this.sprinting ? SPRINT : this.sneaking ? SNEAK : WALK;
     if (this.effects.swift) speed *= 1.35;
+    if (this.blessings && this.blessings.includes('stormjaw') && !this.flying) speed *= this.game.weather && this.game.weather.rain > 0.3 ? 1.2 : 1.1;
     if (this.effects.slow) speed *= 0.5;
     const fleet = enchLevel(this.armor.slots[3], 'swiftness');
     if (fleet && !this.flying) speed *= 1 + fleet * 0.08;

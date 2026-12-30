@@ -1,3 +1,4 @@
+// The giants. Kaiju is what they share: wading through terrain, flattening buildings, rising, raging, leaving, dying.
 // Reefmaw, the Walking Reef: a colossal sea titan called up with the Tide Horn. A living coral reef on four pillar
 // legs, with crab claws and an anglerfish lure. Unlike the other bosses it wades straight through terrain, flattens
 // trees and buildings as it walks, and also rampages in creative mode. Its glowing lure is a weak point for bullets.
@@ -99,6 +100,8 @@ MOBS.reefmaw = Object.assign({}, MOBS.cow, BOSS_BASE, {
   id: 'reefmaw', name: 'Reefmaw, the Walking Reef', hp: 1500, speed: 3.4, runSpeed: 4.5, size: [10, 17.5], model: REEFMAW, scale: SCALE, giant: true, barRange: 150, bleed: 'reef', fireImmune: true,
   drops: [['reef_pearl', 1, 1], ['diamond', 6, 10], ['emerald', 12, 20], ['gold_ingot', 12, 18], ['rocket', 6, 10], ['rifle_rounds', 48, 64]],
   sounds: { hurt: null, death: null }, wake: 60, xp: 400, title: 'Reefmaw', subtitle: 'The Walking Reef has risen',
+  kaiju: { roar: 'kaiju_roar', call: 'kaiju_call', hurt: 'kaiju_hurt', tall: 17, wide: 7.5, stride: 4, gait: 0.36, foot: 6, rageSpeed: 4.6, sink: 23, light: [0.4, 0.95, 1],
+    rage: 'Reefmaw is enraged!', leave: 'Reefmaw sinks back beneath the earth.', busy: 'Reefmaw already walks the land!', where: 'Sound the horn under open sky.', omen: 'The ground begins to tremble…', horn: 'tide_horn' },
 });
 
 function set(m, P, name, rx = 0, ry = 0, rz = 0, tx = 0, ty = 0, tz = 0) {
@@ -130,41 +133,23 @@ ANIMS.reefmaw = (m, P, t) => {
 // ------------------------------------------------------------------ behaviour
 const SOFT = new Set(['wood', 'cloth', 'glass', 'grass']);
 const RISE = 3.6;
-class Reefmaw extends Boss {
+export class Kaiju extends Boss {
   constructor(game, kind, x, y, z, opts) {
     super(game, kind, x, y, z, opts);
     this.awake = true; this.riseT = RISE; this.leaveT = 0; this.stepN = 0; this.groundY = y; this.groundT = 0;
-    this.lureHp = 0; this.lureUp = 0; this.voiceT = 0; this.shots = 0; this.cd = 1.5;
+    this.lureHp = 0; this.voiceT = 0; this.shots = 0; this.cd = 1.5;
     const p = game.player; this.yaw = Math.atan2(-(p.x - x), -(p.z - z)); this.bodyYaw = this.yaw;
   }
-  get s() { return SCALE / 16; }
+  get K() { return this.def.kaiju; }
   // lit by the sky above it, even while it is still climbing out of the ground
   lightAt() { const l = this.world.getLight(Math.floor(this.x), Math.floor(this.groundY + 12), Math.floor(this.z)); return [(l >> 4) / 15, (l & 15) / 15]; }
-  // where the lure hangs: read from the last rendered pose, or estimated before the first frame
-  lurePos() {
-    if (this.lure && this.age - this.lureAt < 0.5) return this.lure;
-    const [fx, fz] = this.forward();
-    return [this.x + fx * 15, this.y + 15.5, this.z + fz * 15];
-  }
-  weakPoint() { if (this.riseT > 0 || this.leaveT > 0) return null; const l = this.lurePos(); return { x: l[0], y: l[1], z: l[2], r: 1.7 }; }
-  weakHit(dmg) {
-    const g = this.game, l = this.lurePos();
-    g.particles.sparkle(l[0], l[1], l[2], [1, 0.8, 0.35], 6);
-    this.lureHp += dmg;
-    if (this.lureHp > 170 && this.stunT <= 0) {
-      this.lureHp = 0; this.act = null; this.endPoses(); this.stunT = 5;
-      g.audio.play('kaiju_hurt', this); g.audio.play('break_tool');
-      g.ui.subtitle('', 'The lure cracks — Reefmaw is stunned!', 2.2);
-      g.camShake = Math.max(g.camShake || 0, 0.4);
-    }
-  }
   hurt(amount, src = {}) {
     if (this.riseT > 0 || this.leaveT > 0) return false;
     const r = super.hurt(amount, src);
-    if (r && this.deathT < 0 && this.voiceT <= 0 && Math.random() < 0.25) { this.voiceT = 3.5; this.game.audio.play('kaiju_hurt', this); }
+    if (r && this.deathT < 0 && this.voiceT <= 0 && Math.random() < 0.25) { this.voiceT = 3.5; this.game.audio.play(this.K.hurt, this); }
     return r;
   }
-  die(src) { super.die(src); this.endPoses(); this.game.audio.play('kaiju_roar', this, 0.72); }
+  die(src) { super.die(src); this.endPoses(); this.game.audio.play(this.K.roar, this, 0.72); }
   solidRay() { const sel = this.game.interaction.selectFn(false); return (id, ...a) => BLOCKS[id].solid && !/_leaves$/.test(BLOCKS[id].name) ? sel(id, ...a) : null; }
   endPoses() { this.beam = null; this.slamPose = 0; this.rearing = 0; this.jawOpen = 0; this.brace = 0; this.charge = 0; }
   preferDist() { return 15; }
@@ -200,7 +185,7 @@ class Reefmaw extends Boss {
       if (dx * dx + dz * dz > r * r) continue;
       const bx = Math.floor(cx + dx), bz = Math.floor(cz + dz);
       if (!w.isLoaded(bx, bz)) continue;
-      for (let y = y0 + 17; y >= y0; y--) {
+      for (let y = y0 + this.K.tall; y >= y0; y--) {
         const id = w.getBlock(bx, y, bz);
         if (!id || IS_LIQUID[id]) continue;
         const b = BLOCKS[id];
@@ -242,13 +227,13 @@ class Reefmaw extends Boss {
   footfall() {
     const g = this.game, p = g.player, side = this.stepN++ % 2 ? 1 : -1;
     const [fx, fz] = this.forward();
-    const x = this.x + fx * 4 - fz * side * 4, z = this.z + fz * 4 + fx * side * 4;
+    const q = this.K.stride, x = this.x + fx * q - fz * side * q, z = this.z + fz * q + fx * side * q;
     const d = Math.hypot(p.x - x, p.z - z);
     g.audio.play('kaiju_step', { x, y: this.y, z });
     g.camShake = Math.max(g.camShake || 0, 0.34 * Math.max(0, 1 - d / 60));
     for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; g.particles.add({ x: x + Math.cos(a) * 2, y: this.y + 0.2, z: z + Math.sin(a) * 2, vx: Math.cos(a) * rnd(4, 7), vy: rnd(0.3, 1.6), vz: Math.sin(a) * rnd(4, 7), size: 0.55, size0: 0.55, grow: 2, r: 0.7, g: 0.66, b: 0.58, a: 0.5, a0: 0.5, fade: true, layer: -1, life: rnd(0.7, 1.2), drag: 2.6, light: 0.9 }); }
-    aoe(g, x, this.y, z, 3.4, 6, this, { knock: 8, up: 7, groundOnly: true });
-    this.crush(this.x + fx * 5, this.z + fz * 5, 7.5);
+    aoe(g, x, this.y, z, 3.4, this.K.foot, this, { knock: 8, up: 7, groundOnly: true });
+    this.crush(this.x + fx * 5, this.z + fz * 5, this.K.wide);
   }
 
   // ---------------------------------------------------------------- update
@@ -265,7 +250,7 @@ class Reefmaw extends Boss {
       g.camShake = Math.max(g.camShake || 0, 0.32 * Math.max(0.15, 1 - dp / 90));
       if (Math.floor(before * 2.5) !== Math.floor(this.riseT * 2.5)) { g.audio.play('kaiju_step', this, 0.8); this.crush(this.x, this.z, 9, 300); }
       for (let i = 0; i < 6; i++) { const a = rnd(0, 6.283), r = rnd(3, 8); P.add({ x: this.x + Math.cos(a) * r, y: this.y + 0.3, z: this.z + Math.sin(a) * r, vx: Math.cos(a) * 2, vy: rnd(3, 9), vz: Math.sin(a) * 2, size: 0.6, size0: 0.6, grow: 2, r: 0.62, g: 0.55, b: 0.45, a: 0.65, a0: 0.65, fade: true, layer: -1, life: rnd(0.8, 1.6), grav: 9, drag: 0.6, light: 0.9 }); }
-      if (this.riseT <= 0) { g.audio.play('kaiju_roar', this); if (g.bossIntro) g.bossIntro(this); this.roarT = 2.6; g.camShake = 0.7; }
+      if (this.riseT <= 0) { g.audio.play(this.K.roar, this); if (g.bossIntro) g.bossIntro(this); this.roarT = 2.6; g.camShake = 0.7; }
       this.physicsStep(dt); this.updateAnim(dt); return;
     }
     if (this.leaveT > 0) {
@@ -276,19 +261,19 @@ class Reefmaw extends Boss {
     }
     if (this.roarT > 0) { this.roarT -= dt; this.jawOpen = Math.min(1, this.roarT * 2, (2.6 - this.roarT) * 4); this.rearing = this.jawOpen * 0.6; this.faceTarget(dt, 2); this.physicsStep(dt); this.updateAnim(dt); return; }
     // it gives up when the player is long gone
-    if (dp > 170 || p.dead) { this.awayT = (this.awayT || 0) + dt; if (this.awayT > 14) { this.leaveT = 4; this.endPoses(); g.audio.play('kaiju_roar', this, 0.8); g.ui.subtitle('', 'Reefmaw sinks back beneath the earth.', 3); return; } } else this.awayT = 0;
+    if (dp > 170 || p.dead) { this.awayT = (this.awayT || 0) + dt; if (this.awayT > 14) { this.leaveT = 4; this.endPoses(); g.audio.play(this.K.roar, this, 0.8); g.ui.subtitle('', this.K.leave, 3); this.gone(); return; } } else this.awayT = 0;
     this.target = p;
     if (!this.phase2 && this.hp < this.maxHp * 0.5) {
       this.phase2 = true; this.enraged = true; this.act = null; this.endPoses(); this.roarT = 2.6; this.stunT = 0;
-      this.def = Object.assign({}, this.def, { speed: 4.6 });
-      g.audio.play('kaiju_roar', this, 1.12); g.camShake = 0.7;
-      g.ui.subtitle('', 'Reefmaw is enraged!', 2.5);
-      ring(g, this, this.x, this.y, this.z, 6, 30, 1.9, 7, [0.4, 0.95, 1], { emis: 2 });
+      this.def = Object.assign({}, this.def, { speed: this.K.rageSpeed });
+      g.audio.play(this.K.roar, this, 1.12); g.camShake = 0.7;
+      g.ui.subtitle('', this.K.rage, 2.5);
+      ring(g, this, this.x, this.y, this.z, 6, 30, 1.9, 7, this.K.light, { emis: 2 });
       return;
     }
     if (this.stunT > 0) {
       this.stunT -= dt; this.jawOpen = 0.5; this.rearing = -0.5;
-      if (Math.random() < dt * 14) P.sparkle(this.x + rnd(-4, 4), this.y + 17, this.z + rnd(-4, 4), [1, 1, 0.6], 1);
+      if (Math.random() < dt * 14) P.sparkle(this.x + rnd(-4, 4), this.y + this.K.tall, this.z + rnd(-4, 4), [1, 1, 0.6], 1);
       if (this.stunT <= 0) this.endPoses();
     } else if (this.act) {
       this.actT += dt;
@@ -304,23 +289,110 @@ class Reefmaw extends Boss {
     if (this.lureHp > 0) this.lureHp = Math.max(0, this.lureHp - dt * 6);
     this.move(dt);
     this.updateAnim(dt);
-    const n = Math.floor(this.walkPhase * 0.36 / Math.PI);
+    const n = Math.floor(this.walkPhase * this.K.gait / Math.PI);
     if (n !== this._n && this.walkAmt > 0.35) { this._n = n; this.footfall(); }
-    // sea water still streams off the reef
-    if (Math.random() < dt * 14) P.add({ x: this.x + rnd(-6, 6), y: this.y + rnd(9, 13), z: this.z + rnd(-6, 6), vx: 0, vy: -2, vz: 0, size: 0.09, r: 0.6, g: 0.85, b: 0.95, a: 0.8, a0: 0.8, fade: true, layer: -1, life: 1.4, grav: 14, light: 1 });
-    if (this.voiceT <= 0 && Math.random() < dt * 0.06) { this.voiceT = 6; g.audio.play('kaiju_call', this); }
+    this.aura(dt);
+    if (this.voiceT <= 0 && Math.random() < dt * 0.06) { this.voiceT = 6; g.audio.play(this.K.call, this); }
   }
+  aura() {}
+  gone() {}
   dying(dt) {
     const g = this.game, P = g.particles, before = this.deathT;
     this.deathT += dt;
     this.physicsStep(dt);
-    if (Math.random() < dt * 60) P.add({ x: this.x + rnd(-6, 6), y: this.y + rnd(0, 14), z: this.z + rnd(-6, 6), vx: 0, vy: rnd(2, 6), vz: 0, size: rnd(0.12, 0.3), r: 0.5, g: 1, b: 0.9, a: 1, a0: 1, fade: true, layer: -2, life: 1.6, emis: 4, add: true });
+    if (Math.random() < dt * 60) P.add({ x: this.x + rnd(-6, 6), y: this.y + rnd(0, 14), z: this.z + rnd(-6, 6), vx: 0, vy: rnd(2, 6), vz: 0, size: rnd(0.12, 0.3), r: this.K.light[0], g: this.K.light[1], b: this.K.light[2], a: 1, a0: 1, fade: true, layer: -2, life: 1.6, emis: 4, add: true });
     if (this.deathT < 3 && Math.floor(before * 3) !== Math.floor(this.deathT * 3)) g.explode(this.x + rnd(-6, 6), this.y + rnd(4, 15), this.z + rnd(-6, 6), 2.4, { breakBlocks: false, source: this, owner: null });
     if (before < 2.3 && this.deathT >= 2.3) { g.audio.play('kaiju_slam', this); g.camShake = 0.9; const r = Math.cos(this.yaw), s = -Math.sin(this.yaw); this.crush(this.x - r * 8, this.z - s * 8, 9, 300); for (let i = 0; i < 60; i++) P.poof(this.x + rnd(-14, 14), this.y, this.z + rnd(-14, 14), 1); }
     if (this.deathT > 4.6) {
-      this.dead = true; g.camShake = 0.7; g.flashT = Math.max(g.flashT || 0, 0.08); g.audio.play('explode', this);
+      this.dead = true; this.gone(); g.camShake = 0.7; g.flashT = Math.max(g.flashT || 0, 0.08); g.audio.play('explode', this);
       for (let i = 0; i < 110; i++) { const a = rnd(0, 6.283), s = rnd(3, 14); P.add({ x: this.x + rnd(-4, 4), y: this.y + rnd(1, 6), z: this.z + rnd(-4, 4), vx: Math.cos(a) * s, vy: rnd(0, 12), vz: Math.sin(a) * s, size: rnd(0.12, 0.3), r: i % 3 ? 0.4 : 1, g: i % 3 ? 1 : 0.6, b: i % 3 ? 0.85 : 0.7, a: 1, a0: 1, fade: true, layer: -2, life: rnd(1, 2.4), emis: 4, add: true, drag: 1.2, grav: 3 }); }
     }
+  }
+
+  // walks a beam from l across the ground towards the player, burning a trench where it lands
+  sweepBeam(dt, l, o) {
+    const b = this, g = this.game, p = g.player, P = g.particles, m = b.beam, sp = o.speed * dt, [cr, cg, cb] = o.col || [1, 0.8, 0.3];
+    const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz) || 1, k = Math.min(1, sp / d);
+    m.x += dx * k; m.z += dz * k; m.y += clamp(p.y + 0.2 - m.y, -9 * dt, 9 * dt);
+    b.faceTarget(dt, 0.8);
+    const vx = m.x - l[0], vy = m.y - l[1], vz = m.z - l[2], L = Math.hypot(vx, vy, vz) || 1, D = [vx / L, vy / L, vz / L];
+    const h = g.world.raycast(l[0], l[1], l[2], D[0], D[1], D[2], Math.min(L + 12, 90), b.beamSel || (b.beamSel = b.solidRay()));
+    const R = h ? Math.max(1, h.dist) : L + 12;
+    m.hx = l[0] + D[0] * R; m.hy = l[1] + D[1] * R; m.hz = l[2] + D[2] * R;
+    // damage anything touching the beam
+    m.tick -= dt;
+    if (m.tick <= 0) {
+      m.tick = 0.3;
+      const near = (x, y, z) => { const q = clamp((x - l[0]) * D[0] + (y - l[1]) * D[1] + (z - l[2]) * D[2], 0, R); return Math.hypot(x - l[0] - D[0] * q, y - l[1] - D[1] * q, z - l[2] - D[2] * q); };
+      if (near(p.x, p.y + 0.9, p.z) < 1.5 && p.damage(o.dmg, 'mob', false, b)) p.fireTime = Math.max(p.fireTime, 2);
+      for (const e of g.entities.list) if (e !== b && e.type === 'mob' && !e.isBoss && !e.dead && e.hurt && near(e.x, e.y + e.h / 2, e.z) < 1.8) { e.hurt(8, { entity: b, type: 'fire' }); if (e.def && !e.def.fireImmune) e.fireT = 4; }
+    }
+    m.burn -= dt;
+    if (h && m.burn <= 0) {
+      m.burn = 0.14;
+      b.crater(m.hx, m.hy, m.hz, o.r);
+      const fy = Math.floor(m.hy); if (Math.random() < 0.35 && !g.world.getBlock(Math.floor(m.hx), fy + 1, Math.floor(m.hz)) && g.world.getBlock(Math.floor(m.hx), fy, Math.floor(m.hz))) g.world.setBlock(Math.floor(m.hx), fy + 1, Math.floor(m.hz), B.fire, 0);
+    }
+    for (let i = 0; i < 5; i++) P.add({ x: m.hx, y: m.hy + 0.2, z: m.hz, vx: rnd(-6, 6), vy: rnd(1, 8), vz: rnd(-6, 6), size: rnd(0.12, 0.35), size0: 0.3, grow: -0.6, r: cr, g: cg * rnd(0.75, 1.1), b: cb, a: 1, a0: 1, fade: true, layer: -1, life: rnd(0.2, 0.6), emis: 6, add: true, grav: 9 });
+    P.smoke(m.hx, m.hy + 0.4, m.hz, 1, 0.35);
+  }
+  // a white-hot core wrapped in a turning lattice of coloured light
+  drawBeam(er, F, l, core, wrap, w = 1) {
+    if (!this.beam || !this.beam.hx) return;
+    const m = this.beam, dx = m.hx - l[0], dy = m.hy - l[1], dz = m.hz - l[2], L = Math.hypot(dx, dy, dz) || 1;
+    const base = mat4.create();
+    mat4.translate(base, base, l[0] - F.camPos[0], l[1] - F.camPos[1], l[2] - F.camPos[2]);
+    mat4.rotateY(base, base, Math.atan2(-dx, -dz)); mat4.rotateX(base, base, Math.atan2(dy, Math.hypot(dx, dz)));
+    const bar = (ang, off, t, col, e) => { const Q = mat4.create(); Q.set(base); mat4.rotateZ(Q, Q, ang); mat4.translate(Q, Q, off - t / 2, -t / 2, -L); mat4.scale(Q, Q, t, t, L); er.pushBox(Q, col, PAT.glow, col, 0, 4, 4, L * 16, 3, [1, 1, 0, e]); };
+    bar(this.age * 3, 0, (0.34 + Math.sin(this.age * 40) * 0.06) * w, core, 9);
+    for (let k = 0; k < 4; k++) bar(this.age * 9 + k * Math.PI / 2, (0.42 + Math.sin(this.age * 14 + k) * 0.07) * w, 0.09 * w, wrap, 4);
+  }
+  // rears up and brings a foot down
+  stomp(r) {
+    const g = this.game, P = g.particles;
+    return { name: 'stomp', w: 6, dur: 1.7, cd: 0.8, when: (b, d) => d < r,
+      start: (b) => warn(g, b.x, b.y, b.z, r, 0.95, [1, 0.8, 0.5]),
+      tick: (b, dt, t) => {
+        b.rearing = t < 0.9 ? t / 0.9 : Math.max(0, 1 - (t - 0.9) * 7);
+        if (t >= 0.98 && !b._hit) { b._hit = true; aoe(g, b.x, b.y, b.z, r, 10, b, { up: 11, knock: 13, groundOnly: true }); b.crush(b.x, b.z, r); g.audio.play('kaiju_slam', b); g.camShake = 0.7; for (let i = 0; i < 40; i++) P.poof(b.x + rnd(-r, r), b.y, b.z + rnd(-r, r), 1); }
+      },
+      end: (b) => { b._hit = false; b.rearing = 0; } };
+  }
+  // draws it part-buried while it rises or leaves, and toppling slowly when it dies
+  drawBody(er, F) {
+    const y = this.y, dT = this.deathT, hurt = this.hurtT, hd = this.hurtDir;
+    const down = this.riseT > 0 ? this.riseT / RISE : this.leaveT > 0 ? 1 - this.leaveT / 4 : 0;
+    this.y = y - this.K.sink * down * down * (3 - 2 * down);
+    this.hurtT = Math.min(hurt, 0.12); this.hurtDir = null;                       // a mountain does not flinch
+    if (dT >= 0) { const k = clamp(dT / 2.3, 0, 1); this.deathT = k * k * 0.31; if (dT > 3) this.y = y - (dT - 3) * 5; }
+    super.render(er, F);
+    this.y = y; this.deathT = dT; this.hurtT = hurt; this.hurtDir = hd;
+  }
+  render(er, F) { this.drawBody(er, F); }
+}
+
+class Reefmaw extends Kaiju {
+  // where the lure hangs: read from the last rendered pose, or estimated before the first frame
+  lurePos() {
+    if (this.lure && this.age - this.lureAt < 0.5) return this.lure;
+    const [fx, fz] = this.forward();
+    return [this.x + fx * 15, this.y + 15.5, this.z + fz * 15];
+  }
+  weakPoint() { if (this.riseT > 0 || this.leaveT > 0) return null; const l = this.lurePos(); return { x: l[0], y: l[1], z: l[2], r: 1.7 }; }
+  weakHit(dmg) {
+    const g = this.game, l = this.lurePos();
+    g.particles.sparkle(l[0], l[1], l[2], [1, 0.8, 0.35], 6);
+    this.lureHp += dmg;
+    if (this.lureHp > 170 && this.stunT <= 0) {
+      this.lureHp = 0; this.act = null; this.endPoses(); this.stunT = 5;
+      g.audio.play('kaiju_hurt', this); g.audio.play('break_tool');
+      g.ui.subtitle('', 'The lure cracks — Reefmaw is stunned!', 2.2);
+      g.camShake = Math.max(g.camShake || 0, 0.4);
+    }
+  }
+  // sea water still streams off the reef
+  aura(dt) {
+    if (Math.random() < dt * 14) this.game.particles.add({ x: this.x + rnd(-6, 6), y: this.y + rnd(9, 13), z: this.z + rnd(-6, 6), vx: 0, vy: -2, vz: 0, size: 0.09, r: 0.6, g: 0.85, b: 0.95, a: 0.8, a0: 0.8, fade: true, layer: -1, life: 1.4, grav: 14, light: 1 });
   }
 
   // ---------------------------------------------------------------- attacks
@@ -380,30 +452,8 @@ class Reefmaw extends Boss {
               b.beam = { x: l[0] + fx * 6, y: b.y, z: l[2] + fz * 6, hx: 0, hy: 0, hz: 0, tick: 0, burn: 0 };
               g.audio.play('kaiju_beam', b); g.camShake = 0.5;
             }
-            const m = b.beam, sp = (b.enraged ? 7.6 : 6.2) * dt;
-            const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz) || 1, k = Math.min(1, sp / d);
-            m.x += dx * k; m.z += dz * k; m.y += clamp(p.y + 0.2 - m.y, -9 * dt, 9 * dt);
-            b.faceTarget(dt, 0.8); b.brace = 1; b.jawOpen = 0.7;
-            const vx = m.x - l[0], vy = m.y - l[1], vz = m.z - l[2], L = Math.hypot(vx, vy, vz) || 1, D = [vx / L, vy / L, vz / L];
-            const h = g.world.raycast(l[0], l[1], l[2], D[0], D[1], D[2], Math.min(L + 12, 90), b.beamSel || (b.beamSel = b.solidRay()));
-            const R = h ? Math.max(1, h.dist) : L + 12;
-            m.hx = l[0] + D[0] * R; m.hy = l[1] + D[1] * R; m.hz = l[2] + D[2] * R;
-            // damage anything touching the beam
-            m.tick -= dt;
-            if (m.tick <= 0) {
-              m.tick = 0.3;
-              const near = (x, y, z) => { const q = clamp((x - l[0]) * D[0] + (y - l[1]) * D[1] + (z - l[2]) * D[2], 0, R); return Math.hypot(x - l[0] - D[0] * q, y - l[1] - D[1] * q, z - l[2] - D[2] * q); };
-              if (near(p.x, p.y + 0.9, p.z) < 1.5 && p.damage(5, 'mob', false, b)) { p.fireTime = Math.max(p.fireTime, 2); }
-              for (const e of g.entities.list) if (e !== b && e.type === 'mob' && !e.isBoss && !e.dead && e.hurt && near(e.x, e.y + e.h / 2, e.z) < 1.8) { e.hurt(8, { entity: b, type: 'fire' }); if (e.def && !e.def.fireImmune) e.fireT = 4; }
-            }
-            m.burn -= dt;
-            if (h && m.burn <= 0) {
-              m.burn = 0.14;
-              b.crater(m.hx, m.hy, m.hz, 1.2);
-              const fy = Math.floor(m.hy); if (Math.random() < 0.35 && !g.world.getBlock(Math.floor(m.hx), fy + 1, Math.floor(m.hz)) && g.world.getBlock(Math.floor(m.hx), fy, Math.floor(m.hz))) g.world.setBlock(Math.floor(m.hx), fy + 1, Math.floor(m.hz), B.fire, 0);
-            }
-            for (let i = 0; i < 5; i++) P.add({ x: m.hx, y: m.hy + 0.2, z: m.hz, vx: rnd(-6, 6), vy: rnd(1, 8), vz: rnd(-6, 6), size: rnd(0.12, 0.35), size0: 0.3, grow: -0.6, r: 1, g: rnd(0.6, 0.9), b: 0.3, a: 1, a0: 1, fade: true, layer: -1, life: rnd(0.2, 0.6), emis: 6, add: true, grav: 9 });
-            P.smoke(m.hx, m.hy + 0.4, m.hz, 1, 0.35);
+            b.sweepBeam(dt, l, { speed: b.enraged ? 7.6 : 6.2, dmg: 5, r: 1.2 });
+            b.brace = 1; b.jawOpen = 0.7;
             g.camShake = Math.max(g.camShake || 0, 0.12);
           } else if (b.beam) { b.beam = null; b.charge = 0; b.jawOpen = 0; }
           if (t >= 5.2) b.brace = Math.max(0, 1 - (t - 5.2) * 2.5);
@@ -425,63 +475,45 @@ class Reefmaw extends Boss {
           }
         },
         end: (b) => { b.brace = 0; } },
-      { name: 'stomp', w: 6, dur: 1.7, cd: 0.8, when: (b, d) => d < 9,
-        start: (b) => warn(g, b.x, b.y, b.z, 9, 0.95, [1, 0.8, 0.5]),
-        tick: (b, dt, t) => {
-          b.rearing = t < 0.9 ? t / 0.9 : Math.max(0, 1 - (t - 0.9) * 7);
-          if (t >= 0.98 && !b._hit) { b._hit = true; aoe(g, b.x, b.y, b.z, 9, 10, b, { up: 11, knock: 13, groundOnly: true }); b.crush(b.x, b.z, 9); g.audio.play('kaiju_slam', b); g.camShake = 0.7; for (let i = 0; i < 40; i++) P.poof(b.x + rnd(-9, 9), b.y, b.z + rnd(-9, 9), 1); }
-        },
-        end: (b) => { b._hit = false; b.rearing = 0; } },
+      this.stomp(9),
     ];
   }
 
   // ---------------------------------------------------------------- render
   render(er, F) {
-    const y = this.y, dT = this.deathT, hurt = this.hurtT, hd = this.hurtDir, bulb = this.model.parts[this.model.index.bulb], b0 = bulb.boxes[0], c0 = b0.c;
-    const down = this.riseT > 0 ? this.riseT / RISE : this.leaveT > 0 ? 1 - this.leaveT / 4 : 0;
-    this.y = y - 23 * down * down * (3 - 2 * down);
-    this.hurtT = Math.min(hurt, 0.12); this.hurtDir = null;                       // a mountain does not flinch
-    if (dT >= 0) { const k = clamp(dT / 2.3, 0, 1); this.deathT = k * k * 0.31; if (dT > 3) this.y = y - (dT - 3) * 5; } // topples slowly, then sinks
+    const bulb = this.model.parts[this.model.index.bulb], b0 = bulb.boxes[0], c0 = b0.c;
     const c = this.charge || 0, fl = 0.85 + Math.sin(this.age * (c > 0 ? 34 : 3)) * 0.15;
     b0.c = this.stunT > 0 ? [0.35, 0.3, 0.25] : [1, 0.75 + c * 0.2 * fl, (0.25 + c * 0.55) * fl];
-    super.render(er, F);
-    b0.c = c0; this.y = y; this.deathT = dT; this.hurtT = hurt; this.hurtDir = hd;
+    this.drawBody(er, F);
+    b0.c = c0;
     const M = this._mats[this.model.index.bulb], pv = bulb.pivot;
     this.lure = [0, 1, 2].map(i => M[i] * pv[0] + M[4 + i] * (pv[1] - 2) + M[8 + i] * pv[2] + M[12 + i] + F.camPos[i]); this.lureAt = this.age;
-    if (this.beam && this.beam.hx) {
-      const l = this.lure, m = this.beam, dx = m.hx - l[0], dy = m.hy - l[1], dz = m.hz - l[2], L = Math.hypot(dx, dy, dz) || 1;
-      const base = mat4.create();
-      mat4.translate(base, base, l[0] - F.camPos[0], l[1] - F.camPos[1], l[2] - F.camPos[2]);
-      mat4.rotateY(base, base, Math.atan2(-dx, -dz)); mat4.rotateX(base, base, Math.atan2(dy, Math.hypot(dx, dz)));
-      // a white-hot core wrapped in a turning lattice of amber light
-      const bar = (ang, off, w, col, e) => { const Q = mat4.create(); Q.set(base); mat4.rotateZ(Q, Q, ang); mat4.translate(Q, Q, off - w / 2, -w / 2, -L); mat4.scale(Q, Q, w, w, L); er.pushBox(Q, col, PAT.glow, col, 0, 4, 4, L * 16, 3, [1, 1, 0, e]); };
-      const pulse = 0.34 + Math.sin(this.age * 40) * 0.06;
-      bar(this.age * 3, 0, pulse, [1, 0.96, 0.8], 9);
-      for (let k = 0; k < 4; k++) bar(this.age * 9 + k * Math.PI / 2, 0.42 + Math.sin(this.age * 14 + k) * 0.07, 0.09, [1, 0.66, 0.2], 4);
-    }
+    this.drawBeam(er, F, this.lure, [1, 0.96, 0.8], [1, 0.66, 0.2]);
   }
 }
 MOB_CLASSES.reefmaw = Reefmaw;
 void Mob;
 
-// ------------------------------------------------------------------ the Tide Horn
+// ------------------------------------------------------------------ calling them: the Tide Horn and the Thunder Drum
 export function installKaiju(game) {
   let cool = 0, pending = null;
-  game.kaiju = () => game.entities.list.find(e => e.kind === 'reefmaw' && !e.dead) || null;
-  game.blowTideHorn = () => {
-    const p = game.player, ui = game.ui;
-    if (cool > 0 || pending) return;
-    if (game.kaiju()) { ui.actionText('Reefmaw already walks the land!'); cool = 1; return; }
-    if (game.world.skyLight(p.x, p.eyeY, p.z) < 13) { ui.actionText('Sound the horn under open sky.'); cool = 1; return; }
+  game.kaiju = () => game.entities.list.find(e => e.def && e.def.giant && !e.dead) || null;
+  game.blowTideHorn = (kind = 'reefmaw') => {
+    const p = game.player, ui = game.ui, d = MOBS[kind], K = d && d.kaiju;
+    if (!K || cool > 0 || pending) return;
+    const now = game.kaiju();
+    if (now) { ui.actionText(now.def.kaiju.busy); cool = 1; return; }
+    if (game.world.skyLight(p.x, p.eyeY, p.z) < 13) { ui.actionText(K.where); cool = 1; return; }
     cool = 8; p.swing = 1;
-    game.audio.play('tide_horn');
-    for (let i = 0; i < 24; i++) { const d = p.lookDir(); game.particles.add({ x: p.x + d[0], y: p.eyeY, z: p.z + d[2], vx: d[0] * rnd(3, 9) + rnd(-1, 1), vy: d[1] * 5 + rnd(-0.5, 1.5), vz: d[2] * rnd(3, 9) + rnd(-1, 1), size: 0.2, size0: 0.2, grow: 2, r: 0.5, g: 0.95, b: 0.95, a: 0.6, a0: 0.6, fade: true, layer: -2, life: 1.3, emis: 2, add: true, drag: 1.5 }); }
+    game.audio.play(K.horn);
+    const [cr, cg, cb] = K.light;
+    for (let i = 0; i < 24; i++) { const d = p.lookDir(); game.particles.add({ x: p.x + d[0], y: p.eyeY, z: p.z + d[2], vx: d[0] * rnd(3, 9) + rnd(-1, 1), vy: d[1] * 5 + rnd(-0.5, 1.5), vz: d[2] * rnd(3, 9) + rnd(-1, 1), size: 0.2, size0: 0.2, grow: 2, r: cr, g: cg, b: cb, a: 0.6, a0: 0.6, fade: true, layer: -2, life: 1.3, emis: 2, add: true, drag: 1.5 }); }
     // pick the spot now: about 34 blocks ahead, inside the loaded world
     const base = p.yaw; let at = null;
     for (const r of [34, 28, 24]) { for (const a of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 3.1]) { const x = p.x - Math.sin(base + a) * r, z = p.z - Math.cos(base + a) * r; const w = game.world; if (w.isLoaded(x, z) && w.isLoaded(x + 16, z) && w.isLoaded(x - 16, z) && w.isLoaded(x, z + 16) && w.isLoaded(x, z - 16)) { at = [x, z]; break; } } if (at) break; }
     if (!at) { ui.actionText('Nothing answers here. Try again in a moment.'); return; }
-    pending = { t: 3.4, at };
-    ui.subtitle('', 'The ground begins to tremble…', 3);
+    pending = { t: 3.4, at, kind };
+    ui.subtitle('', K.omen, 3);
   };
   const prev = game.extUpdate;
   game.extUpdate = (dt) => {
@@ -492,8 +524,8 @@ export function installKaiju(game) {
     game.camShake = Math.max(game.camShake || 0, 0.14);
     if (Math.random() < dt * 3) game.audio.play('kaiju_step', { x: pending.at[0], y: game.player.y, z: pending.at[1] }, 0.7);
     if (pending.t > 0) return;
-    const [x, z] = pending.at; pending = null;
-    game.entities.add(createMob(game, 'reefmaw', x, spawnY(game, x, z), z));
+    const { at: [x, z], kind } = pending; pending = null;
+    game.entities.add(createMob(game, kind, x, spawnY(game, x, z), z));
   };
 }
 export function spawnY(game, x, z) {

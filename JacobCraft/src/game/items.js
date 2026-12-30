@@ -220,6 +220,10 @@ item('warbird', 'Thunderjack Warbird', { art: 'plane', plane: 'warbird', stack: 
 [['helmet', 'Helmet', 3], ['chestplate', 'Chestplate', 8], ['leggings', 'Leggings', 6], ['boots', 'Boots', 3]].forEach(([slot, label, pts], si) => {
   item('emerald_' + slot, 'Emerald ' + label, { art: slot, pal: 'emerald', stack: 1, armor: { slot: si, pts, dur: ARMOR_DUR_BASE[si] * 36, tough: 2.5, lucky: true }, desc: 'Lucky: each piece gives ores a better chance to drop extra.' });
 });
+item('thunder_drum', 'Thunder Drum', { art: 'thunder_drum', stack: 1, horn: 'stormjaw', desc: 'Beat it under open sky to wake Stormjaw, the Thunder King. Do NOT do this next to your house.' });
+item('storm_heart', 'Storm Heart', { art: 'storm_heart', rare: true, glow: true });
+item('thunderfang', 'Thunderfang', { art: 'sword', pal: 'storm', stack: 1, rare: true, glow: true, tool: { type: 'sword', dur: 2400, dmg: 12, atkSpeed: 1.6, storm: true }, desc: 'Lightning leaps from whatever it hits to the monsters nearby.' });
+item('spawn_egg_stormjaw', 'Stormjaw Spawn Egg', { art: 'spawn_egg', egg: 'stormjaw', eggCol: ['#23263e', '#a884ff'], rare: true, desc: 'Right click the ground to hatch it. It is huge and angry!' });
 
 export const NUM_ITEMS = nid;
 export function itemByName(n) { return byName[n]; }

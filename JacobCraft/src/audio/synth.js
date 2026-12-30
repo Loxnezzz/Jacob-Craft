@@ -134,6 +134,9 @@ const VOICES = {
   player_death: () => ({ dur: 1.05, f0: [[0, 215], [0.15, 235], [1, 82]], env: [[0, 0], [0.02, 1], [0.4, 0.75], [1.02, 0]], formants: [[[[0, 700], [1, 360]], 5, 1], [[[0, 1200], [1, 860]], 6, 0.6], [2450, 6, 0.25]], breath: 0.2, rough: 0.3, roughHz: 38, drive: 1.8 }),
   // bosses
   roar: () => ({ dur: 2.3, f0: [[0, 66], [0.25, 128], [0.9, 112], [2.25, 44]], env: [[0, 0], [0.09, 1], [1.2, 0.9], [2.26, 0]], formants: [[[[0, 320], [0.35, 760], [2.2, 300]], 2.6, 1], [[[0, 1000], [0.35, 1500], [2.2, 900]], 3, 0.8], [2700, 3, 0.45]], rough: 0.8, roughHz: 31, breath: 0.75, sub: 0.6, drive: 3.6 }),
+  // Stormjaw: a reptile's screech torn through sheet metal
+  storm_call: () => ({ dur: 1.9, f0: [[0, 96], [0.2, 190], [0.7, 150], [1.1, 205], [1.85, 70]], env: [[0, 0], [0.1, 1], [0.8, 0.8], [1.1, 1], [1.86, 0]], formants: [[[[0, 420], [0.4, 980], [1.8, 360]], 3, 1], [[[0, 1500], [0.4, 2400], [1.8, 1200]], 4, 0.9], [3600, 3, 0.4]], rough: 0.85, roughHz: 34, breath: 0.6, sub: 0.7, drive: 3.6, detune: 1.017 }),
+  storm_hurt: () => ({ dur: 1.5, f0: [[0, 210], [0.12, 430], [0.5, 330], [1.45, 95]], env: [[0, 0], [0.03, 1], [0.6, 0.85], [1.46, 0]], formants: [[[[0, 700], [0.2, 1500], [1.4, 520]], 3, 1], [[[0, 2100], [0.2, 3200], [1.4, 1500]], 4, 0.9]], rough: 0.8, roughHz: 41, breath: 0.6, sub: 0.6, drive: 3.8, detune: 1.02 }),
   // Reefmaw: whale song dragged through a foghorn
   kaiju_roar: () => ({ dur: 4.4, f0: [[0, 52], [0.6, 98], [1.4, 84], [2.1, 118], [2.9, 92], [4.3, 40]], env: [[0, 0], [0.3, 0.8], [1.9, 1], [3, 0.85], [4.36, 0]], formants: [[[[0, 210], [0.8, 520], [1.5, 330], [2.2, 760], [4.2, 230]], 3, 1], [[[0, 820], [0.8, 1250], [2.2, 1700], [4.2, 760]], 4, 0.8], [2700, 3, 0.35]], rough: 0.7, roughHz: 19, breath: 0.5, sub: 0.9, drive: 4, detune: 1.013 }),
   kaiju_call: () => ({ dur: 2.1, f0: [[0, 74], [0.5, 150], [1.1, 104], [2.05, 58]], env: [[0, 0], [0.25, 0.85], [1.1, 1], [2.06, 0]], formants: [[[[0, 240], [0.6, 640], [2, 260]], 4, 1], [[[0, 900], [0.6, 1450], [2, 820]], 5, 0.7]], rough: 0.5, roughHz: 15, breath: 0.3, sub: 0.7, drive: 2.8, detune: 1.011 }),
@@ -229,6 +232,25 @@ const FX = {
     burst(o, R, 0, { type: 'lp', f: 4000, fEnd: 500, sweep: 0.08, dec: 0.15, g: 3 }); rubble(o, R, 0.1, 3, 40, 1500, 4500, 0.5);
     return finish(o, 2.4, 0.1);
   },
+  storm_roar: (R) => {
+    const o = voice(R, { sr: HI, dur: 4.8, f0: [[0, 58], [0.35, 118], [0.7, 260], [1.5, 225], [1.9, 300], [2.7, 170], [3.5, 96], [4.7, 44]], env: [[0, 0], [0.12, 0.8], [0.7, 1], [2.6, 0.95], [3.6, 0.6], [4.76, 0]], formants: [[[[0, 240], [0.7, 820], [1.9, 980], [4.6, 260]], 2.6, 1], [[[0, 800], [0.7, 1650], [2, 1900], [4.6, 780]], 3.4, 0.6], [2900, 3, 0.22]], rough: 0.8, roughHz: 33, breath: 0.32, sub: 1, drive: 4.2, detune: 1.019 });
+    o.sr = HI; roll(o, R, 0.1, 4.6, 520, 1.5); return finish(o, 2.6, 0.3);
+  },
+  storm_charge: (R) => { // crystals cracking into life one after another, faster and higher
+    const o = make(2.8, HI);
+    for (let i = 0; i < 26; i++) { const k = i / 25, t = 2.5 * Math.pow(k, 0.72), f = 320 + 1500 * k; modes(o, t, [[f, 0.12, 0.7], [f * 1.51, 0.08, 0.5], [f * 2.76, 0.05, 0.35]], 0.3 + 0.6 * k); burst(o, R, t, { type: 'hp', f: 2600, dec: 0.012, g: 0.7 + k }); }
+    let a = 0; const n = new Biquad('bp', 900, 3, HI);
+    for (let i = 0; i < o.length; i++) { const t = i / HI, k = t / 2.75, f = 48 * Math.pow(7, k * k); a += f / HI; if ((i & 63) === 0) n.set(700 + 4200 * k * k, 3); const buzz = Math.sin(TAU * 60 * t) > 0.2 ? 1 : 0.35; o[i] += ((2 * (a % 1) - 1) * 0.55 + n.run(R() * 2 - 1) * 1.8 * k * buzz) * Math.min(1, t * 3) * (0.2 + 0.8 * k); }
+    return finish(o, 2, 0.05);
+  },
+  storm_beam: (R) => { // mains hum gone wild, with arcs spitting off it
+    const o = make(3.6, HI); const p = [0, 0, 0], f = [60, 120.7, 241], n = new Biquad('hp', 2400, 0.7, HI), m = new Biquad('bp', 900, 0.9, HI);
+    for (let i = 0; i < o.length; i++) { const t = i / HI; let s = 0; for (let k = 0; k < 3; k++) { p[k] += f[k] * (1 + 0.02 * Math.sin(TAU * 7.1 * t + k * 2)) / HI; s += p[k] % 1 < 0.42 ? 1 : -1; } const z = R() * 2 - 1, gate = Math.sin(TAU * 60 * t) > -0.1 ? 1 : 0.3; if ((i & 63) === 0) m.set(800 + 500 * Math.sin(t * 13) + 300 * Math.sin(t * 31), 0.9); o[i] = (m.run(s) * 1.1 + n.run(z) * 0.9 * gate) * Math.min(1, t * 40) * Math.min(1, Math.max(0, (3.5 - t) * 6)); }
+    for (let i = 0; i < 40; i++) burst(o, R, 0.05 + R() * 3.2, { type: 'hp', f: 1800 + R() * 3000, dec: 0.006 + R() * 0.02, g: 1 + R() * 1.6 });
+    burst(o, R, 0, { type: 'lp', f: 5200, fEnd: 400, sweep: 0.09, dec: 0.2, g: 3 }); return finish(o, 2.6, 0.1);
+  },
+  storm_zap: (R) => { const o = make(1.6, HI); for (const [t, g] of [[0, 1], [0.03, 0.7], [0.075, 0.85], [0.14, 0.5]]) burst(o, R, t + R() * 0.01, { type: 'hp', f: 1700, dec: 0.022, g: g * 1.6 }); burst(o, R, 0, { type: 'lp', f: 4200, fEnd: 260, sweep: 0.1, dec: 0.18, g: 2 }); thump(o, 0, 130, 38, 0.1, 0.3, 1.4); roll(o, R, 0.1, 1.45, 700, 1.4); return finish(o, 3, 0.3, 0.3); },
+  thunder_drum: (R) => { const o = make(3.6, HI); for (const [t, g] of [[0, 1], [0.42, 0.75], [0.7, 0.85], [0.98, 1.2]]) { thump(o, t, 128, 46, 0.12, 0.55, 1.7 * g); modes(o, t, [[92, 0.4, 0.8], [147, 0.25, 0.5], [211, 0.16, 0.3]], g); burst(o, R, t, { type: 'lp', f: 1500, fEnd: 240, sweep: 0.05, dec: 0.07, g: 1.4 * g }); } roll(o, R, 1.1, 2.5, 480, 1.8); return finish(o, 2.2, 0.4); },
   mortar: (R) => { const o = make(0.55, HI); thump(o, 0, 330, 95, 0.05, 0.1, 1.5); burst(o, R, 0, { type: 'lp', f: 1500, fEnd: 280, sweep: 0.05, dec: 0.07, g: 1.5 }); sweepNoise(o, R, 0.04, 0.5, [[0, 700], [0.5, 1800]], [[0, 0], [0.1, 0.6], [0.5, 0]], { q: 1.2, g: 0.5 }); return finish(o, 2.6); },
   // one close strike and one far roll; the engine mixes them by distance
   thunder_near: (R) => { const o = make(5.5, HI); for (const [t, g] of [[0, 1], [0.05, 0.8], [0.13, 0.9], [0.27, 0.6], [0.4, 0.45]]) { burst(o, R, t + R() * 0.02, { type: 'hp', f: 1300, dec: 0.03, g: g * 1.4 }); burst(o, R, t, { type: 'lp', f: 3400, fEnd: 240, sweep: 0.12, dec: 0.3, g: g * 1.8 }); } thump(o, 0, 100, 32, 0.2, 0.7, 1.6); roll(o, R, 0.2, 5.2, 640, 2.8); return finish(o, 3.4, 0.6, 0.5); },

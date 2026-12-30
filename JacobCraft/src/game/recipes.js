@@ -145,6 +145,8 @@ shapeless(['copper_ingot', 'gunpowder', 'iron_nugget'], 'rifle_rounds', 16, 'com
 shaped(['I', 'T', 'P'], { I: 'iron_ingot', T: 'tnt', P: 'gunpowder' }, 'rocket', 3, 'combat');
 shaped(['KBK', 'BDB', 'KGK'], { K: 'kelp', B: 'bone', D: 'diamond', G: 'gold_ingot' }, 'tide_horn', 1, 'combat');
 shapeless(['assault_rifle', 'reef_pearl'], 'reefbreaker', 1, 'combat');
+shaped(['LLL', 'CDC', 'PCP'], { L: 'leather', C: 'copper_ingot', D: 'diamond', P: '#planks' }, 'thunder_drum', 1, 'combat');
+shapeless(['diamond_sword', 'storm_heart'], 'thunderfang', 1, 'combat');
 shaped(['G.G', '.G.'], { G: 'glass' }, 'glass_bottle', 3, 'magic');
 shaped(['BSB', 'PPP'], { B: 'glass_bottle', S: 'sunstone_shard', P: '#planks' }, 'alchemy_table', 1, 'magic');
 shaped(['.K.', 'DOD', 'OOO'], { K: 'book', D: 'diamond', O: 'obsidian' }, 'runic_altar', 1, 'magic');

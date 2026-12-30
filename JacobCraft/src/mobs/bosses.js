@@ -133,13 +133,18 @@ export function updateTelegraphs(g, dt) {
         const rr = t.r * (0.85 + Math.random() * 0.15);
         g.particles.add({ x: t.x + Math.cos(a) * rr, y: t.y + 0.15, z: t.z + Math.sin(a) * rr, vx: 0, vy: 0.4 + k * 2, vz: 0, size: 0.12 + k * 0.1, r: t.color[0], g: t.color[1], b: t.color[2], a: 1, a0: 1, fade: true, layer: -2, life: 0.4, emis: 2.5, add: true });
       }
-      if (t.t >= t.dur && !t.fired) { t.fired = true; if (t.onDone) { if (g.net && g.net.host) g.net.as(t.who, t.onDone); else t.onDone(); } }
+      if (t.t >= t.dur && !t.fired) { t.fired = true; if (t.bolt) strikeAt(g, t.x, t.y, t.z); if (t.onDone) { if (g.net && g.net.host) g.net.as(t.who, t.onDone); else t.onDone(); } }
     }
   }
   g.telegraphs = list.filter(t => t.kind === 'ring' ? t.t < t.dur : !t.fired);
 }
 function telegraph(g, t) { t.t = 0; t.who = g.player; (g.telegraphs || (g.telegraphs = [])).push(t); if (g.net) g.net.telegraph(t); }
-export function warn(g, x, y, z, r, dur, color, onDone) { telegraph(g, { kind: 'warn', x, y, z, r, dur, color, onDone }); }
+export function warn(g, x, y, z, r, dur, color, onDone, extra = {}) { telegraph(g, Object.assign({ kind: 'warn', x, y, z, r, dur, color, onDone }, extra)); }
+// lightning called down on one spot
+export function strikeAt(g, x, y, z) {
+  g.weather.boltTo(x, y, z); g.audio.play('storm_zap', { x, y, z });
+  for (let i = 0; i < 22; i++) { const a = Math.random() * 6.283, s = 3 + Math.random() * 8; g.particles.add({ x, y: y + 0.3, z, vx: Math.cos(a) * s, vy: 1 + Math.random() * 8, vz: Math.sin(a) * s, size: 0.12 + Math.random() * 0.14, r: 0.85, g: 0.7, b: 1, a: 1, a0: 1, fade: true, layer: -2, life: 0.3 + Math.random() * 0.4, emis: 6, add: true, grav: 12 }); }
+}
 export function ring(g, owner, x, y, z, r0, r1, dur, dmg, color, extra = {}) { telegraph(g, Object.assign({ kind: 'ring', owner, x, y, z, r0, r1, dur, dmg, color }, extra)); }
 
 // ---------------------------------------------------------------- Boss base

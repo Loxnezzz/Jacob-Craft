@@ -32,13 +32,15 @@ const BAKED = {
   hurt: { from: 'v:player_hurt', v: 3, gain: 0.32, wob: 0.07 }, death: { from: 'v:player_death', v: 1, gain: 0.5 },
   roar: { from: 'v:roar', v: 2, gain: 0.8, range: 80, verb: 0.35, wob: 0.06 },
   kaiju_roar: { from: 'v:kaiju_roar', v: 2, gain: 1.15, range: 220, verb: 0.5, wob: 0.03 }, kaiju_call: { from: 'v:kaiju_call', v: 3, gain: 0.8, range: 160, verb: 0.45, wob: 0.06 }, kaiju_hurt: { from: 'v:kaiju_hurt', v: 2, gain: 0.95, range: 180, verb: 0.45, wob: 0.05 },
+  storm_roar: { v: 2, gain: 1.15, range: 230, verb: 0.55, wob: 0.03 }, storm_call: { from: 'v:storm_call', v: 3, gain: 0.8, range: 170, verb: 0.45, wob: 0.06 }, storm_hurt: { from: 'v:storm_hurt', v: 2, gain: 0.95, range: 190, verb: 0.45, wob: 0.05 },
+  storm_charge: { v: 1, gain: 0.75, range: 150, verb: 0.3 }, storm_beam: { v: 1, gain: 0.85, range: 150, verb: 0.3 }, storm_zap: { v: 3, gain: 0.8, range: 130, verb: 0.3, wob: 0.08, min: 0.06 }, thunder_drum: { v: 1, gain: 0.95, range: 200, verb: 0.6 },
   kaiju_step: { v: 3, gain: 1, range: 130, verb: 0.2, wob: 0.06 }, kaiju_slam: { v: 2, gain: 1.15, range: 160, verb: 0.35, wob: 0.05 }, kaiju_wave: { v: 1, gain: 0.7, range: 110, verb: 0.1 },
   kaiju_charge: { v: 1, gain: 0.7, range: 140, verb: 0.3 }, kaiju_beam: { v: 1, gain: 0.85, range: 140, verb: 0.25 }, tide_horn: { from: 'v:tide_horn', v: 1, gain: 0.9, range: 200, verb: 0.7 },
 };
 // creature voices that replace the old single beeps
 const VOX = { moo: 0.42, oink: 0.36, baa: 0.34, cluck: 0.26, neigh: 0.4, bark: 0.42, howl: 0.4, meow: 0.28, croak: 0.34, growl: 0.55, shriek: 0.38, trumpet: 0.85, creak: 0.42, hurt: 0.34, death: 0.4, groan: 0.42, groan_hurt: 0.45, groan_death: 0.5, hmm: 0.32, cackle: 0.34, windup: 0.32 };
 // made by creatures: these follow the Mobs slider, like every voice in mob()
-const BY_MOBS = /^(roar|kaiju_\w+|windup)$/;
+const BY_MOBS = /^(roar|kaiju_\w+|storm_\w+|windup)$/;
 const VOX_RANGE = { howl: 70, trumpet: 90, neigh: 40, growl: 34, moo: 34 };
 const MAX_VOICES = 64;
 

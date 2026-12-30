@@ -24,7 +24,7 @@ export const PROTO = 1, MAX_PLAYERS = 8;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const keyOf = (x, z) => (x >> 4) + ',' + (z >> 4);
 // sounds a player makes themselves are played without a place; others hear them from where that player stands
-const MY_SOUNDS = new Set(['gunshot', 'blunderbuss', 'rifle', 'rifle_reef', 'rocket_launch', 'crossbow_fire', 'bow', 'spear_throw', 'hurt', 'death', 'burp', 'eat', 'drink', 'tide_horn', 'magic', 'swing', 'break_tool']);
+const MY_SOUNDS = new Set(['gunshot', 'blunderbuss', 'rifle', 'rifle_reef', 'rocket_launch', 'crossbow_fire', 'bow', 'spear_throw', 'hurt', 'death', 'burp', 'eat', 'drink', 'tide_horn', 'thunder_drum', 'magic', 'swing', 'break_tool']);
 const OWN_EARS = new Set(['flutter', 'rocket_fly']);
 const FX = ['blockBreak', 'poof', 'hearts', 'crit', 'sparkle'];
 
@@ -331,7 +331,7 @@ export class HostSession extends Session {
       case 'open': this.openTile(peer, str(m[1], 12), int(m[2]), int(m[3]), int(m[4])); break;
       case 'tile': case 'shut': { const k = str(m[1], 40); if (this.leases.get(k) !== peer) break; this.putTile(k, m[2]); if (m[0] === 'shut') this.unlock(k); break; }
       case 'camp': if (okPos(m.slice(1, 4)) && w.getBlock(m[1], m[2], m[3]) === B.campfire) { act(() => g.useCampfire(m[1], m[2], m[3], rp.held())); this.camps(); } break;
-      case 'horn': act(() => g.blowTideHorn()); break;
+      case 'horn': act(() => g.blowTideHorn(m[1] === 'stormjaw' ? 'stormjaw' : 'reefmaw')); break;
       case 'cmd': { const c = str(m[1], 200); if (/^\s*(time|weather|speed|spawn|summon|killall)\b/i.test(c)) { if (this.cheats) act(() => g.runCommand(c)); else rp.tell(['ui', 'chat', ['The host has turned commands off.', '#f88']]); } break; }
       case 'save': { const p = m[1]; if (p && okPos([p.x, p.y, p.z]) && JSON.stringify(p).length < 300000) { delete p.new; this.guests[rp.gid] = { name: rp.name, player: p, spawn: okPos(m[2]) ? m[2].slice(0, 3) : null, at: Date.now() }; } break; }
       default:
@@ -423,7 +423,7 @@ export class HostSession extends Session {
   vehicleChanged() {}
   died(how) { this.cast(['ui', 'chat', [cleanName(this.g.settings.playerName) + ' ' + how, '#f66']]); }
 
-  telegraph(t) { this.near(['tele', { kind: t.kind, x: r2(t.x), y: r2(t.y), z: r2(t.z), r: t.r, r0: t.r0, r1: t.r1, dur: t.dur, color: t.color, emis: t.emis }], t.x, t.y, t.z, 70); }
+  telegraph(t) { this.near(['tele', { kind: t.kind, x: r2(t.x), y: r2(t.y), z: r2(t.z), r: t.r, r0: t.r0, r1: t.r1, dur: t.dur, color: t.color, emis: t.emis, bolt: t.bolt }], t.x, t.y, t.z, 70); }
   bossFell(b) {
     for (const p of this.peers.values()) if (p.ready && p.rp !== this.ctx) p.send(['fell', b.kind]);
     if (this.ctx) this.as(this.me, () => { this.g.ui.toast('Boss defeated!', b.def.name + ' has fallen.'); this.g.ui.subtitle('Victory!', b.def.name + ' defeated', 4); this.g.audio.play('victory'); });
@@ -553,7 +553,7 @@ export class ClientSession extends Session {
     this.wrap(g, 'explode', (f) => (x, y, z, power = 4, o = {}) => { if (o.fxOnly) return f(x, y, z, power, o); this.send(['boom', r2(x), r2(y), r2(z), r2(power), { b: o.breakBlocks === false ? 0 : 1, f: o.fire ? 1 : 0, m: o.mobMul || 1, s: o.source === this.me ? 1 : 0 }]); });
     this.wrap(g, 'dropTileContents', () => (x, y, z) => this.send(['spill', x, y, z]));
     this.wrap(g, 'useCampfire', () => (x, y, z, held) => { const r = held ? smeltResult(held.id) : 0; if (!r || !ITEMS[r].food) return false; this.pushInfo(); this.send(['camp', x, y, z]); return true; });
-    this.wrap(g, 'blowTideHorn', () => () => { this.me.swing = 1; this.send(['horn']); });
+    this.wrap(g, 'blowTideHorn', () => (kind) => { this.me.swing = 1; this.send(['horn', kind || 'reefmaw']); });
     this.wrap(g.weather, 'strike', (f) => (ctx, forced) => { if (forced && forced.net) f(ctx, forced); });
     this.wrap(g, 'onLightning', none);
     this.wrap(g, 'saveWorld', () => async () => this.save());

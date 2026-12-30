@@ -325,6 +325,17 @@ export function installCombat(game) {
     const tl = stack ? ITEMS[stack.id].tool : null;
     if (tl && tl.frost && !e.isBoss) { e.staggerT = Math.max(e.staggerT || 0, 1.1); e.vx *= 0.2; e.vz *= 0.2; g.particles.sparkle(e.x, e.y + e.h * 0.5, e.z, [0.7, 0.9, 1], 10); }
     if (tl && tl.ignite && e.def && !e.def.fireImmune) e.fireT = Math.max(e.fireT || 0, 5);
+    if (tl && tl.storm) { // lightning jumps from foe to foe
+      const hit = new Set([e]); let from = e, n = 0;
+      for (; n < 4; n++) {
+        let best = null, bd = 7; for (const o of g.entities.list) { if (hit.has(o) || o.dead || o.deathT >= 0 || o.type !== 'mob' || !o.hurt || o.tamed || !(o.isHostile || o.isBoss)) continue; const d = o.distTo(from.x, from.y, from.z) - (o.hw || 0); if (d < bd) { bd = d; best = o; } }
+        if (!best) break;
+        hit.add(best); const a = [from.x, from.y + from.h * 0.6, from.z], b = [best.x, best.y + best.h * 0.6, best.z];
+        for (let i = 0; i <= 18; i++) { const k = i / 18, j = 0.22 * Math.sin(k * Math.PI); g.particles.add({ x: a[0] + (b[0] - a[0]) * k + rnd(-j, j), y: a[1] + (b[1] - a[1]) * k + rnd(-j, j), z: a[2] + (b[2] - a[2]) * k + rnd(-j, j), vx: 0, vy: 0, vz: 0, size: 0.1, r: 0.8, g: 0.65, b: 1, a: 1, a0: 1, fade: true, layer: -2, life: 0.28, emis: 7, add: true }); }
+        best.hurt(6 - n, { type: 'player', entity: p, knock: 0.3, weapon: 'storm' }); from = best;
+      }
+      g.particles.sparkle(e.x, e.y + e.h * 0.6, e.z, [0.8, 0.65, 1], 8); if (n) g.audio.play('storm_zap', e, 1.7);
+    }
     const fire = enchLevel(stack, 'fire');
     if (fire && e.def && !e.def.fireImmune) e.fireT = Math.max(e.fireT || 0, 3 * fire);
     if (type === 'sword' || type === 'dagger' || type === 'axe') g.audio.play('hit_blade', e);

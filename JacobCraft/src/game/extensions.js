@@ -4,6 +4,7 @@ import { MOBS } from '../mobs/defs.js';
 import { installVillagerUI } from '../mobs/villagers.js';
 import '../mobs/bosses.js';
 import '../mobs/dragon.js';
+import '../mobs/stormjaw.js';
 import { installKaiju, spawnY } from '../mobs/kaiju.js';
 import { installFirearms } from './firearms.js';
 import { ITEMS, I, enchLevel } from './items.js';

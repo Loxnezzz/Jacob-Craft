@@ -33,6 +33,7 @@ export const PAL = {
   murky: ['#2a3420', '#3e4a2c', '#56643a', '#76844e', '#a8b47a'],
   strength: ['#4a0a06', '#7e1a0e', '#b8361a', '#e8642e', '#ffb07a'],
   fireward: ['#5a2a04', '#a0520a', '#e88a14', '#ffc040', '#fff0a0'],
+  storm: ['#1c1440', '#4a2f9c', '#8460e8', '#c0a4ff', '#ffffff'],
   gill: ['#06343a', '#0c5a64', '#16909a', '#46c8c8', '#b0f4ec'],
   brass: ['#4a3208', '#7e5a14', '#b48a2a', '#dcb84e', '#f8e49a'],
   gunmetal: ['#16181c', '#262a30', '#3a4048', '#56606a', '#848e98'],
@@ -264,6 +265,28 @@ const ART = {
       if (e < 1) s.set(x, y, e < 0.3 ? k[0] : e < 0.6 ? k[1] : e < 0.85 ? k[2] : k[3]);
     }
     s.set(1, 13, '#f4ecd0'); s.set(2, 12, '#f4ecd0'); s.set(2, 13, '#d8c49a'); s.set(3, 12, '#d8c49a');
+  },
+  thunder_drum(s) {
+    // a squat war drum: hide lashed over copper-banded wood, a lightning bolt burnt into its side
+    const w = PAL.wood, c = PAL.copper, h = ['#8a7a66', '#c4b296', '#e4d6bc', '#f6ecd8'];
+    for (let y = 1; y < 15; y++) for (let x = 1; x < 15; x++) {
+      const u = (x - 7.5) / 6.6, rim = Math.sqrt(Math.max(0, 1 - u * u)) * 2.4;
+      if (Math.abs(u) > 1) continue;
+      if (Math.abs(y - 4) <= rim) { s.set(x, y, Math.abs(y - 4) > rim - 1 ? h[1] : (x + y) % 5 === 0 ? h[2] : h[3]); continue; }
+      const low = 12 + rim * 0.75; if (y < 4 || y > low) continue;
+      s.set(x, y, y < 6.2 + rim * 0.4 || y > low - 1.6 ? c[x < 5 ? 3 : x < 11 ? 2 : 1] : w[x < 4 ? 3 : x < 10 ? 2 : 1]);
+    }
+    for (const [x, y] of [[9, 7], [8, 8], [7, 9], [8, 9], [9, 9], [8, 10], [7, 11], [7, 12]]) s.set(x, y, '#e8d4ff');
+    s.set(8, 9, '#ffffff'); s.set(8, 8, '#ffffff');
+  },
+  storm_heart(s) {
+    // a crystal heart with a bolt trapped inside
+    const p = PAL.storm;
+    for (let y = 1; y < 15; y++) for (let x = 1; x < 15; x++) {
+      const u = (x - 7.5) / 6.2, v = (8.6 - y) / 6.2, q = u * u + v * v - 0.72; if (q * q * q - u * u * v * v * v > 0.02) continue;
+      s.set(x, y, pick(p, 0.62 - (x - 4 + (y - 4) * 0.8) * 0.045 + ((x + y) % 4 === 0 ? 0.12 : 0)));
+    }
+    for (const [x, y] of [[9, 4], [8, 5], [7, 6], [7, 7], [8, 7], [9, 7], [8, 8], [7, 9], [7, 10]]) s.set(x, y, '#ffffff');
   },
   pearl(s) {
     const p = ['#1d6f72', '#46b8b0', '#9ae8dc', '#ffd9e0', '#ffffff'];

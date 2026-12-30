@@ -298,7 +298,7 @@ export class Interaction {
     if (it.fill === 'water' || it.fill === 'lava') return this.placeLiquid(t, it.fill === 'water' ? B.water : B.lava, held);
     if (it.tool && it.tool.type === 'wand') { g.castSpell && g.castSpell(held); return; }
     if (it.throwable) { g.throwItem && g.throwItem(held); return; }
-    if (it.horn) { g.blowTideHorn && g.blowTideHorn(); this._lastUseWasInteract = true; return; }
+    if (it.horn) { g.blowTideHorn && g.blowTideHorn(it.horn === true ? 'reefmaw' : it.horn); this._lastUseWasInteract = true; return; }
     if (it.egg) { g.hatchEgg && g.hatchEgg(it.egg); return; }
     if (it.plane) { g.placePlane && g.placePlane(it.plane, held); return; }
     if (it.name === 'oak_boat') { g.placeBoat && g.placeBoat(t, held); return; }

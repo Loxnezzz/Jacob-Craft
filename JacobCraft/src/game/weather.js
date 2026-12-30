@@ -124,6 +124,19 @@ export class Weather {
     g.onLightning && g.onLightning(x, gy, z, dist);
   }
 
+  // a bolt that ends exactly where it is aimed (the giants' lightning)
+  boltTo(x, y, z) {
+    const segs = [], n = 14, top = 85, sx = x + (Math.random() - 0.5) * 46, sz = z + (Math.random() - 0.5) * 46; let p = null;
+    for (let i = 0; i <= n; i++) {
+      const k = i / n, j = i === n ? 0 : 5 * (1 - k * 0.6), q = [sx + (x - sx) * k + (Math.random() - 0.5) * j * 2, y + top * (1 - k), sz + (z - sz) * k + (Math.random() - 0.5) * j * 2];
+      if (p) segs.push([...p, ...q, 0.42]);
+      if (p && i > 2 && i < n - 1 && Math.random() < 0.35) { let a = q; for (let b = 0; b < 3; b++) { const c = [a[0] + (Math.random() - 0.5) * 12, a[1] - 5, a[2] + (Math.random() - 0.5) * 12]; segs.push([...a, ...c, 0.2]); a = c; } }
+      p = q;
+    }
+    this.bolts.push({ x, z, y0: y + top, y1: y, life: 0.32, seed: 1, segs });
+    this.flash = Math.max(this.flash, 0.3); // gentle: several can land close together
+  }
+
   makeBolt(x, y0, z, y1, seed) {
     let s = seed;
     const rnd = () => { s = (s * 16807 + 11) % 2147483647; return (s % 10000) / 10000; };
