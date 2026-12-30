@@ -263,12 +263,13 @@ export class Interaction {
     w.breakBlock(x, y, z, false);
     if (survival) {
       const drops = blockDrops(id, meta, held);
-      const fortune = enchLevel(held, 'fortune');
+      const fortune = enchLevel(held, 'fortune'), lucky = p.armor.slots.reduce((n, s) => n + (s && ITEMS[s.id].armor && ITEMS[s.id].armor.lucky ? 1 : 0), 0);
       const oreXP = ORE_XP[BLOCKS[id].name];
       for (const [did, n] of drops) {
         let cnt = n;
         // Prospector: extra yield for ores and crops that drop something other than themselves
         if (fortune && did !== id && (oreXP || BLOCKS[id].crop)) cnt += Math.floor(Math.random() * (fortune + 1));
+        if (lucky && did !== id && oreXP && Math.random() < lucky * 0.15) cnt++;
         g.entities.dropItem(x + 0.5, y + 0.4, z + 0.5, did, cnt);
       }
       if (oreXP && drops.length && g.dropXP) g.dropXP(x + 0.5, y + 0.5, z + 0.5, oreXP[0] + Math.floor(Math.random() * (oreXP[1] - oreXP[0] + 1)));

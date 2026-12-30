@@ -378,3 +378,4 @@ body.gunHud #captions { bottom: 150px; }
 .czDrop.small { padding: 6px 10px; }
 .czDrop.small .btns { margin-top: 4px; }
 .standing .btn { font-size: 21px; white-space: nowrap; padding-left: 4px; padding-right: 4px; }
+#coords { position: absolute; left: 10px; top: 8px; font-size: 20px; line-height: 21px; white-space: pre; text-shadow: 1px 1px 0 #000, 0 0 4px rgba(0, 0, 0, 0.6); }

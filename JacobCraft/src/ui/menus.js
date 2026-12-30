@@ -289,6 +289,7 @@ export class Menus {
     } else if (tab === 'gameplay') {
       choice('Difficulty', 'difficulty', [['peaceful', 'Peaceful'], ['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]);
       toggle('Impact Effects (stylized blood)', 'blood');
+      toggle('Show Coordinates', 'coords');
       toggle('Item Tooltips', 'tooltips');
       toggle('Auto-save every 2 min', 'autosave');
     } else {

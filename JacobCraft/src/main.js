@@ -18,7 +18,7 @@ import { PerfKeeper, suggestGraphics } from './game/perf.js';
 
 const DEFAULT_SETTINGS = {
   renderDistance: 8, quality: 'high', fov: 75, sensitivity: 1, invertY: false,
-  master: 0.8, music: 0.45, sfx: 1, ambient: 0.8, steps: 0.35, mobs: 1, showFps: true, clouds: true, shadows: true, volumetric: true, ssr: true, viewBob: true, blood: true,
+  master: 0.8, music: 0.45, sfx: 1, ambient: 0.8, steps: 0.35, mobs: 1, showFps: true, coords: false, clouds: true, shadows: true, volumetric: true, ssr: true, viewBob: true, blood: true,
   displayMode: 'windowed', uiScale: 'auto', renderScale: 1, brightness: 1, glare: true, autoPerf: true, perfSet: 0,
   difficulty: 'normal', tooltips: true, autosave: true,
   shake: 1, flashes: true, hurtTilt: true, captions: false, contrastCrosshair: false, binds: null,
@@ -255,6 +255,7 @@ class App {
       this.ui.updateHUD(dt);
       if (g.net) g.net.labels();
       this.ui.setFPS(`${Math.round(this.fps || 0)} fps`, this.settings.showFps);
+      this.ui.setCoords(this.settings.coords && !this.ui.showDebug);
       if (this.ui.showDebug) this.ui.setDebug(this.debugText());
     }
   }

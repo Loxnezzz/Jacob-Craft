@@ -216,6 +216,11 @@ item('plane_wing', 'Plane Wing', { art: 'wing', stack: 16, desc: 'A plane part.'
 item('biplane', 'Skyhopper Biplane', { art: 'plane', plane: 'biplane', stack: 1, desc: 'Right click the ground to set it down. Right click with wool to paint it.' });
 item('warbird', 'Thunderjack Warbird', { art: 'plane', plane: 'warbird', stack: 1, rare: true, desc: 'Fast, tough and armed. Fires Rifle Rounds.' });
 
+// ---- appended in phase 12 (keep order!) ----
+[['helmet', 'Helmet', 3], ['chestplate', 'Chestplate', 8], ['leggings', 'Leggings', 6], ['boots', 'Boots', 3]].forEach(([slot, label, pts], si) => {
+  item('emerald_' + slot, 'Emerald ' + label, { art: slot, pal: 'emerald', stack: 1, armor: { slot: si, pts, dur: ARMOR_DUR_BASE[si] * 36, tough: 2.5, lucky: true }, desc: 'Lucky: each piece gives ores a better chance to drop extra.' });
+});
+
 export const NUM_ITEMS = nid;
 export function itemByName(n) { return byName[n]; }
 export function enchLevel(s, key) { return s && s.ench ? (s.ench[key] || 0) : 0; }

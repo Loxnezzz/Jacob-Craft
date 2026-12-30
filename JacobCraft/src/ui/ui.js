@@ -82,6 +82,7 @@ export class UI {
     el('div', '', hud).id = 'crosshair';
     this.debugEl = el('div', 'hidden', hud); this.debugEl.id = 'debug';
     this.fpsEl = el('div', 'hidden', hud); this.fpsEl.id = 'fps';
+    this.coordsEl = el('div', 'hidden', hud); this.coordsEl.id = 'coords';
     this.bossEl = el('div', 'hidden', hud); this.bossEl.id = 'bossbar';
     this.bossEl.innerHTML = '<div class="nm"></div><div class="bar"><i></i></div>';
     this.chatEl = el('div', '', hud); this.chatEl.id = 'chat';
@@ -210,6 +211,14 @@ export class UI {
     if (this.showDebug) this.debugEl.textContent = text;
   }
 
+  // where you are, for finding the way home or telling a friend: only rewritten when a number changes
+  setCoords(show) {
+    this.coordsEl.classList.toggle('hidden', !show);
+    if (!show) return;
+    const p = this.g.player, way = ['North', 'West', 'South', 'East'][((Math.round(p.yaw / (Math.PI / 2)) % 4) + 4) % 4], b = this.g.currentBiome;
+    const t = `X ${Math.floor(p.x)}   Y ${Math.floor(p.y)}   Z ${Math.floor(p.z)}\nFacing ${way}${b ? ' · ' + b.label : ''}`;
+    if (t !== this._coords) this.coordsEl.textContent = this._coords = t;
+  }
   setFPS(text, show) { this.fpsEl.classList.toggle('hidden', !show); this.fpsEl.textContent = text; }
 
   boss(name, frac) {

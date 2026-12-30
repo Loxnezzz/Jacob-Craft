@@ -95,7 +95,7 @@ for (const [m, mat] of TOOL_MATS) {
   shaped(['M', 'M', 'S'], { M: mat, S: 'stick' }, m + '_sword', 1, 'combat');
 }
 // armor
-const ARMOR_MATS = [['leather', 'leather'], ['copper', 'copper_ingot'], ['iron', 'iron_ingot'], ['gold', 'gold_ingot'], ['diamond', 'diamond'], ['emberite', 'emberite_ingot']];
+const ARMOR_MATS = [['leather', 'leather'], ['copper', 'copper_ingot'], ['iron', 'iron_ingot'], ['gold', 'gold_ingot'], ['diamond', 'diamond'], ['emerald', 'emerald'], ['emberite', 'emberite_ingot']];
 for (const [m, mat] of ARMOR_MATS) {
   shaped(['MMM', 'M.M'], { M: mat }, m + '_helmet', 1, 'combat');
   shaped(['M.M', 'MMM', 'MMM'], { M: mat }, m + '_chestplate', 1, 'combat');
