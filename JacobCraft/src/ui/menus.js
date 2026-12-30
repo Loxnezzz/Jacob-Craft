@@ -71,15 +71,26 @@ export function makeLogo(texData, text = 'JACOB CRAFT') {
 }
 
 const WHATS_NEW = [
+  ['Stormjaw, the Thunder King', 'A brand new giant. Beat the Thunder Drum under open sky, or type /kit to get one. When it charges up, shoot its glowing throat. Keep it far from your house!'],
+  ['New Places', 'Castles, pirate ships, lighthouses, windmills, treehouses, jungle temples, igloos, pagodas, dungeons, islands in the sky and more, all with loot. They are in NEW worlds. Type /locate castle to find one.'],
+  ['New Creatures', 'Eighteen of them: elephants, giraffes, bears, sharks, pirates, cursed knights and friends. Tame a fox with berries or a red panda with an apple.'],
+  ['New Biomes', 'Cherry groves, lavender fields, maple woods, flower meadows, mushroom glades and starlight groves, and far fewer volcanoes. Caves are bigger and hold much more ore. In NEW worlds.'],
+  ['Skins', 'Thirty-two ready-made skins, or drop in a Minecraft skin or a picture of one. Your character stands on the title screen now.'],
+  ['Dragons', 'Redrawn from horns to tail, in new colors.'],
+  ['Emerald Armor', 'A full set with tools to match. Wear all of it for luckier mining.'],
+  ['Sound Sliders', 'Footsteps are much quieter, and Settings, Audio has its own sliders for footsteps and mobs.'],
+  ['Villages', 'Every house has a proper closed roof, and the paths are paved streets. Fixed in your old worlds too.'],
+  ['Crash Landings', 'Hit the ground fast in a plane and it goes up like a pile of TNT.'],
+  ['Sky and Title Screen', 'Bluer skies, pink dawns and peach sunsets. The title screen plays a film instead of building a world, so it no longer lags.'],
   ['Play With Friends', 'Open your world to friends from the pause menu. Tabs on the same computer find each other by themselves, and a friend on the same Wi-Fi joins with a code. Build, fight bosses, trade and sleep together.'],
   ['Planes', 'The Skyhopper biplane and the Thunderjack warbird. Build one from engines, wings and a propeller, or find one at an airstrip or crash site in land you have not explored yet.'],
   ['Your Character', 'Customize Character on the title screen: skin, hair, eyes, clothes, ready-made looks, or your own skin picture. Players and hands are proper blocky pixel people now.'],
   ['Armor', 'Every set has its own shape and colors, and boss armor like Wyrmscale and Behemoth stands out. The inventory shows what you are holding.'],
-  ['Spawn Eggs', 'Forty of them, one for each creature. Find them in the creative inventory.'],
+  ['Spawn Eggs', 'Fifty-nine of them, one for each creature. Find them in the creative inventory.'],
   ['Smoother', 'New Chromebook graphics, caves you cannot see are skipped, and Auto Smooth adjusts the sharpness by itself.'],
   ['Creatures', 'Villagers, animals and monsters all redrawn, with faces that blink and glance around, fur and wool. They aim, graze and rear up the right way round.'],
   ['Modern Firearms', 'The full-auto Ironstorm AR and the Skybreaker RPG. Left click fires, right click aims, R reloads. Type /kit in chat to try them.'],
-  ['Kaiju', 'Blow the Tide Horn under open sky and face Reefmaw, the Walking Reef: twenty blocks of coral, claws and lure-light. Shoot the lure!'],
+  ['Kaiju', 'The first giant: blow the Tide Horn under open sky and face Reefmaw, the Walking Reef: twenty blocks of coral, claws and lure-light. Shoot the lure!'],
   ['Sound', 'Rebuilt gunfire, explosions, creature voices, footsteps and impacts, with muffled distance and rolling echoes.'],
   ['Weapons', 'Crossbows, throwable spears, daggers, maces and fully reworked bows with real draw animations and arrow physics.'],
   ['Flintlocks', 'The Emberlock Pistol and Thunder Blunderbuss — loud, smoky, and fed with Iron Shot and Gunpowder.'],
@@ -320,9 +331,12 @@ export class Menus {
 <p><b>Smelting:</b> furnaces turn raw ores into ingots, sand into glass and raw food into cooked meals.</p>
 <p><b>Friends:</b> press Esc and choose Play With Friends to open your world. On the same computer, open the game in a second tab, then Multiplayer, then Join. On the same Wi-Fi, use Invite a Friend and swap codes. Say <b>/tp</b> and a name to go to a friend. Everyone has to be in bed to skip the night.</p>
 <p><b>Planes:</b> right click to get in. <b>W</b> faster, <b>S</b> slower, <b>mouse</b> or <b>A D</b> steer, <b>Space</b> climb, <b>left click</b> guns, <b>Shift</b> get out (hold it in the air for a parachute). <b>/locate airstrip</b> finds one.</p>
+<p><b>Giants:</b> <b>/kit</b> gives you the guns, the Tide Horn (Reefmaw) and the Thunder Drum (Stormjaw). Use them under open sky, away from your house. Shoot the part that glows.</p>
+<p><b>Finding things:</b> <b>/locate castle</b> works with castle, pirate ship, lighthouse, windmill, treehouse, jungle temple, igloo, pagoda, sky island, dungeon, village, and with biomes such as cherry grove. Settings, Gameplay, Show Coordinates puts your position on screen.</p>
+<p><b>Your look:</b> Customize Character on the title screen or the pause menu. Drop a Minecraft skin, or a picture of one, onto it.</p>
 <p><b>Running slowly?</b> Settings, Video, Graphics: Chromebook, then turn the render distance down.</p>
 <p><b>Weather:</b> storms roll in, lightning can strike nearby, snow falls in cold lands — the world reacts.</p>
-<p><b>Explore:</b> ancient forests, frozen peaks, badlands, jungles, swamps and volcanic wastes hide villages, wizards, ruins — and five legendary bosses.</p>`;
+<p><b>Explore:</b> ancient forests, frozen peaks, badlands, jungles, swamps and volcanic wastes hide villages, castles, pirate ships, wizards and ruins — and five legendary bosses.</p>`;
     const btns = el('div', 'btns', d);
     el('button', 'btn', btns, 'Back').onclick = back;
   }

@@ -633,6 +633,17 @@ void main() {
   vec3 rd = vec3(cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon));
   vec3 rdu = rd; rdu.y = max(rdu.y, 0.0); rdu = normalize(rdu + vec3(0.0, 0.0001, 0.0));
   vec3 c = atmosphere(rdu, u_sunDir, 20.0, u_withSunGlow > 0.5 ? 0.76 : 0.6);
+  // light that bounces around in the air more than once is what keeps a real horizon pale blue by day and rosy opposite a
+  // low sun. The model above only follows one bounce, which left the horizon khaki, so give the haze its colour back here.
+  {
+    float hz = 1.0 - smoothstep(0.02, 0.42, rdu.y), day = smoothstep(0.02, 0.3, u_sunDir.y), up = smoothstep(-0.12, 0.02, u_sunDir.y);
+    float toward = dot(normalize(rdu.xz + 1e-5), normalize(u_sunDir.xz + 1e-5)) * 0.5 + 0.5;
+    vec3 low = mix(vec3(1.36, 0.86, 1.3), vec3(1.9, 0.9, 0.36), pow(toward, 1.6));
+    vec3 tint = mix(low, vec3(0.66, 1.02, 1.62), day);
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c = mix(c, l * vec3(0.62, 0.9, 1.9), (1.0 - hz) * (1.0 - day) * up * 0.6);
+    c = mix(c, l * tint * mix(1.15, 1.5, day), hz * up * mix(0.8, 0.9, day));
+  }
   c += atmosphere(rdu, u_moonDir, 0.06, 0.6) * vec3(0.8, 0.9, 1.2);
   c += vec3(0.0006, 0.0008, 0.0016);
   float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));

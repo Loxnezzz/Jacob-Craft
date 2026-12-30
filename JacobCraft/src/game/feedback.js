@@ -21,7 +21,6 @@ const MAT = {
   sand: [[0.86, 0.74, 0.5], [0.66, 0.54, 0.34], false, 0],
   storm: [[0.62, 0.42, 1.0], [0.9, 0.82, 1.0], false, 3],
   reef: [[0.35, 0.85, 0.8], [0.95, 0.5, 0.62], false, 0.8],
-  bone: [[0.9, 0.88, 0.8], [0.7, 0.68, 0.6], false, 0],
 };
 const KIND_MAT = {
   shambler: 'rot', thornling: 'sap', rootling: 'sap', moss_golem: 'sap', forest_warden: 'sap',

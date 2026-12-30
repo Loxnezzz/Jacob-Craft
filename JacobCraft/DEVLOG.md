@@ -132,3 +132,18 @@
 - Hidden tabs keep going through `beat`, a worker timer, because browsers stop drawing them.
 - Checked headless with two pages: building, chests, smelting, campfires, fights, loot, XP, blasts, arrows, rifle, death, riding, flying, PvP,
   sleeping, commands, villagers, shearing, a boss, Reefmaw, far-apart players, rejoining, host leaving, codes, and a lossy fake room.
+
+## Phase 12: giants, landmarks, biomes, skins (2026-12)
+- **World versions**: `gen.ver`. Worlds made before this are 1 and keep their land block for block; new ones are 2. Anything that changes the
+  land must ask for `ver >= 2`, and new noise fields go after the old ones, because chunks nobody touched are built again from the seed.
+- `world/landmarks.js`: `planLandmarks` picks the spots (own random stream, never overlapping older structures), `LANDMARKS` has one builder each.
+  A builder runs once per chunk it touches, so it may depend only on the plan and on `h()`, never on call order or on the chunk. `LB.level` clears
+  and fills the ground. People and animals go in with `who()`, which `extensions.js` turns into creatures that stay near home.
+- `mobs/wildModels.js` and `mobs/wild.js`: the eighteen creatures of this phase. `PETS` in `mobs.js` lists what follows and sits.
+- `mobs/kaiju.js` is now a base class, `Kaiju`; `Reefmaw` is in the same file and `mobs/stormjaw.js` holds Stormjaw. One giant at a time.
+- `gfx/photoSkin.js` turns a Minecraft skin file, or a photo or screenshot of one, into a look.
+- Title screen: `ui/backdrop.js` plays `assets/title.webm`, recorded with `tools/film.mjs` (see `tools/film.md`).
+- Sky: the one-bounce air model had a khaki horizon. `SKYLUT_FS` now puts back the colour that repeated scattering gives: blue by day, rosy at
+  dawn. Fog reads the same table, so land and sky still meet.
+- Sound settings: footsteps and mobs have their own buses. Hands no longer poke through sleeves. Fast plane crashes explode.
+- Fixed: village roofs with gaps, windmill door onto a wall, buildings with chests nobody could reach (checked with a path-finder).
