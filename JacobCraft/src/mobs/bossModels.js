@@ -163,24 +163,3 @@ export const BEHEMOTH = finalize({
   ],
 });
 
-// ------------------------------------------------------------------ Dragon
-const SCALE = '#5a2a6a', SCALE2 = '#8a4aa8', BELLY = '#d8b070', WINGM = '#3a1a4a';
-export const DRAGON = finalize({
-  anim: 'dragon', height: 60,
-  parts: [
-    part('body', null, [0, 30, 0], [box([-11, -10, -24], [22, 20, 48], SCALE, PAT.scales, SCALE2), box([-9, -11, -20], [18, 2, 40], BELLY, PAT.stripes, '#b8904a', 2), box([-1, 10, -20], [2, 5, 4], '#e8d8f0'), box([-1, 10, -8], [2, 6, 4], '#e8d8f0'), box([-1, 10, 4], [2, 5, 4], '#e8d8f0')]),
-    part('neck', 'body', [0, 36, -24], [box([-6, -6, -18], [12, 12, 20], SCALE, PAT.scales, SCALE2), box([-1, 6, -16], [2, 4, 4], '#e8d8f0')], { rest: [0.5, 0, 0] }),
-    part('head', 'neck', [0, 44, -40], [box([-7, -5, -20], [14, 11, 22], SCALE, PAT.scales, SCALE2), box([-5, -9, -26], [10, 6, 14], SCALE2, PAT.scales), box([-7.2, 0, -14], [0.4, 2.5, 3], '#ffd040', PAT.glow), box([6.8, 0, -14], [0.4, 2.5, 3], '#ffd040', PAT.glow), box([-6, 4, -2], [3, 3, 14], '#e8d8f0'), box([3, 4, -2], [3, 3, 14], '#e8d8f0')], { rest: [-0.5, 0, 0] }),
-    part('wingL', 'body', [-11, 38, -10], [box([-34, -1, -8], [34, 2, 14], SCALE2, PAT.scales, SCALE), box([-30, -0.5, -4], [30, 1, 28], WINGM, PAT.noise, SCALE)]),
-    part('wingL2', 'wingL', [-45, 38, -10], [box([-28, -1, -6], [28, 2, 10], SCALE2, PAT.scales), box([-26, -0.5, -2], [26, 1, 24], WINGM, PAT.noise)]),
-    part('wingR', 'body', [11, 38, -10], [box([0, -1, -8], [34, 2, 14], SCALE2, PAT.scales, SCALE), box([0, -0.5, -4], [30, 1, 28], WINGM, PAT.noise, SCALE)]),
-    part('wingR2', 'wingR', [45, 38, -10], [box([0, -1, -6], [28, 2, 10], SCALE2, PAT.scales), box([0, -0.5, -2], [26, 1, 24], WINGM, PAT.noise)]),
-    part('legFL', null, [-9, 20, -14], [box([-3.5, -20, -3.5], [7, 20, 7], SCALE, PAT.scales, SCALE2), box([-4, -20, -7], [8, 3, 9], '#2a1a2e')]),
-    part('legFR', null, [9, 20, -14], [box([-3.5, -20, -3.5], [7, 20, 7], SCALE, PAT.scales, SCALE2), box([-4, -20, -7], [8, 3, 9], '#2a1a2e')]),
-    part('legBL', null, [-9, 20, 16], [box([-4, -20, -4], [8, 20, 8], SCALE, PAT.scales, SCALE2), box([-4.5, -20, -8], [9, 3, 10], '#2a1a2e')]),
-    part('legBR', null, [9, 20, 16], [box([-4, -20, -4], [8, 20, 8], SCALE, PAT.scales, SCALE2), box([-4.5, -20, -8], [9, 3, 10], '#2a1a2e')]),
-    part('tail1', 'body', [0, 30, 24], [box([-7, -7, 0], [14, 14, 20], SCALE, PAT.scales, SCALE2)], { rest: [-0.15, 0, 0] }),
-    part('tail2', 'tail1', [0, 30, 44], [box([-5, -5, 0], [10, 10, 18], SCALE, PAT.scales, SCALE2)], { rest: [-0.1, 0, 0] }),
-    part('tail3', 'tail2', [0, 30, 62], [box([-3, -3, 0], [6, 6, 16], SCALE, PAT.scales, SCALE2), box([-6, -0.5, 10], [12, 1, 10], SCALE2, PAT.scales)], { rest: [0.05, 0, 0] }),
-  ],
-});

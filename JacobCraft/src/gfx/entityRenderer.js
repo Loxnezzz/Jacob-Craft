@@ -151,8 +151,13 @@ void main() {
     base = (sp > 0.56 ? c2 : c1) * 0.95 * furAt(puv, seed, dist);
     rimK = 0.6;
   } else if (pat == 3) { // stripes
-    float st = fract((puv.x + puv.y * 0.35) / max(param, 1.0));
-    base = (st < 0.4 ? c2 : c1) * 0.95 * furAt(puv, seed, dist);
+    if (param < 0.0) { // belly plates: broad bands across the body, each tucked under the next
+      float t = fract((fx ? puv.x : puv.y) / -param);
+      base = mix(c1, c2, smoothstep(0.62, 0.98, t)) * (0.98 + 0.08 * smoothstep(0.3, 0.0, t) - 0.05 * n); spec = 0.2;
+    } else {
+      float st = fract((puv.x + puv.y * 0.35) / max(param, 1.0));
+      base = (st < 0.4 ? c2 : c1) * 0.95 * furAt(puv, seed, dist);
+    }
     rimK = 0.6;
   } else if (pat == 4) { // belly gradient (lighter underside)
     float t = clamp(1.0 - v_local.y * 1.6, 0.0, 1.0);
@@ -177,10 +182,16 @@ void main() {
     float st = h21(vec2(cell.x, floor(cell.y / 4.0)), seed + 3.0);
     base = mix(c1, c2, step(0.65, st)) * (0.78 + 0.12 * n + 0.14 * h21(vec2(fine.x, floor(puv.y / 3.0)), seed + 8.0));
   } else if (pat == 10) { // scales
-    vec2 sc = vec2(puv.x + mod(floor(puv.y / 2.0), 2.0), puv.y);
-    vec2 f = fract(sc / 2.0);
-    float edge = step(0.75, f.y) + step(0.8, f.x) * 0.5;
-    base = mix(c1, c2, clamp(edge, 0.0, 1.0)) * (0.85 + 0.15 * n); spec = 0.35;
+    // overlapping rows of rounded scales, each its own shade, darker where the row above lies on it; param = size in px
+    float k = param > 0.5 ? param : 2.4;
+    vec2 q = (floor(puv * 4.0) + 0.5) / 4.0 / k; q.y += 0.02;
+    float row = floor(q.y), lip = fract(q.x + 0.5 * mod(row, 2.0)) - 0.5;
+    if (fract(q.y) < lip * lip * 1.9) { row -= 1.0; lip = fract(q.x + 0.5 * mod(row, 2.0)) - 0.5; }
+    float col = floor(q.x + 0.5 * mod(row, 2.0)), up = q.y - row - lip * lip * 1.9, id = h21(vec2(col, row), seed + 1.0);
+    float drift = vn2(puv * 0.13, seed + 6.0);
+    vec3 plain = mix(c1, c2, 0.18 + 0.3 * drift);
+    base = mix(c1, c2, clamp(id * 0.42 + drift * 0.35 + 0.34 * smoothstep(0.3, 0.0, up), 0.0, 1.0)) * (1.0 - 0.42 * smoothstep(0.55, 1.05, up));
+    base = mix(plain * 0.94, base, 1.0 - smoothstep(24.0, 60.0, dist)); spec = 0.35;
   } else if (pat == 11) { // lava cracks (glowing)
     float cr = h21(floor(cell / 2.0), seed + 9.0);
     bool crack = cr > 0.78 || n > 0.93;

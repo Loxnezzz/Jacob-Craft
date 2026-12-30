@@ -1,21 +1,20 @@
 // Dragons: rare legendary creatures. Find -> befriend (treats) -> tame -> saddle -> ride -> fly.
 import { Mob, MOB_CLASSES } from './mobs.js';
 import { MOBS } from './defs.js';
-import { DRAGON } from './bossModels.js';
+import { COLOURS, dragonLook } from './dragonModel.js';
 import { ANIMS } from './anim.js';
 import { ITEMS, I } from '../game/items.js';
 import { BLOCKS, IS_LIQUID } from '../world/blocks.js';
 import { moveEntity } from '../game/physics.js';
-import { PAT } from './models.js';
-import { mat4 } from '../core/math.js';
 
 MOBS.dragon = Object.assign({}, MOBS.horse, {
-  id: 'dragon', name: 'Dragon', type: 'dragon', hp: 220, speed: 3, runSpeed: 6, size: [3.0, 3.4], model: DRAGON, scale: 1.25,
+  id: 'dragon', name: 'Dragon', type: 'dragon', hp: 220, speed: 3, runSpeed: 6, size: [3.0, 3.6], model: dragonLook(1), scale: 1.25,
   drops: [], sounds: { idle: 'growl', hurt: 'roar', death: 'roar' }, food: ['dragon_treat'], idleSound: 0.05, rideable: true,
   knockRes: 0.9, xp: 0, tame: null, fireImmune: true, gallop: false,
 });
 
 const TRUST_FRIEND = 3, TRUST_TAME = 6;
+const SEAT = 3.72; // how high the rider sits above its feet
 
 export class Dragon extends Mob {
   constructor(game, kind, x, y, z, opts = {}) {
@@ -34,11 +33,13 @@ export class Dragon extends Mob {
     this.breathT = 0;
     this.landT = 0;
     this.lastHurtByPlayer = -999;
-    this.colors = d.colors || null;
+    this.col = d.col ?? 1 + Math.floor(Math.random() * (COLOURS.length - 1));
+    this.setModel();
   }
+  setModel() { this.model = dragonLook(this.col ?? 1); }
   get name() { return this.tamed ? 'Your Dragon' : 'Wild Dragon'; }
-  extraData() { return { trust: this.trust, tamed: this.tamed, saddled: this.saddled, roost: this.roost, flying: this.flying }; }
-  loadExtra(d) { Object.assign(this, { trust: d.trust || 0, tamed: !!d.tamed, saddled: !!d.saddled, roost: d.roost || this.roost, flying: d.flying ?? true }); }
+  extraData() { return { col: this.col, trust: this.trust, tamed: this.tamed, saddled: this.saddled, roost: this.roost, flying: this.flying }; }
+  loadExtra(d) { this.col = d.col ?? 0; this.setModel(); Object.assign(this, { trust: d.trust || 0, tamed: !!d.tamed, saddled: !!d.saddled, roost: d.roost || this.roost, flying: d.flying ?? true }); }
 
   hurt(amount, src = {}) {
     const g = this.game;
@@ -147,7 +148,7 @@ export class Dragon extends Mob {
     }
     this.flightStep(dt);
     this.pitch += ((this.flying ? Math.atan2(this.vy, Math.max(1, Math.hypot(this.vx, this.vz))) * 0.6 : 0) - this.pitch) * Math.min(1, dt * 4);
-    p.x = this.x; p.z = this.z; p.y = this.y + this.h * 0.95;
+    p.x = this.x; p.z = this.z; p.y = this.y + SEAT;
     p.vx = this.vx; p.vy = 0; p.vz = this.vz; p.fallDist = 0; p.onGround = true;
     if (this.breathing) this.breathFire(dt, p.lookDir());
   }
@@ -160,13 +161,18 @@ export class Dragon extends Mob {
     this.hitWallX = r.hitX; this.hitWallZ = r.hitZ;
   }
 
+  // where the fire comes out: between the jaws, wherever the neck holds them
+  mouth() {
+    if (this._mouth && this.age - this._mouthAt < 0.3) return [this.x + this._mouth[0], this.y + this._mouth[1], this.z + this._mouth[2]];
+    return [this.x - Math.sin(this.yaw) * 6, this.y + 5.2, this.z - Math.cos(this.yaw) * 6];
+  }
+
   breathFire(dt, dir) {
     const g = this.game;
-    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
-    const hx = this.x + fx * 4.8, hy = this.y + this.h * 0.95, hz = this.z + fz * 4.8;
+    const [hx, hy, hz] = this.mouth(), glow = COLOURS[this.col].spark;
     for (let i = 0; i < 5; i++) {
       const sp = 20 + Math.random() * 6;
-      g.particles.add({ x: hx, y: hy, z: hz, vx: dir[0] * sp + (Math.random() - 0.5) * 4 + this.vx, vy: dir[1] * sp + (Math.random() - 0.5) * 4, vz: dir[2] * sp + (Math.random() - 0.5) * 4 + this.vz, size: 0.45, size0: 0.45, grow: 2.5, r: 1, g: 0.5, b: 0.12, a: 1, a0: 1, fade: true, layer: -1, life: 0.7, drag: 1.2, emis: 6, add: true });
+      g.particles.add({ x: hx, y: hy, z: hz, vx: dir[0] * sp + (Math.random() - 0.5) * 4 + this.vx, vy: dir[1] * sp + (Math.random() - 0.5) * 4, vz: dir[2] * sp + (Math.random() - 0.5) * 4 + this.vz, size: 0.45, size0: 0.45, grow: 2.5, r: glow[0], g: glow[1], b: glow[2], a: 1, a0: 1, fade: true, layer: -1, life: 0.7, drag: 1.2, emis: 6, add: true });
     }
     this.breathT -= dt;
     if (this.breathT <= 0) {
@@ -273,11 +279,10 @@ export class Dragon extends Mob {
   breathFireWild(dt, dir) {
     this.breathingWild = true;
     const g = this.game;
-    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
-    const hx = this.x + fx * 4.8, hy = this.y + this.h * 0.95, hz = this.z + fz * 4.8;
+    const [hx, hy, hz] = this.mouth(), glow = COLOURS[this.col].spark;
     for (let i = 0; i < 4; i++) {
       const sp = 18;
-      g.particles.add({ x: hx, y: hy, z: hz, vx: dir[0] * sp + (Math.random() - 0.5) * 4, vy: dir[1] * sp + (Math.random() - 0.5) * 4, vz: dir[2] * sp + (Math.random() - 0.5) * 4, size: 0.45, size0: 0.45, grow: 2.5, r: 1, g: 0.5, b: 0.12, a: 1, a0: 1, fade: true, layer: -1, life: 0.8, drag: 1.2, emis: 6, add: true });
+      g.particles.add({ x: hx, y: hy, z: hz, vx: dir[0] * sp + (Math.random() - 0.5) * 4, vy: dir[1] * sp + (Math.random() - 0.5) * 4, vz: dir[2] * sp + (Math.random() - 0.5) * 4, size: 0.45, size0: 0.45, grow: 2.5, r: glow[0], g: glow[1], b: glow[2], a: 1, a0: 1, fade: true, layer: -1, life: 0.8, drag: 1.2, emis: 6, add: true });
     }
     this.breathT -= dt;
     if (this.breathT <= 0) {
@@ -288,44 +293,38 @@ export class Dragon extends Mob {
     }
   }
 
-  // ---------------------------------------------------------------- render extras (saddle)
   render(er, F) {
-    const savePitch = this.pitch;
     super.render(er, F);
-    if (this.saddled) {
-      const cam = F.camPos;
-      const M = mat4.create();
-      mat4.translate(M, M, this.x - cam[0], this.y - cam[1], this.z - cam[2]);
-      mat4.rotateY(M, M, this.yaw);
-      const s = this.def.scale / 16;
-      mat4.scale(M, M, s, s, s);
-      mat4.translate(M, M, -7, 40, -16);
-      mat4.scale(M, M, 14, 3, 14);
-      const l = this.game.world.getLight(Math.floor(this.x), Math.floor(this.y + 2), Math.floor(this.z));
-      er.pushBox(M, [0.45, 0.25, 0.12], PAT.cloth, [0.85, 0.65, 0.2], 3, 14, 3, 14, 4, [(l >> 4) / 15, (l & 15) / 15, 0, 0]);
-    }
-    this.pitch = savePitch;
+    const M = this._mats && this._mats[this.model.index.jaw], c = F.camPos;
+    if (M) { const q = [0, 36, -80], at = (k) => M[k] * q[0] + M[4 + k] * q[1] + M[8 + k] * q[2] + M[12 + k]; this._mouth = [at(0) + c[0] - this.x, at(1) + c[1] - this.y, at(2) + c[2] - this.z]; this._mouthAt = this.age; }
   }
 }
 
-// whole-body pitch for flight is applied through the body part
+// Wings beat from the shoulder with the hand trailing half a beat behind; on the ground they fold along the back.
+// add() takes rx > 0 as "nose down", the way every creature's poses do.
 ANIMS.dragon = (m, P, t) => {
-  const idx = m.model.index;
-  const add = (n, rx = 0, ry = 0, rz = 0, tx = 0, ty = 0, tz = 0) => { const i = idx[n]; if (i === undefined) return; const p = P[i]; p[0] -= rx; p[1] += ry; p[2] += rz; p[3] += tx; p[4] += ty; p[5] += tz; };
-  const flying = m.flying && !m.onGround;
-  const flap = flying ? Math.sin(m.flapT || t * 6) : 0;
-  const glide = flying ? 0.15 : 0;
-  add('wingL', 0, 0, flying ? flap * 0.8 + glide : 1.1);
-  add('wingR', 0, 0, flying ? -flap * 0.8 - glide : -1.1);
-  add('wingL2', 0, 0, flying ? flap * 0.5 : 1.6);
-  add('wingR2', 0, 0, flying ? -flap * 0.5 : -1.6);
-  add('body', -(m.pitch || 0), 0, 0, 0, flying ? Math.sin(m.flapT || 0) * 1.5 : 0);
-  const s = Math.sin(m.walkPhase * 0.8) * m.walkAmt * 0.6;
-  if (flying) { for (const n of ['legFL', 'legFR', 'legBL', 'legBR']) add(n, 0.9); }
-  else { add('legFL', s); add('legBR', s); add('legFR', -s); add('legBL', -s); }
-  add('neck', Math.sin(t * 1.1) * 0.05 + (m.breathing || m.breathingWild ? -0.25 : 0), m.headYaw * 0.4);
-  add('head', m.headPitch * 0.4 + (m.breathing || m.breathingWild ? 0.2 : 0));
-  add('tail1', 0, Math.sin(t * 1.4) * 0.2); add('tail2', 0, Math.sin(t * 1.4 - 0.6) * 0.25); add('tail3', 0, Math.sin(t * 1.4 - 1.2) * 0.3);
+  const idx = m.model.index, parts = m.model.parts;
+  const add = (n, rx = 0, ry = 0, rz = 0, ty = 0) => { const i = idx[n]; if (i === undefined) return; const p = P[i]; p[0] -= rx; p[1] += ry; p[2] += rz; p[4] += ty; };
+  const flying = m.flying && !m.onGround, fire = m.breathing || m.breathingWild ? 1 : 0, dt = Math.min(0.1, Math.max(0, t - (m._at ?? t))); m._at = t;
+  const ease = (k, want, sp) => { m[k] = (m[k] ?? want) + (want - (m[k] ?? want)) * Math.min(1, dt * sp); return m[k]; };
+  let turn = m.yaw - (m._yaw ?? m.yaw); while (turn > Math.PI) turn -= 6.2832; while (turn < -Math.PI) turn += 6.2832; m._yaw = m.yaw;
+  const fold = ease('_fold', flying ? 0 : 1, 4), air = 1 - fold, open = ease('_jaw', fire, 9), bank = ease('_bank', flying && dt > 0 ? Math.max(-0.55, Math.min(0.55, turn / dt * 0.32)) : 0, 3);
+  const ph = m.flapT || t * 6, power = air * Math.min(1, 0.35 + (m.flapAmt || 0) * 0.5), beat = Math.sin(ph) * power, lag = Math.sin(ph - 0.95) * power, breath = Math.sin(t * 1.3) * 0.03;
+  for (const [n, s] of [['wingL', -1], ['wingR', 1]]) {
+    add(n, 0, -s * (0.42 * fold - 0.06 * lag), s * (0.14 * air + beat * 0.78 + fold * (0.98 + breath)));
+    add(n + '2', 0, -s * (1.32 * fold + air * (0.05 + Math.max(0, -Math.cos(ph)) * 0.22 * power)), s * (lag * 0.5 - 0.1 * air - 0.72 * fold));
+    for (let i = 0; i < 4; i++) add(n + 'f' + i, 0, -(parts[idx[n + 'f' + i]].fan || 0) * fold * 0.86, s * (Math.sin(ph - 1.5 - i * 0.12) * 0.12 * power));
+  }
+  add('body', -(m.pitch || 0) * air, 0, bank, air * -beat * 3.2);
+  const w = (m.walkPhase || 0) * 0.8, amt = (m.walkAmt || 0) * 0.55 * fold;
+  for (const [n, o, hind] of [['legFL', 0, 0], ['legBR', 0.3, 1], ['legFR', Math.PI, 0], ['legBL', Math.PI + 0.3, 1]]) {
+    const s = Math.sin(w + o), lift = Math.max(0, Math.cos(w + o));
+    add(n, s * amt + air * (hind ? 1.25 : 1.05)); add(n + '2', (lift * 0.9 + s * 0.2) * amt + air * (hind ? 0.25 : 0.45));
+  }
+  const sway = Math.sin(t * 1.1) * 0.04, hy = (m.headYaw || 0) * 0.3, hp = (m.headPitch || 0) * 0.16;
+  add('neck', air * 0.62 + sway + hp - open * 0.1, hy - bank * 0.3); add('neck2', air * -0.1 - sway * 0.6 + hp, hy - bank * 0.3); add('neck3', air * -0.26 + hp + open * 0.06, hy - bank * 0.2, 0);
+  add('head', air * -0.2 - sway * 0.8 + hp + open * 0.08, hy * 0.6, -bank * 0.5); add('jaw', open * 0.55 + Math.max(0, Math.sin(t * 0.7) - 0.93) * 3);
+  for (let i = 1; i <= 6; i++) add('tail' + i, air * -0.03 + Math.sin(ph * 0.5 - i * 0.6) * 0.05 * air, Math.sin(t * 1.3 - i * 0.62) * (0.07 + i * 0.022) + bank * 0.12);
 };
 
 MOB_CLASSES.dragon = Dragon;
