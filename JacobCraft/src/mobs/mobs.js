@@ -13,6 +13,8 @@ import { BIOME } from '../world/biomes.js';
 const TMP = mat4.create();
 let MOB_SEQ = 1;
 export const MOB_CLASSES = {};
+// a box is as easy to see as its second longest side is long
+const sideOf = (s) => s[0] + s[1] + s[2] - Math.max(s[0], s[1], s[2]) - Math.min(s[0], s[1], s[2]);
 export const PETS = new Set(['wolf', 'cat', 'fox', 'red_panda']); // tamed, these follow you and can be told to sit
 export function createMob(game, kind, x, y, z, opts) { const C = MOB_CLASSES[kind] || Mob; return new C(game, kind, x, y, z, opts); }
 
@@ -737,6 +739,7 @@ export class Mob extends Entity {
     if (this.fireT > 0) light[1] = Math.max(light[1], 0.9);
     const mats = this._mats || (this._mats = m.parts.map(() => mat4.create()));
     const shut = this.sleeping || this.deathT >= 0;
+    const tiny = F.pxAt ? F.pxAt * Math.hypot(W[12], W[13], W[14]) / s : 0; // the smallest box that still covers a pixel at this distance
     for (let i = 0; i < m.parts.length; i++) {
       const part = m.parts[i];
       const pose = P[i];
@@ -752,12 +755,10 @@ export class Mob extends Entity {
       for (let k = 0; k < part.boxes.length; k++) {
         const b = part.boxes[k];
         if (this.sleeping ? b.awake : b.asleep) continue; // hats and tools are put away for the night
-        TMP.set(M);
-        mat4.translate(TMP, TMP, pv[0] + b.o[0], pv[1] + b.o[1], pv[2] + b.o[2]);
-        mat4.scale(TMP, TMP, b.s[0], b.s[1], b.s[2]);
-        const lt = b.p === PAT.glow ? [light[0], light[1], light[2], 2.5] : light;
-        if (b.p === PAT.eye) er.pushBox(TMP, b.c, b.p, b.c2, shut ? b.pa + Math.sign(b.pa) * 10 : b.pa, b.s[0], b.s[1], b.s[2], (this.mid || 0) % 97, lt); // same seed for both eyes, so they blink together
-        else er.pushBox(TMP, b.c, b.p, b.c2, b.pa, b.s[0], b.s[1], b.s[2], (this.mid * 7 + i * 3 + k) % 97, lt);
+        if ((b.see || (b.see = sideOf(b.s))) < tiny) continue; // buttons and whiskers too far away to make out
+        const eye = b.p === PAT.eye;
+        er.pushPart(M, pv[0] + b.o[0], pv[1] + b.o[1], pv[2] + b.o[2], b, eye && shut ? b.pa + Math.sign(b.pa) * 10 : b.pa,
+          (eye ? this.mid || 0 : this.mid * 7 + i * 3 + k) % 97, light, b.p === PAT.glow ? 2.5 : light[3]); // same seed for both eyes, so they blink together
       }
     }
     // saddle

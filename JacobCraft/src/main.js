@@ -103,7 +103,7 @@ class App {
     const S = this.settings;
     if (this.renderer.quality !== S.quality) this.renderer.setQuality(S.quality);
     if ((this.renderer.userScale ?? 1) !== S.renderScale) { this.renderer.userScale = S.renderScale; this.renderer.resize(true); }
-    if (this.game.world) this.game.world.renderDistance = S.renderDistance;
+    if (this.game.world) { this.game.world.renderDistance = S.renderDistance; this.game.world.setFastLeaves(this.renderer.lite); }
     this.audio.setVolumes(S.master, S.music, S.sfx, S.ambient, S.steps, S.mobs);
     this.input.binds = Object.assign({}, DEFAULT_BINDS, S.binds || {});
     document.body.classList.toggle('hcCross', !!S.contrastCrosshair);

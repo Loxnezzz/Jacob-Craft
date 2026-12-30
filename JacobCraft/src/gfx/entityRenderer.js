@@ -571,6 +571,20 @@ export class EntityRenderer {
     this.instCount++;
   }
 
+  // the same for one box of a creature part: M is the part's matrix, and the box starts at (x, y, z) in it
+  pushPart(M, x, y, z, b, param, seed, light, emis) {
+    if (this.instCount >= this.instCap) { this.pushBox(M, b.c, b.p, b.c2, param, b.s[0], b.s[1], b.s[2], seed, light); this.instCount--; }
+    const o = this.instCount++ * 32, d = this.instData, s = b.s, sx = s[0], sy = s[1], sz = s[2], c = b.c, c2 = b.c2;
+    d[o] = M[0] * sx; d[o + 1] = M[1] * sx; d[o + 2] = M[2] * sx; d[o + 3] = 0;
+    d[o + 4] = M[4] * sy; d[o + 5] = M[5] * sy; d[o + 6] = M[6] * sy; d[o + 7] = 0;
+    d[o + 8] = M[8] * sz; d[o + 9] = M[9] * sz; d[o + 10] = M[10] * sz; d[o + 11] = 0;
+    d[o + 12] = M[0] * x + M[4] * y + M[8] * z + M[12]; d[o + 13] = M[1] * x + M[5] * y + M[9] * z + M[13]; d[o + 14] = M[2] * x + M[6] * y + M[10] * z + M[14]; d[o + 15] = 1;
+    d[o + 16] = c[0]; d[o + 17] = c[1]; d[o + 18] = c[2]; d[o + 19] = b.p;
+    d[o + 20] = c2[0]; d[o + 21] = c2[1]; d[o + 22] = c2[2]; d[o + 23] = param;
+    d[o + 24] = sx; d[o + 25] = sy; d[o + 26] = sz; d[o + 27] = seed;
+    d[o + 28] = light[0]; d[o + 29] = light[1]; d[o + 30] = light[2]; d[o + 31] = emis;
+  }
+
   drawBoxes(F, shadowPass = false) {
     if (!this.instCount) return;
     const gl = this.gl, r = this.r;

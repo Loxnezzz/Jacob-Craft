@@ -47,6 +47,10 @@ const STAT_ICONS = {
 
 const TABS = [['all', 'All'], ['basic', 'Basic'], ['tools', 'Tools'], ['combat', 'Combat'], ['building', 'Build'], ['food', 'Food'], ['storage', 'Store'], ['magic', 'Magic'], ['misc', 'Misc']];
 
+// writing a style makes the browser lay the page out again, so only write what changed
+function css(e, k, v) { const c = e._css || (e._css = {}); if (c[k] !== v) { c[k] = v; e.style[k] = v; } }
+function pic(e, src) { if (e._pic !== src) { e._pic = src; e.src = src; } }
+
 export class UI {
   constructor(game, icons) {
     this.g = game;
@@ -145,42 +149,42 @@ export class UI {
       for (let i = 0; i < 9; i++) this.renderStackInto(this.hslots[i], p.inventory.slots[i]);
       this.hotbarDirty = false;
     }
-    for (let i = 0; i < 9; i++) this.hslots[i].classList.toggle('sel', i === p.selected);
+    if (this._sel !== p.selected) { this._sel = p.selected; for (let i = 0; i < 9; i++) this.hslots[i].classList.toggle('sel', i === p.selected); }
     const surv = !p.creative;
-    this.heartRow.parentElement.style.opacity = surv ? 1 : 0;
-    this.foodRow.parentElement.style.opacity = surv ? 1 : 0;
+    css(this.heartRow.parentElement, 'opacity', surv ? 1 : 0);
+    css(this.foodRow.parentElement, 'opacity', surv ? 1 : 0);
     if (surv) {
       const hp = Math.ceil(p.health);
       const poison = p.effects.poison;
       const shake = p.health <= 4 ? 1 : 0;
       const nh = Math.ceil(p.maxHealth / 2);
       while (this.hearts.length < nh) this.hearts.push(el('img', '', this.heartRow));
-      for (let i = 0; i < this.hearts.length; i++) this.hearts[i].style.display = i < nh ? '' : 'none';
+      for (let i = 0; i < this.hearts.length; i++) css(this.hearts[i], 'display', i < nh ? '' : 'none');
       for (let i = 0; i < 10; i++) {
         const f = p.food - i * 2;
         const fs = f >= 2 ? STAT_ICONS.foodFull : f === 1 ? STAT_ICONS.foodHalf : STAT_ICONS.foodEmpty;
-        if (this.foods[i].src !== fs) this.foods[i].src = fs;
+        pic(this.foods[i], fs);
       }
       for (let i = 0; i < nh; i++) {
         const v = hp - i * 2;
         const src = v >= 2 ? (poison ? STAT_ICONS.heartPoison : STAT_ICONS.heartFull) : v === 1 ? STAT_ICONS.heartHalf : STAT_ICONS.heartEmpty;
-        if (this.hearts[i].src !== src) this.hearts[i].src = src;
-        this.hearts[i].style.transform = shake ? `translateY(${(Math.random() - 0.5) * 3}px)` : '';
+        pic(this.hearts[i], src);
+        css(this.hearts[i], 'transform', shake ? `translateY(${(Math.random() - 0.5) * 3}px)` : '');
       }
       const ap = p.armorPoints();
-      this.armorRow.style.opacity = ap > 0 ? 1 : 0;
+      css(this.armorRow, 'opacity', ap > 0 ? 1 : 0);
       for (let i = 0; i < 10; i++) {
         const v = ap - i * 2;
         const src = v >= 2 ? STAT_ICONS.armorFull : v === 1 ? STAT_ICONS.armorHalf : STAT_ICONS.armorEmpty;
-        if (this.armors[i].src !== src) this.armors[i].src = src;
+        pic(this.armors[i], src);
       }
       const underwater = p.liquid.eyeInWater || p.air < p.maxAir;
-      this.airRow.style.display = underwater ? 'flex' : 'none';
+      css(this.airRow, 'display', underwater ? 'flex' : 'none');
       const bubbles = Math.ceil(p.air / p.maxAir * 10);
-      for (let i = 0; i < 10; i++) { if (!this.bubbles[i].src) this.bubbles[i].src = STAT_ICONS.bubble; this.bubbles[i].style.opacity = i < bubbles ? 1 : 0; }
+      for (let i = 0; i < 10; i++) { pic(this.bubbles[i], STAT_ICONS.bubble); css(this.bubbles[i], 'opacity', i < bubbles ? 1 : 0); }
     }
-    this.xpEl.style.opacity = surv ? 1 : 0;
-    this.xpEl.firstChild.style.width = ((p.xp % 100)) + '%';
+    css(this.xpEl, 'opacity', surv ? 1 : 0);
+    if (!this.lvlEl) css(this.xpEl.firstChild, 'width', ((p.xp % 100)) + '%'); // levels (magic.js) draw the bar once they are on
     // item name fade
     if (this._lastSel !== p.selected || this._lastSelId !== (p.held() ? p.held().id : 0)) {
       this._lastSel = p.selected; this._lastSelId = p.held() ? p.held().id : 0;
@@ -190,12 +194,12 @@ export class UI {
       this.itemNameTimer = 2;
     }
     if (this.itemNameTimer > 0) { this.itemNameTimer -= dt; if (this.itemNameTimer <= 0) this.itemNameEl.style.opacity = 0; }
-    this.itemNameEl.style.bottom = (surv ? 112 : 70) + 'px';
+    css(this.itemNameEl, 'bottom', (surv ? 112 : 70) + 'px');
     // chat fade
     const now = performance.now();
     for (const m of this.messages) {
       const age = (now - m.t) / 1000;
-      m.el.style.opacity = this.chatOpen ? 1 : age > 9 ? Math.max(0, 1 - (age - 9)) : 1;
+      css(m.el, 'opacity', this.chatOpen ? 1 : age > 9 ? Math.max(0, 1 - (age - 9)) : 1);
     }
     if (this.messages.length > 12) { const m = this.messages.shift(); m.el.remove(); }
     // furnace screen live update

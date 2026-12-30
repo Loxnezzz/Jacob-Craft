@@ -1,6 +1,7 @@
 // Procedural audio engine. Everything is synthesized at runtime — no external sound files.
 import { BLOCKS } from '../world/blocks.js';
 import { renderSound } from './synth.js';
+import { AutoWorker } from '../workers/spawn.js';
 
 const MAT = {
   stone: { f: 2400, q: 1.2, type: 'bandpass', dur: 0.09, tone: 0, gain: 0.7 },
@@ -57,24 +58,36 @@ export class Audio {
     this.bank = new Map(); this.lastPlay = {}; this.live = 0;
   }
 
-  // a rendered take of a sound, made the first time it is needed
-  take(name, variant) {
-    const key = name + '#' + variant;
-    let b = this.bank.get(key);
-    if (!b) {
-      const s = renderSound(name, variant);
-      b = this.ctx.createBuffer(1, s.data.length, s.sr); b.copyToChannel(s.data, 0);
-      this.bank.set(key, b);
-    }
-    return b;
+  // A rendered take of a sound. Making one takes a while, so a background helper does it: the first time a sound is asked
+  // for this returns null, and then() is called once it is ready.
+  take(name, variant, then) {
+    const key = name + '#' + variant, b = this.bank.get(key);
+    if (b) return b;
+    if (!this.helper) return this.keep(key, renderSound(name, variant));
+    const w = this.waiting.get(key);
+    if (w) { if (then) w.push(then); return null; }
+    this.waiting.set(key, then ? [then] : []);
+    this.helper.postMessage({ key, name, variant });
+    return null;
+  }
+  keep(key, s) {
+    const b = this.ctx.createBuffer(1, s.data.length, s.sr); b.copyToChannel(s.data, 0);
+    this.bank.set(key, b); return b;
   }
 
-  // render the common sounds a few at a time in idle moments, so the first shot never stutters
+  // have the common sounds made ahead of time, a few at a time, so they are ready when they are needed
   warmUp() {
+    this.waiting = new Map(); this.helper = new AutoWorker('sound');
+    this.helper.onmessage = (e) => {
+      const d = e.data, w = this.waiting.get(d.key) || []; this.waiting.delete(d.key);
+      if (d.error) console.error('sound helper', d.key, d.error); else this.keep(d.key, d);
+      for (const f of w) f();
+    };
     const q = [];
     for (const m of ['stone', 'grass', 'wood', 'sand', 'gravel']) for (let v = 0; v < 3; v++) for (let s = 0; s < 3; s++) q.push([`m:${m}:${s}`, v]);
     for (const n of ['hit', 'swing', 'v:player_hurt', 'rifle', 'explode', 'gun_draw', 'mag_out', 'mag_in', 'gun_bolt', 'mark_hit', 'mark_kill', 'mark_crit', 'ricochet', 'rocket_launch', 'rocket_fly', 'v:moo', 'v:groan', 'v:groan_hurt', 'v:hurt']) for (let v = 0; v < (n === 'rifle' ? 4 : 2); v++) q.push([n, v]);
-    const step = () => { const j = q.shift(); if (!j) return; try { this.take(j[0], j[1]); } catch (e) { return; } setTimeout(step, 45); };
+    // one at a time, so a sound that is needed right now never waits behind the whole list
+    const step = () => { const j = q.shift(); if (j && this.take(j[0], j[1], step)) step(); };
     setTimeout(step, 300);
   }
 
@@ -90,7 +103,11 @@ export class Audio {
     const n = o.v || 1, prev = this.lastPlay[src0 + '%'] ?? -1;
     let v = Math.floor(Math.random() * n); if (n > 1 && v === prev) v = (v + 1) % n;
     this.lastPlay[src0 + '%'] = v;
-    const s = c.createBufferSource(); s.buffer = this.take(src0, v);
+    // not made yet: play it the moment it is, unless that moment has passed by then
+    let buf = this.take(src0, v, o.late ? null : () => { if (c.currentTime - now < 0.4) this.sample(name, pos, Object.assign({}, o, { min: 0, late: true, delay: Math.max(0, (o.delay || 0) - (c.currentTime - now)) })); });
+    for (let k = 0; !buf && o.late && k < n; k++) buf = this.bank.get(src0 + '#' + (v = k));
+    if (!buf) return;
+    const s = c.createBufferSource(); s.buffer = buf;
     s.playbackRate.value = (o.rate || 1) * (o.pitch || 1) * (1 + (Math.random() * 2 - 1) * (o.wob ?? 0.04));
     const g = c.createGain(); g.gain.value = o.gain ?? 0.5;
     s.connect(g); g.connect(dest);
@@ -204,7 +221,9 @@ export class Audio {
 
   setLoop(name, vol, freq) {
     const l = this.loops[name];
-    if (!l) return;
+    if (!l || (l.vol === vol && l.freq === freq)) return;
+    if (Math.abs(vol - (l.vol ?? -1)) < 0.004 && Math.abs((freq || 0) - (l.freq || 0)) < 12 && vol > 0) return; // too small a change to hear
+    l.vol = vol; l.freq = freq;
     const t = this.ctx.currentTime;
     l.g.gain.setTargetAtTime(vol, t, 0.3);
     if (freq) l.f.frequency.setTargetAtTime(freq, t, 0.3);

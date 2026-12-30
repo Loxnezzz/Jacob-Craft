@@ -157,6 +157,13 @@ export class FallingBlock extends Entity {
   }
 }
 
+// the four sides of what the camera can see, as directions pointing inwards (all four go through the camera)
+function viewPlanes(F, aspect) {
+  const cy = Math.cos(F.yaw), sy = Math.sin(F.yaw), cp = Math.cos(F.pitch), sp = Math.sin(F.pitch), t = Math.tan(F.fov / 2) * 1.08, w = t * aspect;
+  const f = [-sy * cp, sp, -cy * cp], r = [cy, 0, -sy], u = [sy * sp, cp, cy * sp];
+  return [[w, r], [w, r.map(v => -v)], [t, u], [t, u.map(v => -v)]].map(([k, s]) => { const v = [f[0] * k + s[0], f[1] * k + s[1], f[2] * k + s[2]], l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; });
+}
+
 export class EntityManager {
   constructor(game) {
     this.game = game;
@@ -174,7 +181,7 @@ export class EntityManager {
     return this.add(e);
   }
   update(dt) {
-    const w = this.game.world, net = this.game.net;
+    const w = this.game.world, net = this.game.net, me = this.game.player, now = this.turn = (this.turn || 0) + 1;
     for (const e of this.list) {
       if (e.dead) continue;
       // world-wide effect layers have no position of their own, and what another computer moves needs no ground here
@@ -184,7 +191,14 @@ export class EntityManager {
         e.frozen = true; continue;
       }
       e.frozen = false;
-      if (net) net.step(e, dt); else e.update(dt);
+      // creatures far off and minding their own business take fewer, longer steps (never longer than a slow computer's own)
+      let d = dt + (e.owed || 0);
+      if (e.type === 'mob' && me && !e.target && !e.rider && !e.isBoss && !e.isDragon && e.deathT < 0 && !(e.hurtT > 0)) {
+        const far = (e.x - me.x) ** 2 + (e.z - me.z) ** 2, every = far > 2304 ? 3 : far > 784 ? 2 : 1;
+        if ((now + (e.mid || 0)) % every && d + dt < 0.07) { e.owed = d; continue; }
+      }
+      e.owed = 0;
+      if (net) net.step(e, d); else e.update(d);
     }
     if (this.list.some(e => e.dead)) this.list = this.list.filter(e => !e.dead || (e.onRemoved && e.onRemoved(), false));
   }
@@ -214,11 +228,16 @@ export class EntityManager {
     er.beginBoxes();
     this.itemDraw.length = 0;
     const cam = F.camPos;
-    const R = F.renderDist * 16;
+    const R = F.renderDist * 16, r = er.r, planes = viewPlanes(F, r.canvas ? r.canvas.width / r.canvas.height : 1.8);
+    F.pxAt = (r.lite ? 0.9 : 0.5) * 2 * Math.tan(F.fov / 2) / Math.max(200, r.H * (r.lite ? r.dyn : 1)); // how big a thing one block away has to be to cover a pixel
+    const near = r.lite ? 14 : 46; // closer than this, a creature behind you may still throw a shadow you can see
     for (const e of this.list) {
       if (e.dead || e.hidden) continue;
-      const dx = e.x - cam[0], dz = e.z - cam[2];
-      if (dx * dx + dz * dz > R * R && e.type !== 'decor') continue;
+      const dx = e.x - cam[0], dz = e.z - cam[2], d2 = dx * dx + dz * dz;
+      if (e.type !== 'decor') {
+        if (d2 > R * R) continue;
+        if (d2 > near * near && !e.isBoss && !e.isDragon && !e.isPlane && !(e.def && e.def.giant)) { const h = (e.h || 1) * 0.5, rad = Math.max(h, e.hw || 0.5) * 2.2 + 1.5, y = e.y + h - cam[1]; if (planes.some(q => q[0] * dx + q[1] * y + q[2] * dz < -rad)) continue; }
+      }
       e.render(er, F, this.itemDraw);
     }
   }

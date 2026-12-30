@@ -87,7 +87,8 @@ for (const b of BLOCKS) {
   B_TINT[b.id] = b.tint;
 }
 
-export function meshChunk(pb, pm, pl, ptint) {
+// fast: Chromebook graphics. Leaves are drawn as solid, so the faces between two leaves are never seen and are left out.
+export function meshChunk(pb, pm, pl, ptint, fast = false) {
   const opq = new VBuf(16384);
   const trn = new VBuf(4096);
   let minY = HEIGHT, maxY = 0;
@@ -335,7 +336,7 @@ export function meshChunk(pb, pm, pl, ptint) {
             const tint = B_TINT[id] ? tintFor(B_TINT[id], x, z) : [255, 255, 255];
             const isLeaves = B_LEAVES[id];
             let exposed = false;
-            if (isLeaves) {
+            if (isLeaves && !fast) {
               for (let f = 0; f < 6; f++) {
                 const n = FACE_N[f];
                 const ny = y + n[1];
@@ -614,12 +615,37 @@ export function meshChunk(pb, pm, pl, ptint) {
 
   void cur;
   secO[NS] = opq.n >> 2; secT[NS] = trn.n >> 2;
+  const dirO = new Uint32Array(NS * 7 + 1), sorted = byDirection(opq, secO, dirO);
   return {
-    opaque: opq.result(), opaqueCount: opq.n,
+    opaque: sorted, opaqueCount: opq.n, dirO,
     trans: trn.result(), transCount: trn.n,
     secO, secT, conn: sectionLinks(pb), skyLo: lowestSky(pl),
     minY: minY > maxY ? 0 : minY, maxY: minY > maxY ? 0 : maxY + 1,
   };
+}
+
+// Sorts the faces of every 16-high slice by the way they point, so the renderer can leave out the ones that look away from
+// you. Groups: up, east, south, anything slanted (always drawn), west, north, down. dirO[slice * 7 + group] is where each starts.
+export const DIR_GROUPS = 7;
+const GROUP_OF = [1, 4, 0, 6, 2, 5]; // from +X -X +Y -Y +Z -Z
+function byDirection(vb, sec, dirO) {
+  const n = vb.n >> 2, src = vb.i16, W = VERTEX_BYTES >> 1, Q = W * 4, out = new Int16Array(n * Q), g = new Uint8Array(n), at = new Uint32Array(8);
+  for (let q = 0; q < n; q++) { // which way does it really point? from its corners, whatever it says it is
+    const a = q * Q, b = a + W, c = b + W, d = c + W;
+    const ux = src[c] - src[a], uy = src[c + 1] - src[a + 1], uz = src[c + 2] - src[a + 2], vx = src[d] - src[b], vy = src[d + 1] - src[b + 1], vz = src[d + 2] - src[b + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    g[q] = nx && !ny && !nz ? GROUP_OF[nx > 0 ? 0 : 1] : ny && !nx && !nz ? GROUP_OF[ny > 0 ? 2 : 3] : nz && !nx && !ny ? GROUP_OF[nz > 0 ? 4 : 5] : 3;
+  }
+  const NS = sec.length - 1;
+  for (let s = 0; s < NS; s++) {
+    at.fill(0);
+    for (let q = sec[s]; q < sec[s + 1]; q++) at[g[q] + 1]++;
+    at[0] = sec[s]; for (let k = 1; k < 8; k++) at[k] += at[k - 1];
+    for (let k = 0; k < 7; k++) dirO[s * 7 + k] = at[k];
+    for (let q = sec[s]; q < sec[s + 1]; q++) out.set(src.subarray(q * Q, q * Q + Q), at[g[q]]++ * Q);
+  }
+  dirO[NS * 7] = n;
+  return out.buffer;
 }
 
 // For every 16-high slice: from each of its six sides, which sides can be reached through see-through blocks

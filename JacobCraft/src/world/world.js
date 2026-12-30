@@ -274,7 +274,7 @@ export class World {
     c.meshVer++;
     this.meshLoad[wi]++;
     this.stats.meshReq++;
-    this.meshWorkers[wi].postMessage({ key: c.key, ver: c.meshVer, pb: pad.pb, pm: pad.pm, pl: pad.pl, pt: pad.pt },
+    this.meshWorkers[wi].postMessage({ key: c.key, ver: c.meshVer, pb: pad.pb, pm: pad.pm, pl: pad.pl, pt: pad.pt, fast: !!this.fastLeaves },
       [pad.pb.buffer, pad.pm.buffer, pad.pl.buffer, pad.pt.buffer]);
   }
 
@@ -285,6 +285,13 @@ export class World {
     c.meshing = false;
     if (d.error) { if (!this._meshErr) console.error('mesh worker error', d.error); this._meshErr = true; return; }
     if (this.events.onMesh) this.events.onMesh(c, d);
+  }
+
+  // solid leaves for Chromebook graphics; switching rebuilds what is on screen, nearest first
+  setFastLeaves(on) {
+    if (!!this.fastLeaves === !!on) return;
+    this.fastLeaves = !!on;
+    for (const c of this.chunks.values()) if (c.mesh || c.meshing) c.dirty = true;
   }
 
   // Force remesh of chunk at block coords quickly (player edits)

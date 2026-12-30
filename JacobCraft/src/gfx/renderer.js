@@ -14,7 +14,7 @@ const NS = HEIGHT >> 4, ALL = (1 << NS) - 1; // chunks are handled in slices 16 
 // stillShadows: the shadows of the land are kept in a map of their own that is only redrawn when the player has moved a
 // little, the sun has or a block changed; creatures are added on top of a copy
 const QUALITY = {
-  lite: { lite: true, shadowRes: 1024, shadowDist: 44, shadowEvery: 2, stillShadows: true, skyEvery: 20, renderScale: 1, dpr: 1 },
+  lite: { lite: true, shadowRes: 1024, shadowDist: 44, shadowEvery: 3, stillShadows: true, skyEvery: 20, renderScale: 1, dpr: 1 },
   low: { shadowEvery: 2, stillShadows: true, skyEvery: 8, dpr: 1, shadowRes: 1024, shadowDist: 64, cloudSteps: 12, cloudScale: 0.25, volSteps: 12, vol: false, ssr: false, renderScale: 0.75, fxaa: true },
   medium: { shadowEvery: 2, skyEvery: 4, dpr: 1.5, shadowRes: 2048, shadowDist: 96, cloudSteps: 18, cloudScale: 0.35, volSteps: 16, vol: true, ssr: true, renderScale: 1.0, fxaa: true },
   high: { shadowEvery: 2, skyEvery: 4, dpr: 2, shadowRes: 3072, shadowDist: 128, cloudSteps: 28, cloudScale: 0.5, volSteps: 24, vol: true, ssr: true, renderScale: 1.0, fxaa: true },
@@ -53,6 +53,7 @@ export class Renderer {
     if (!gl) throw new Error('WebGL2 is not available in this browser.');
     this.gl = gl;
     this.extCBF = gl.getExtension('EXT_color_buffer_float');
+    this.multi = gl.getExtension('WEBGL_multi_draw'); this._cnt = new Int32Array(NS * 7); this._off = new Int32Array(NS * 7);
     gl.getExtension('OES_texture_float_linear');
     this.aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     this.hdrFormat = this.extCBF ? gl.RGBA16F : gl.RGBA8;
@@ -299,7 +300,7 @@ export class Renderer {
     m.opaque = this._uploadBuf(m.opaque, d.opaque, d.opaqueCount);
     m.trans = this._uploadBuf(m.trans, d.trans, d.transCount);
     m.minY = d.minY; m.maxY = d.maxY;
-    m.secO = d.secO; m.secT = d.secT; m.conn = d.conn; m.skyLo = d.skyLo;
+    m.secO = d.secO; m.dirO = d.dirO; m.secT = d.secT; m.conn = d.conn; m.skyLo = d.skyLo;
     m.vis = ALL; this.meshRev++;
     gl.bindVertexArray(null);
   }
@@ -412,6 +413,29 @@ export class Renderer {
     return t;
   }
 
+  // The same, leaving out faces that look away from the camera (ways: one bit per direction group, see mesher.js). All the
+  // pieces go to the graphics chip in one call; where that is not offered, whole slices are drawn as before.
+  _drawFacing(m, mask, ways) {
+    const x = this.multi, o = m.opaque, d = m.dirO;
+    if (!x || !d || !m.secO) return this._drawSlices(o, m.secO, mask);
+    const C = this._cnt, O = this._off, max = this.maxQuads, y0 = m.oy;
+    let k = 0, end = -1, t = 0;
+    for (let s = 0; s < NS; s++) {
+      if (!(mask & (1 << s))) continue;
+      const w = y0 === undefined ? ways : (y0 + s * 16 - 0.3 < 0 ? ways : ways & ~1) & (y0 + s * 16 + 16.3 > 0 ? 127 : 63); // tops only from above, undersides only from below
+      for (let g = 0, i = s * 7; g < 7; g++, i++) {
+        if (!(w & (1 << g))) continue;
+        const a = d[i], b = Math.min(d[i + 1], max), n = b - a; if (n <= 0) continue;
+        if (a === end) C[k - 1] += n * 6; else { O[k] = a * 24; C[k++] = n * 6; }
+        end = b; t += n * 2;
+      }
+    }
+    if (k) { this.gl.bindVertexArray(o.vao); x.multiDrawElementsWEBGL(this.gl.TRIANGLES, C, 0, this.gl.UNSIGNED_INT, O, 0, k); }
+    return t;
+  }
+  // which side faces of a chunk can be seen from where the camera is (tops and undersides are settled per slice)
+  _ways(m) { return 1 | 8 | 64 | (m.ox - 0.3 < 0 ? 2 : 0) | (m.oz - 0.3 < 0 ? 4 : 0) | (m.ox + 16.3 > 0 ? 16 : 0) | (m.oz + 16.3 > 0 ? 32 : 0); }
+
   // ---------- frame ----------
   render(F) {
     const gl = this.gl;
@@ -512,6 +536,8 @@ export class Renderer {
       gl.uniform1i(p.u.u_albedo, 0);
       const sd = this.q.shadowDist + 24;
       if (redraw) this.stats.shadowDrawn = 0;
+      // the sides that face the sun are enough to cast the same shadow
+      const sunny = 8 | (ld[1] > -0.02 ? 1 : 0) | (ld[0] > -0.02 ? 2 : 0) | (ld[2] > -0.02 ? 4 : 0) | (ld[0] < 0.02 ? 16 : 0) | (ld[2] < 0.02 ? 32 : 0) | (ld[1] < 0.02 ? 64 : 0);
       if (redraw) for (const c of F.chunks) {
         const m = c.mesh;
         if (!m || !m.opaque) continue;
@@ -519,7 +545,8 @@ export class Renderer {
         if (ox > sd || ox + 16 < -sd || oz > sd || oz + 16 < -sd) continue;
         if (!aabbInFrustum(this.shadowPlanes, ox, m.minY - cam[1], oz, ox + 16, m.maxY - cam[1], oz + 16)) continue;
         gl.uniform3f(p.u.u_chunkOff, ox, -cam[1], oz);
-        this._drawSlices(m.opaque, m.secO, ALL & ~((1 << (m.skyLo | 0)) - 1)); // only what daylight can reach
+        const lit = ALL & ~((1 << (m.skyLo | 0)) - 1); // only what daylight can reach
+        if (this.lite) { m.oy = undefined; this._drawFacing(m, lit, sunny); } else this._drawSlices(m.opaque, m.secO, lit);
         this.stats.shadowDrawn++;
       }
       if (still) {
@@ -635,7 +662,7 @@ export class Renderer {
       for (const m of this.list) {
         if (!m.opaque) continue;
         gl.uniform3f(p.u.u_chunkOff, m.ox, -cam[1], m.oz);
-        tris += this._drawSlices(m.opaque, m.secO, m.now); drawn++;
+        m.oy = -cam[1]; tris += this._drawFacing(m, m.now, this._ways(m)); drawn++;
       }
       this.stats.drawn = drawn; this.stats.tris = tris;
     }
@@ -867,7 +894,7 @@ export class Renderer {
     for (const m of this.list) {
       if (!m.opaque) continue;
       gl.uniform3f(p.u.u_chunkOff, m.ox, -cam[1], m.oz);
-      tris += this._drawSlices(m.opaque, m.secO, m.now); drawn++;
+      m.oy = -cam[1]; tris += this._drawFacing(m, m.now, this._ways(m)); drawn++;
     }
     this.stats.drawn = drawn; this.stats.tris = tris;
     for (const h of this.opaqueHooks) h(gl, this, F);

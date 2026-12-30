@@ -59,7 +59,7 @@ export class Game {
     this.stopWorld();
     this.meta = meta;
     const saver = guest ? guest.saver : new WorldSaver(this.db, meta.id, await this.db.chunkKeys(meta.id));
-    const w = this.world = new World(meta.seed, { renderDistance: this.settings.renderDistance, saver, ver: meta.ver });
+    const w = this.world = new World(meta.seed, { renderDistance: this.settings.renderDistance, saver, ver: meta.ver }); w.fastLeaves = this.renderer.lite;
     w.events.onMesh = (c, d) => this.renderer.uploadChunk(c, d);
     w.events.onUnload = (c) => { this.renderer.deleteChunk(c); this.mobs && this.mobs.onChunkUnload(c); };
     w.events.onDrop = (x, y, z, id, meta2) => { for (const [did, n] of blockDrops(id, meta2, null)) this.entities.dropItem(x + 0.5, y + 0.3, z + 0.5, did, n); };

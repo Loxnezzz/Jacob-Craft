@@ -8,6 +8,7 @@ const EMBEDDED = globalThis.__JC_WORKERS || null;
 const SOURCES = {
   gen: { url: EMBEDDED ? null : new URL('./genWorker.js', import.meta.url), core: () => import('./genCore.js').then(m => m.createGenHandler) },
   mesh: { url: EMBEDDED ? null : new URL('./meshWorker.js', import.meta.url), core: () => import('./meshCore.js').then(m => m.createMeshHandler) },
+  sound: { url: EMBEDDED ? null : new URL('./soundWorker.js', import.meta.url), core: () => import('./soundCore.js').then(m => m.createSoundHandler) },
 };
 const STRATEGIES = ['url', 'blob', 'inline'];
 const PING_TIMEOUT = 12000;

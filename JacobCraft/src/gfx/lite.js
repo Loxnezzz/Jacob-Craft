@@ -97,7 +97,7 @@ void main() {
   v_amb *= damp; v_sun.rgb *= damp;
   v_tint = pow(a_tint.rgb / 255.0, vec3(2.2));
   int em = int(a_light.w + 0.5);
-  v_emis = vec2(float(em & 127) / 20.0, em >= 128 ? 1.0 : 0.0);
+  v_emis = vec2(float(em & 127) / 20.0, leaf ? 2.0 : em >= 128 ? 1.0 : 0.0);
   v_fog = fogAt(p);
   vec4 sp0 = u_shadowMat * vec4(p, 1.0);
   float df = length(sp0.xy) * 0.85 + 0.15;
@@ -121,7 +121,10 @@ uniform float u_shadowsOn;
 layout(location=0) out vec4 o_col;
 void main() {
   vec4 alb = texture(u_albedo, v_uvl);
-  if (alb.a < 0.4) discard;
+  if (alb.a < 0.4) {
+    if (v_emis.y < 1.5) discard;
+    alb.rgb = textureLod(u_albedo, v_uvl, 3.0).rgb * 0.5; // leaves are solid: the gaps show the shade inside the tree
+  }
   vec3 ns = texture(u_normals, v_uvl).rgb;
   vec3 c = alb.rgb * mix(vec3(1.0), v_tint, ns.b);
   float direct = v_sun.a > 0.0 ? max(v_sun.a + dot(ns.rg * 2.0 - 1.0, v_bump), 0.0) : 0.0;
@@ -131,7 +134,7 @@ void main() {
     if (edge < 0.99) direct *= max(textureLod(u_shadowMap, vec3(d * 0.5 + 0.5, v_shadow.z * 0.5 + 0.49965), 0.0), smoothstep(0.85, 0.99, edge));
   }
   c *= v_amb + v_sun.rgb * direct;
-  if (v_emis.x > 0.0) c += alb.rgb * v_emis.x * (v_emis.y > 0.5 ? smoothstep(0.12, 0.45, dot(alb.rgb, vec3(0.3, 0.59, 0.11))) : 1.0);
+  if (v_emis.x > 0.0) c += alb.rgb * v_emis.x * (v_emis.y == 1.0 ? smoothstep(0.12, 0.45, dot(alb.rgb, vec3(0.3, 0.59, 0.11))) : 1.0);
   o_col = vec4(finish(mix(c, v_fog.rgb, v_fog.a)), 1.0);
 }`;
 

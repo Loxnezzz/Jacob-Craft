@@ -384,7 +384,7 @@ function updateLevelHUD(game) {
   const ui = game.ui, p = game.player;
   if (!ui.xpEl) return;
   const L = xpToLevel(p.xp);
-  ui.xpEl.firstChild.style.width = (L.frac * 100) + '%';
+  if (ui._xpFrac !== L.frac) { ui._xpFrac = L.frac; ui.xpEl.firstChild.style.width = (L.frac * 100) + '%'; }
   if (!ui.lvlEl) { ui.lvlEl = el('span', 'lvl', ui.xpEl); }
   const txt = L.level > 0 ? String(L.level) : '';
   if (ui.lvlEl.textContent !== txt) ui.lvlEl.textContent = txt;
