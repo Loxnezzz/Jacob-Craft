@@ -4,6 +4,7 @@ export const BIOME = {
   OCEAN: 0, DEEP_OCEAN: 1, FROZEN_OCEAN: 2, BEACH: 3, SNOWY_BEACH: 4, RIVER: 5, FROZEN_RIVER: 6,
   PLAINS: 7, FOREST: 8, BIRCH_FOREST: 9, ANCIENT_FOREST: 10, TAIGA: 11, SNOWY_TAIGA: 12, TUNDRA: 13,
   MOUNTAINS: 14, SNOWY_PEAKS: 15, DESERT: 16, BADLANDS: 17, SAVANNA: 18, JUNGLE: 19, SWAMP: 20, VOLCANIC: 21,
+  CHERRY_GROVE: 22, MAPLE_WOODS: 23, LAVENDER_FIELDS: 24, FLOWER_MEADOW: 25, STARLIGHT_GROVE: 26, MUSHROOM_GLADE: 27, ICE_SPIKES: 28,
 };
 
 // precip: 'rain' | 'snow' | 'none'  ; rainChance scales how often weather events manifest here
@@ -42,8 +43,15 @@ add('SAVANNA', 'Savanna', { rainMul: 0.4, fog: 0.8 });
 add('JUNGLE', 'Jungle', { rainMul: 1.6, fog: 1.6, ambientFog: 0.35, water: [0.08, 0.48, 0.48] });
 add('SWAMP', 'Swamp', { rainMul: 1.3, fog: 2.4, ambientFog: 0.6, grass: [0.42, 0.44, 0.22], foliage: [0.36, 0.42, 0.18], water: [0.24, 0.32, 0.20] });
 add('VOLCANIC', 'Volcanic Wastes', { precip: 'none', rainMul: 0.3, fog: 2.2, ambientFog: 0.5, grass: [0.38, 0.33, 0.24], foliage: [0.35, 0.30, 0.22], water: [0.20, 0.25, 0.30] });
+add('CHERRY_GROVE', 'Cherry Grove', { fog: 1.2, ambientFog: 0.12, grass: [0.50, 0.76, 0.38], water: [0.20, 0.50, 0.66] });
+add('MAPLE_WOODS', 'Autumn Woods', { fog: 1.3, ambientFog: 0.14, grass: [0.66, 0.62, 0.27], foliage: [0.66, 0.50, 0.18], water: [0.16, 0.36, 0.52] });
+add('LAVENDER_FIELDS', 'Lavender Fields', { fog: 0.8, grass: [0.50, 0.70, 0.42], water: [0.18, 0.40, 0.72] });
+add('FLOWER_MEADOW', 'Flower Meadow', { fog: 0.7, grass: [0.44, 0.80, 0.32], water: [0.14, 0.48, 0.70] });
+add('STARLIGHT_GROVE', 'Starlight Grove', { fog: 2.0, ambientFog: 0.4, grass: [0.16, 0.50, 0.52], foliage: [0.14, 0.46, 0.54], water: [0.10, 0.42, 0.62] });
+add('MUSHROOM_GLADE', 'Mushroom Glade', { fog: 1.5, ambientFog: 0.25, grass: [0.34, 0.66, 0.34], foliage: [0.28, 0.56, 0.28], water: [0.16, 0.42, 0.50] });
+add('ICE_SPIKES', 'Ice Spikes', { precip: 'snow', fog: 1.2, ambientFog: 0.12, water: [0.20, 0.42, 0.74] });
 
-export const SNOWY_BIOMES = new Set([BIOME.FROZEN_OCEAN, BIOME.SNOWY_BEACH, BIOME.FROZEN_RIVER, BIOME.SNOWY_TAIGA, BIOME.TUNDRA, BIOME.SNOWY_PEAKS]);
+export const SNOWY_BIOMES = new Set([BIOME.ICE_SPIKES, BIOME.FROZEN_OCEAN, BIOME.SNOWY_BEACH, BIOME.FROZEN_RIVER, BIOME.SNOWY_TAIGA, BIOME.TUNDRA, BIOME.SNOWY_PEAKS]);
 
 // Climate-driven grass/foliage colours (bilinear over temperature/humidity), MC-style colormap but original values.
 const GC = {

@@ -71,11 +71,13 @@ const STYLES = {
   snowy: { floor: B.pine_planks, wall: B.pine_planks, frame: B.pine_log, base: B.stone_bricks, stairs: B.pine_stairs, slab: B.pine_slab, door: B.spruce_door, light: B.glow_lantern, path: B.gravel, accent: B.frost_bricks, fence: B.oak_fence, roofTop: B.snow_block, snow: true },
   desert: { floor: B.sandstone, wall: B.sandstone, frame: B.carved_sandstone, base: B.sandstone, stairs: B.sandstone_stairs, slab: B.sandstone_slab, door: B.oak_door, light: B.torch, path: B.sandstone, accent: B.baked_clay_orange, fence: B.oak_fence, roofTop: B.sandstone, flat: true },
   savanna: { floor: B.teak_planks, wall: B.teak_planks, frame: B.oak_log, base: B.cobblestone, stairs: B.teak_stairs, slab: B.teak_slab, door: B.oak_door, light: B.torch, path: B.dirt_path, accent: B.baked_clay_orange, fence: B.oak_fence, roofTop: B.teak_planks },
+  blossom: { floor: B.cherry_planks, wall: B.plaster_white, frame: B.cherry_log, base: B.stone_bricks, stairs: B.cherry_stairs, slab: B.cherry_slab, door: B.oak_door, light: B.lantern, path: B.dirt_path, accent: B.cherry_planks, fence: B.birch_fence, roofTop: B.cherry_planks },
   jungle: { floor: B.teak_planks, wall: B.teak_planks, frame: B.teak_log, base: B.mossy_cobblestone, stairs: B.teak_stairs, slab: B.teak_slab, door: B.oak_door, light: B.lantern, path: B.dirt_path, accent: B.teak_log, fence: B.oak_fence, roofTop: B.teak_planks, vines: true },
 };
 const VILLAGE_STYLE = {
   [BIOME.PLAINS]: 'plains', [BIOME.FOREST]: 'plains', [BIOME.BIRCH_FOREST]: 'plains', [BIOME.TAIGA]: 'taiga', [BIOME.SNOWY_TAIGA]: 'snowy', [BIOME.TUNDRA]: 'snowy',
   [BIOME.DESERT]: 'desert', [BIOME.SAVANNA]: 'savanna', [BIOME.JUNGLE]: 'jungle', [BIOME.BADLANDS]: 'desert',
+  [BIOME.CHERRY_GROVE]: 'blossom', [BIOME.FLOWER_MEADOW]: 'blossom', [BIOME.MAPLE_WOODS]: 'taiga', [BIOME.LAVENDER_FIELDS]: 'plains', [BIOME.MUSHROOM_GLADE]: 'plains', [BIOME.ICE_SPIKES]: 'snowy',
 };
 
 const JOBS = ['farmer', 'blacksmith', 'fisher', 'merchant', 'builder', 'hunter', 'librarian', 'healer', 'apprentice'];
@@ -123,7 +125,7 @@ function regionStructures(gen, rx, rz) {
   if (r.next() < 0.38) {
     const [x, z] = pick(40);
     const o = col(x, z);
-    const ok = [BIOME.FOREST, BIOME.TAIGA, BIOME.BIRCH_FOREST, BIOME.ANCIENT_FOREST, BIOME.SWAMP, BIOME.PLAINS, BIOME.MOUNTAINS, BIOME.SNOWY_TAIGA].includes(o.biome);
+    const ok = [BIOME.FOREST, BIOME.TAIGA, BIOME.BIRCH_FOREST, BIOME.ANCIENT_FOREST, BIOME.SWAMP, BIOME.PLAINS, BIOME.MOUNTAINS, BIOME.SNOWY_TAIGA, BIOME.STARLIGHT_GROVE, BIOME.CHERRY_GROVE, BIOME.MAPLE_WOODS, BIOME.MUSHROOM_GLADE].includes(o.biome);
     if (ok && o.height > SEA + 1 && o.m < 0.5) list.push({ type: 'wizard_tower', x, z, y: o.height + 1, seed: r.nextInt(), bbox: [x - 6, z - 6, x + 6, z + 6] });
   }
   // shipwreck
@@ -185,7 +187,7 @@ function regionStructures(gen, rx, rz) {
   }
   // airstrip with a hangar and a plane ready to fly
   if (r.next() < 0.62) {
-    const open = [BIOME.PLAINS, BIOME.SAVANNA, BIOME.DESERT, BIOME.TUNDRA, BIOME.BADLANDS, BIOME.FOREST, BIOME.BIRCH_FOREST, BIOME.TAIGA, BIOME.SNOWY_TAIGA];
+    const open = [BIOME.PLAINS, BIOME.SAVANNA, BIOME.DESERT, BIOME.TUNDRA, BIOME.BADLANDS, BIOME.FOREST, BIOME.BIRCH_FOREST, BIOME.TAIGA, BIOME.SNOWY_TAIGA, BIOME.LAVENDER_FIELDS, BIOME.FLOWER_MEADOW, BIOME.CHERRY_GROVE, BIOME.MAPLE_WOODS, BIOME.ICE_SPIKES];
     for (let t = 0; t < 14; t++) {
       const [x, z] = pick(40), rot = r.irange(0, 3), seed = r.nextInt(), o = col(x, z);
       if (!open.includes(o.biome) || o.height <= SEA || o.height > SEA + 50 || o.river) continue;
@@ -264,7 +266,7 @@ export function villagerName(r) { return r.pick(NAME_A) + r.pick(NAME_B); }
 // Roofs and streets. A house picks one roof from its style's list; the eaves and the ridge stay in the style's own wood.
 const ROOFS = {
   plains: [B.slate_shingle_stairs, B.clay_shingle_stairs], taiga: [B.slate_shingle_stairs, B.darkstone_brick_stairs], snowy: [B.slate_shingle_stairs, B.darkstone_brick_stairs],
-  savanna: [B.clay_shingle_stairs, B.brick_stairs], jungle: [B.clay_shingle_stairs, B.palm_stairs], desert: [B.blue_tiles, B.teal_tiles, B.clay_shingles],
+  blossom: [B.slate_shingle_stairs, B.cherry_stairs], savanna: [B.clay_shingle_stairs, B.brick_stairs], jungle: [B.clay_shingle_stairs, B.palm_stairs], desert: [B.blue_tiles, B.teal_tiles, B.clay_shingles],
 };
 const FLOWERS = [B.flower_sunpetal, B.flower_rosebell, B.flower_skybloom, B.flower_pinkmallow, B.flower_frostlily];
 // [middle lane, edges], both as [block, weight]; lamp: what the street lights stand on
@@ -274,6 +276,7 @@ const STREETS = {
   snowy: [[[B.gravel, 5], [B.stone_bricks, 2]], [[B.stone_bricks, 5], [B.cracked_stone_bricks, 2], [B.cobblestone, 2]]],
   desert: [[[B.sandstone, 5], [B.sandstone_bricks, 4]], [[B.sandstone_bricks, 6], [B.carved_sandstone, 1]]],
   savanna: [[[B.dirt_path, 6], [B.gravel, 1]], [[B.mud_bricks, 5], [B.dirt_path, 3]]],
+  blossom: [[[B.dirt_path, 4], [B.stone_tiles, 2], [B.gravel, 1]], [[B.stone_bricks, 5], [B.mossy_stone_bricks, 2], [B.dirt_path, 1]]],
   jungle: [[[B.dirt_path, 4], [B.gravel, 2]], [[B.mossy_stone_bricks, 5], [B.mossy_cobblestone, 3], [B.dirt_path, 2]]],
 };
 const h01 = (x, z, s) => hash2(x, z, s) / 4294967296;

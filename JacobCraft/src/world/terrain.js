@@ -47,6 +47,7 @@ export class Terrain {
     this.nDune = new Simplex(r.nextInt());
     this.nOver = new Simplex(r.nextInt());
     this.nEdge = new Simplex(r.nextInt());
+    this.nPretty = new Simplex(r.nextInt()); this.nPretty2 = new Simplex(r.nextInt()); // always added after the older ones, so their land never moves
     this.out = {};
   }
 
@@ -99,7 +100,7 @@ export class Terrain {
 
     // volcanic region with cones & craters
     const vol = this.nVolc.fbm2(x / 1300, z / 1300, 2) * 2.0;
-    const vW = sstep(0.58, 0.72, vol) * land;
+    const vW = (this.ver >= 2 ? sstep(1.16, 1.25, vol) : sstep(0.58, 0.72, vol)) * land;
     let crater = 0, lavaLevel = -1, craterLava = -1;
     if (vW > 0.001) {
       const cell = 210;
@@ -153,6 +154,7 @@ export class Terrain {
     o.river = river;
     o.vW = vW; o.badW = badW; o.swW = swW; o.lavaLevel = lavaLevel;
     o.biome = this.pickBiome(o);
+    if (this.ver >= 2) o.biome = this.prettyBiome(o, x, z);
     return o;
   }
 
@@ -180,9 +182,25 @@ export class Terrain {
       return BIOME.JUNGLE;
     }
     if (w > 0.55 && h > 0.0) return BIOME.ANCIENT_FOREST;
-    if (h > 0.18) return w < -0.35 ? BIOME.BIRCH_FOREST : BIOME.FOREST;
+    if (h > (this.ver >= 2 ? 0.05 : 0.18)) return w < -0.35 ? BIOME.BIRCH_FOREST : BIOME.FOREST;
     if (h > -0.05 && w < -0.5) return BIOME.BIRCH_FOREST;
     return BIOME.PLAINS;
+  }
+
+  // Worlds made since the pretty biomes: patches of them replace part of the ordinary woods, plains and tundra.
+  prettyBiome(o, x, z) {
+    const b = o.biome, cold = b === BIOME.TUNDRA || b === BIOME.SNOWY_TAIGA;
+    if (!(cold || b === BIOME.PLAINS || b === BIOME.FOREST || b === BIOME.BIRCH_FOREST || b === BIOME.TAIGA || b === BIOME.SAVANNA || b === BIOME.ANCIENT_FOREST)) return b;
+    const jit = this.nEdge.noise2(x / 22, z / 22) * 0.03;
+    const p = this.nPretty.fbm2(x / 760, z / 760, 2) * 1.6 + jit, q = this.nPretty2.fbm2(x / 760, z / 760, 2) * 1.6 + jit;
+    if (cold) return p > 0.42 ? BIOME.ICE_SPIKES : b;
+    if (b === BIOME.SAVANNA) return p > 0.5 ? BIOME.LAVENDER_FIELDS : b;
+    if (b === BIOME.ANCIENT_FOREST) return p < -0.35 ? BIOME.STARLIGHT_GROVE : b;
+    if (p > 0.34) return b === BIOME.TAIGA ? BIOME.MAPLE_WOODS : q > 0.12 ? BIOME.CHERRY_GROVE : BIOME.FLOWER_MEADOW;
+    if (p < -0.34) return q > 0.36 ? BIOME.STARLIGHT_GROVE : q > -0.1 ? BIOME.MAPLE_WOODS : BIOME.LAVENDER_FIELDS;
+    if (q > 0.62) return BIOME.MUSHROOM_GLADE;
+    if (q < -0.66 && b !== BIOME.TAIGA) return BIOME.CHERRY_GROVE;
+    return b;
   }
 
   // 3D overhang density test for mountain columns; returns true if solid at y

@@ -635,7 +635,7 @@ export class Game {
     const biome = this.currentBiome || BIOMES[7];
     // atmosphere: biome fog tint (swamp green, desert warm haze, volcanic ash...), stormy grey, low valley mist at dawn
     {
-      const FT = { SWAMP: [0.8, 0.92, 0.7], ANCIENT_FOREST: [0.8, 0.94, 0.84], JUNGLE: [0.88, 1.0, 0.88], VOLCANIC: [1.12, 0.84, 0.68], DESERT: [1.1, 0.98, 0.84], BADLANDS: [1.12, 0.92, 0.78], SNOWY_PEAKS: [0.94, 0.98, 1.06], TUNDRA: [0.95, 0.98, 1.05], SNOWY_TAIGA: [0.94, 0.98, 1.04], TAIGA: [0.92, 0.98, 0.98] };
+      const FT = { CHERRY_GROVE: [1.06, 0.97, 1.02], MAPLE_WOODS: [1.07, 0.98, 0.87], STARLIGHT_GROVE: [0.84, 0.96, 1.12], LAVENDER_FIELDS: [1.0, 0.98, 1.05], MUSHROOM_GLADE: [0.94, 1.0, 0.92], ICE_SPIKES: [0.93, 0.98, 1.08], SWAMP: [0.8, 0.92, 0.7], ANCIENT_FOREST: [0.8, 0.94, 0.84], JUNGLE: [0.88, 1.0, 0.88], VOLCANIC: [1.12, 0.84, 0.68], DESERT: [1.1, 0.98, 0.84], BADLANDS: [1.12, 0.92, 0.78], SNOWY_PEAKS: [0.94, 0.98, 1.06], TUNDRA: [0.95, 0.98, 1.05], SNOWY_TAIGA: [0.94, 0.98, 1.04], TAIGA: [0.92, 0.98, 0.98] };
       let t = FT[biome.key] || [1, 1, 1];
       const st = Math.min(1, W.storm * 0.9 + W.rain * 0.3);
       t = t.map((v, i) => v * (1 - st) + [0.82, 0.85, 0.9][i] * st);
@@ -645,17 +645,23 @@ export class Game {
       const hT = 0.022 + dawn * 0.045 + (biome.key === 'SWAMP' ? 0.02 : 0);
       this.fogHeightCur = (this.fogHeightCur || 0.022) + (hT - (this.fogHeightCur || 0.022)) * Math.min(1, dt * 0.5);
     }
-    const stormDark = W.storm * 0.55 + W.rain * 0.18;
+    // Deep in a cave the haze turns dark, instead of glowing with daylight from the far side of the rock.
+    {
+      const ex = Math.floor(p.x), ez = Math.floor(p.z), under = this.surfaceAt(ex, ez) - p.eyeY, sky = this.world.skyLight(p.x, p.eyeY, p.z);
+      const want = Math.min(1, Math.max(0, (under - 5) / 10)) * Math.max(0, 1 - sky / 7);
+      this.caveCur = (this.caveCur || 0) + (want - (this.caveCur || 0)) * Math.min(1, dt * 2.5);
+    }
+    const cave = this.caveCur, stormDark = W.storm * 0.55 + W.rain * 0.18;
     const sunsetWarm = Math.max(0, 1 - Math.abs(sunDir[1] - 0.05) / 0.2);
     return {
       game: true,
       camPos, yaw, pitch, fov: this.fovCur * Math.PI / 180, time: this.time, dt,
       renderDist: this.world.renderDistance, chunks: this.world.chunks.values(),
-      sunDir, moonDir, moonPhase, light: L,
+      sunDir, moonDir, moonPhase, light: cave > 0.01 ? Object.assign({}, L, { sunScatter: L.sunScatter.map(v => v * (1 - cave)) }) : L,
       blockColor: [1.0, 0.62, 0.30],
       fogDensity: W.fogDensity, fogHeight: this.fogHeightCur || 0.022, fogTint: this.fogTintCur || [1, 1, 1], glare: S.glare === false ? 0 : 1 - W.overcast * 0.85, wetness: W.wetness, flash: W.flash * (S.flashes === false ? 0.15 : 1), wind: W.wind,
-      shadowsOn: S.shadows, cloudsOn: S.clouds, cloudCoverage: W.cover, cloudDensity: 0.9 + W.storm * 0.6, cloudWind: W.cloudWind,
-      overcast: W.overcast, skyDarken: 1 - stormDark, grayTint: [0.72, 0.76, 0.82],
+      shadowsOn: S.shadows, cloudsOn: S.clouds && cave < 0.9, cloudCoverage: W.cover, cloudDensity: 0.9 + W.storm * 0.6, cloudWind: W.cloudWind,
+      overcast: W.overcast, skyDarken: (1 - stormDark) * (1 - cave * 0.985), grayTint: [0.72, 0.76, 0.82],
       ssrOn: S.ssr, rain: W.localRain, volumetricOn: S.volumetric, volDensity: W.volDensity,
       underwater, underwaterColor: biome.water.map(v => v * 0.12),
       bloomStrength: 0.05, exposureBias: (nightVision ? 4 : 1) * (S.brightness || 1), maxExposure: (nightVision ? 30 : 4.5) * Math.max(1, S.brightness || 1),

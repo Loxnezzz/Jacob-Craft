@@ -277,6 +277,33 @@ for (const c of ['red', 'blue', 'green', 'white']) def('carpet_' + c, c[0].toUpp
 def('lamp_post', 'Lamp Post', furn({ all: 'iron_block', lamp: 'lantern_glass' }, 'lamp_post', { light: 15, emissive: 1.0, emissiveMode: 1, hardness: 1.5, tool: 'pickaxe', sound: 'metal', flammable: false, boxTex: [null, 'lamp'] }));
 def('campfire', 'Campfire', furn({ all: 'oak_log', coals: 'campfire_coals' }, 'campfire', { light: 14, emissive: 1.0, emissiveMode: 1, hardness: 1, sound: 'wood', damage: 1, interact: 'campfire', boxTex: [null, null, null, null, 'coals'], flame: [0.5, 0.15, 0.5], cross: 'fire', solid: true }));
 
+// ---- appended in phase 12: the pretty biomes (keep order!) ----
+const colourLeaves = (tex, sapling, extra = {}) => Object.assign(leaves(tex, TINT.NONE), { drop: 'leafdrop_' + sapling }, extra);
+const cover = (tex) => ({ tex, shape: SHAPE.FLAT, layer: LAYER.CUTOUT, opaque: false, lightFilter: 0, solid: false, hardness: 0, sound: 'grass', replaceable: true, flammable: true });
+def('cherry_log', 'Cherry Log', log('cherry_log', 'cherry_log_top'));
+def('cherry_planks', 'Cherry Planks', planks('cherry_planks'));
+def('cherry_leaves', 'Cherry Blossoms', colourLeaves('cherry_leaves', 'cherry'));
+def('maple_log', 'Maple Log', log('maple_log', 'maple_log_top'));
+def('maple_planks', 'Maple Planks', planks('maple_planks'));
+def('red_maple_leaves', 'Red Maple Leaves', colourLeaves('red_maple_leaves', 'maple'));
+def('orange_maple_leaves', 'Orange Maple Leaves', colourLeaves('orange_maple_leaves', 'maple'));
+def('gold_maple_leaves', 'Golden Maple Leaves', colourLeaves('gold_maple_leaves', 'maple'));
+def('star_log', 'Starwood Log', log('star_log', 'star_log_top'));
+def('star_planks', 'Starwood Planks', planks('star_planks'));
+def('star_leaves', 'Starwood Leaves', colourLeaves('star_leaves', 'star', { light: 5, emissive: 0.5, emissiveMode: 1 }));
+def('flower_lavender', 'Lavender', plant('flower_lavender'));
+def('flower_tulip', 'Tulip', plant('flower_tulip'));
+def('flower_starbloom', 'Starbloom', plant('flower_starbloom', { light: 7, emissive: 1.1, emissiveMode: 1 }));
+def('cherry_petals', 'Cherry Petals', cover('cherry_petals'));
+def('leaf_litter', 'Autumn Leaf Pile', cover('leaf_litter'));
+def('sapling_cherry', 'Cherry Sapling', plant('sapling_cherry', { sapling: 'cherry' }));
+def('sapling_maple', 'Maple Sapling', plant('sapling_maple', { sapling: 'maple' }));
+def('sapling_star', 'Starwood Sapling', plant('sapling_star', { sapling: 'star' }));
+def('mushroom_cap', 'Giant Mushroom Cap', { tex: { all: 'mushroom_cap', bottom: 'mushroom_gills' }, hardness: 0.3, tool: 'axe', sound: 'cloth' });
+def('mushroom_stem', 'Giant Mushroom Stem', { tex: { side: 'mushroom_stem', top: 'mushroom_gills', bottom: 'mushroom_gills' }, hardness: 0.3, tool: 'axe', sound: 'cloth' });
+def('cherry_stairs', 'Cherry Stairs', woodStairs('cherry_planks'));
+def('cherry_slab', 'Cherry Slab', woodSlab('cherry_planks', 'cherry_planks'));
+
 export const BLOCKS = list;
 export const B = {};
 for (const b of list) B[b.name] = b.id;

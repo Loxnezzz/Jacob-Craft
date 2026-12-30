@@ -737,7 +737,7 @@ const saplingTick = (w, x, y, z) => {
 };
 RANDOM_TICK[B.sapling_oak] = saplingTick;
 RANDOM_TICK[B.sapling_birch] = saplingTick;
-RANDOM_TICK[B.sapling_pine] = saplingTick;
+RANDOM_TICK[B.sapling_pine] = RANDOM_TICK[B.sapling_cherry] = RANDOM_TICK[B.sapling_maple] = RANDOM_TICK[B.sapling_star] = saplingTick;
 RANDOM_TICK[B.reeds] = (w, x, y, z) => {
   if (Math.random() < 0.15 && w.getBlock(x, y + 1, z) === 0) {
     let h = 1; while (w.getBlock(x, y - h, z) === B.reeds) h++;

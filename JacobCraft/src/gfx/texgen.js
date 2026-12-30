@@ -715,6 +715,40 @@ for (const w in WOOD) {
   G[w + '_planks'] = (img) => plankPattern(img, d.planks);
   G[w + '_leaves'] = (img) => leavesPattern(img, d.leaves, { needles: w === 'pine', density: w === 'pine' ? 0.4 : w === 'willow' ? 0.4 : 0.34 });
 }
+// the pretty biomes: these leaves carry their own colour instead of the grass tint
+for (const [w, bark, boards, ring] of [
+  ['cherry', ['#2e1c22', '#3a252b', '#472e35', '#553840', '#63434c'], ['#d99aa2', '#e2a8ae', '#eab6ba', '#f0c3c5', '#f6d1d1'], ['#b87680', '#dba0a8', '#e8b4b9', '#f2c8ca']],
+  ['maple', ['#4a4440', '#57504a', '#655d56', '#736a62', '#82786f'], ['#b4632e', '#c07038', '#cb7d43', '#d58a4f', '#df985d'], ['#94501f', '#c07038', '#cf8146', '#dc9356']],
+  ['star', ['#1c1c3c', '#25264c', '#2f315d', '#3a3d6f', '#474b83'], ['#4a4f96', '#555ba6', '#6167b5', '#6e75c4', '#7d85d2'], ['#383c78', '#5a60ac', '#6e75c4', '#838bd8']],
+]) {
+  G[w + '_log'] = (img) => barkPattern(img, bark); G[w + '_log_top'] = (img) => logTop(img, ring, bark); G[w + '_planks'] = (img) => plankPattern(img, boards);
+}
+G.cherry_leaves = (img) => leavesPattern(img, ['#c65a86', '#dd7ba0', '#ee9db9', '#f9bfd1', '#ffe2ea'], { density: 0.3, tinted: false });
+G.red_maple_leaves = (img) => leavesPattern(img, ['#7a1414', '#9f1e18', '#c32c1e', '#de4528', '#f26a3a'], { density: 0.32, tinted: false });
+G.orange_maple_leaves = (img) => leavesPattern(img, ['#9a4208', '#c05a0e', '#de7618', '#f39328', '#ffb648'], { density: 0.32, tinted: false });
+G.gold_maple_leaves = (img) => leavesPattern(img, ['#a6780c', '#c99614', '#e6b422', '#f7cd3c', '#ffe573'], { density: 0.32, tinted: false });
+G.star_leaves = (img) => {
+  leavesPattern(img, ['#123a5e', '#17557c', '#1f749a', '#2f98b6', '#4cbccd'], { density: 0.32, tinted: false });
+  const r = new RNG(img.seed + 77);
+  for (let i = 0; i < 22; i++) { const x = r.irange(1, 30), y = r.irange(1, 30); if (img.alpha(x, y) > 0) { img.set(x, y, hex('#eafcff')); img.H(x, y, 1); if (r.next() < 0.4) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (img.alpha(x + a, y + b) > 0) img.set(x + a, y + b, hex('#9ff0ff')); } }
+};
+// little things lying flat on the ground
+function scatter(img, cols, n, size) {
+  img.clear();
+  const r = new RNG(img.seed);
+  for (let i = 0; i < n; i++) {
+    const x = r.irange(1, 30), y = r.irange(1, 30), c = hex(cols[r.irange(0, cols.length - 1)]), s = 1 + (r.next() < size ? 1 : 0), slant = r.next() < 0.5 ? 1 : -1;
+    for (let a = 0; a <= s; a++) for (let b = 0; b <= s; b++) img.setClip(x + a, y + b * slant, a + b === 0 ? mulc(c, 0.86) : a + b === s * 2 ? mulc(c, 1.12) : c);
+  }
+}
+G.cherry_petals = (img) => scatter(img, ['#f7b6cb', '#fcd0dd', '#ffe6ee', '#ee93b2'], 34, 0.25);
+G.leaf_litter = (img) => scatter(img, ['#c5331f', '#e07a1c', '#f0ae2a', '#9a3a16', '#d85a20', '#b98a1e'], 40, 0.6);
+G.mushroom_cap = (img) => {
+  fillNoise(img, ['#a01f1c', '#b32722', '#c4312a', '#d23d33'], { cells: 4, oct: 2, grain: 0.25 });
+  for (const [x, y, s] of [[7, 8, 4.2], [22, 6, 3], [25, 21, 4.6], [10, 24, 3.4], [16, 15, 2.2]]) disc(img, x, y, s, (a, b, d) => pal(['#f7f1e4', '#eae0cc', '#d8cbb2'], d / s * 0.9));
+};
+G.mushroom_gills = (img) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const n = (x % 4 < 2 ? 0.75 : 0.25) + ihash(x, y, img.seed) * 0.25; img.set(x, y, pal(['#c8b48e', '#d9c8a4', '#e8dabb', '#f3e9d2'], n)); img.H(x, y, n); } };
+G.mushroom_stem = (img) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const n = vnoise2(x, y, 16, 2, img.seed) * 0.35 + ihash(x >> 1, 3, img.seed) * 0.45 + ihash(x, y, img.seed) * 0.2; img.set(x, y, pal(['#d3c8b2', '#dfd6c3', '#ebe4d5', '#f6f1e7'], n)); img.H(x, y, n); } };
 G.snowy_pine_leaves = (img) => {
   // branches completely buried in snow: soft white clumps with blue shade between them and only a few gaps
   leavesPattern(img, ['#b4c6dc', '#ccdaea', '#e0e9f3', '#f0f5fa', '#ffffff'], { density: 0.2, tinted: false });
@@ -937,6 +971,25 @@ G.flower_skybloom = (img) => flower(img, ['#2142a8', '#3466dc', '#5d8cf5', '#9fc
 G.flower_frostlily = (img) => flower(img, ['#b9cbe0', '#d7e3f0', '#eef4fb', '#ffffff'], '#f2d24a', 'tall');
 G.flower_duskviolet = (img) => flower(img, ['#4a2378', '#6431a0', '#8048c4', '#a46ee0'], '#ffffff', 'cluster');
 G.flower_pinkmallow = (img) => flower(img, ['#b6407a', '#d65a96', '#ee7db2', '#ffaad0'], '#ffffff', 'pom');
+G.flower_lavender = (img) => {
+  img.clear(); img.wrap = false;
+  const r = new RNG(img.seed), cols = P(['#5b3a9a', '#7a52bd', '#9a72d8', '#bb98ee']);
+  for (const [x, top] of [[5, 9], [10, 4], [16, 7], [21, 3], [26, 8]]) {
+    plantStem(img, x, 31, top + 9, hex('#5f8a4a'), 0.3, img.seed + x);
+    for (let y = top; y < top + 11; y++) { const w = y < top + 2 ? 0 : y % 3 === 2 ? 0 : 1; for (let k = -w; k <= w; k++) img.setClip(x + k, y, cols[r.irange(0, 3)]); }
+  }
+};
+G.flower_tulip = (img) => {
+  img.clear(); img.wrap = false;
+  const kinds = [['#c02434', '#e23c48', '#f66a6e'], ['#e0822a', '#f5a03c', '#ffc266'], ['#d64a8c', '#ee72ab', '#ffa3cb']];
+  [[7, 13, 0], [16, 8, 1], [25, 12, 2]].forEach(([x, top, k]) => {
+    plantStem(img, x, 31, top + 6, hex('#4a8a34'), 0.3, img.seed + x);
+    for (let q = 0; q < 6; q++) img.setClip(x + (k === 1 ? 1 : -1) * (1 + (q >> 1)), 30 - q, hex('#5fa03f'));
+    const c = P(kinds[k]);
+    for (let y = 0; y < 7; y++) for (let a = -3; a <= 3; a++) { if (y === 0 && a % 2 !== 0) continue; if (Math.abs(a) > (y < 5 ? 3 : 6 - y + 1)) continue; img.setClip(x + a, top + y, c[a < -1 ? 0 : a > 1 ? 1 : 2]); }
+  });
+};
+G.flower_starbloom = (img) => flower(img, ['#3aa8d8', '#6fd4f4', '#b4f2ff', '#f2feff'], '#ffffff', 'star');
 G.dead_bush = (img) => {
   img.clear(); img.wrap = false;
   const r = new RNG(img.seed);
@@ -1050,6 +1103,9 @@ function saplingArt(img, trunk, leaf) {
 }
 G.sapling_oak = (img) => saplingArt(img, '#5a4128', ['#2f5e1e', '#3c7426', '#4a8a2f', '#5aa03a']);
 G.sapling_birch = (img) => saplingArt(img, '#d8d4c9', ['#4a7a2a', '#5a8e32', '#6ba23c', '#7fb64a']);
+G.sapling_cherry = (img) => saplingArt(img, '#4a3038', ['#d8769a', '#ee9db9', '#f9bfd1', '#ffe2ea']);
+G.sapling_maple = (img) => saplingArt(img, '#655d56', ['#b8281c', '#de4528', '#f39328', '#f7cd3c']);
+G.sapling_star = (img) => saplingArt(img, '#2f315d', ['#1f749a', '#2f98b6', '#4cbccd', '#c8f8ff']);
 G.sapling_pine = (img) => {
   img.clear(); img.wrap = false;
   plantStem(img, 16, 31, 6, hex('#45301f'));

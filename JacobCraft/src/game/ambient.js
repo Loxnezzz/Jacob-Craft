@@ -20,6 +20,7 @@ const SPECIES = {
 const BIOME_BIRDS = {
   [BIOME.FOREST]: ['sparrow', 'robin', 'bluebird'], [BIOME.BIRCH_FOREST]: ['robin', 'bluebird', 'finch'], [BIOME.ANCIENT_FOREST]: ['robin', 'crow'],
   [BIOME.PLAINS]: ['sparrow', 'finch', 'crow'], [BIOME.SAVANNA]: ['finch', 'sparrow'], [BIOME.JUNGLE]: ['finch', 'bluebird'],
+  [BIOME.CHERRY_GROVE]: ['bluebird', 'finch', 'robin'], [BIOME.MAPLE_WOODS]: ['robin', 'crow', 'sparrow'], [BIOME.LAVENDER_FIELDS]: ['finch', 'bluebird'], [BIOME.FLOWER_MEADOW]: ['finch', 'robin', 'sparrow'], [BIOME.STARLIGHT_GROVE]: ['bluebird'], [BIOME.MUSHROOM_GLADE]: ['robin', 'sparrow'],
   [BIOME.TAIGA]: ['crow', 'sparrow'], [BIOME.SNOWY_TAIGA]: ['crow'], [BIOME.SWAMP]: ['crow'], [BIOME.RIVER]: ['sparrow', 'robin'],
   [BIOME.BEACH]: ['gull'], [BIOME.OCEAN]: ['gull'], [BIOME.DEEP_OCEAN]: ['gull'], [BIOME.SNOWY_BEACH]: ['gull'],
   [BIOME.DESERT]: ['hawk'], [BIOME.BADLANDS]: ['hawk'], [BIOME.MOUNTAINS]: ['hawk', 'crow'], [BIOME.SNOWY_PEAKS]: ['hawk'],
@@ -71,7 +72,8 @@ class Wildlife extends Entity {
       // butterflies over flowers on calm days
       if (day && rain < 0.1 && this.flies.length < 8) this.spawnButterfly();
       // fireflies on warm nights
-      const warm = [BIOME.PLAINS, BIOME.FOREST, BIOME.SWAMP, BIOME.JUNGLE, BIOME.BIRCH_FOREST, BIOME.RIVER, BIOME.SAVANNA].includes(bio);
+      const warm = [BIOME.PLAINS, BIOME.FOREST, BIOME.SWAMP, BIOME.JUNGLE, BIOME.BIRCH_FOREST, BIOME.RIVER, BIOME.SAVANNA, BIOME.CHERRY_GROVE, BIOME.LAVENDER_FIELDS, BIOME.FLOWER_MEADOW, BIOME.STARLIGHT_GROVE, BIOME.MUSHROOM_GLADE].includes(bio);
+      this.fallT = bio === BIOME.CHERRY_GROVE || bio === BIOME.MAPLE_WOODS || bio === BIOME.STARLIGHT_GROVE ? bio : 0;
       const night = g.dayTime > 0.8 || g.dayTime < 0.2;
       if (night && warm && rain < 0.2) while (this.fireflies.length < 26) {
         const a = Math.random() * Math.PI * 2, r = rnd(4, 22);
@@ -79,6 +81,18 @@ class Wildlife extends Entity {
         const gy = g.surfaceAt(Math.floor(x), Math.floor(z));
         if (gy < 40 || IS_LIQUID[w.getBlock(Math.floor(x), gy - 1, Math.floor(z))] && bio !== BIOME.SWAMP) break;
         this.fireflies.push({ x, y: gy + rnd(0.4, 2.6), z, hx: x, hy: gy + 1.2, hz: z, ph: Math.random() * 10, life: rnd(20, 60), t: 0 });
+      }
+    }
+    // ---- petals, leaves and motes of light drifting down around the player
+    if (this.fallT && g.settings.fancy !== false) {
+      this.fall = (this.fall || 0) + dt * (g.renderer && g.renderer.lite ? 7 : 16);
+      while (this.fall >= 1) {
+        this.fall--;
+        const x = p.x + rnd(-14, 14), z = p.z + rnd(-14, 14), y = p.y + rnd(2, 11), id = w.getBlock(Math.floor(x), Math.floor(y), Math.floor(z));
+        if (id && !BLOCKS[id].name.endsWith('_leaves')) continue;
+        if (w.skyLight(Math.floor(x), Math.floor(y), Math.floor(z)) < 7) continue;
+        const star = this.fallT === BIOME.STARLIGHT_GROVE, c = star ? [0.6, 0.95, 1] : this.fallT === BIOME.CHERRY_GROVE ? [1, rnd(0.62, 0.86), rnd(0.76, 0.9)] : [[0.85, 0.24, 0.12], [0.94, 0.5, 0.12], [0.95, 0.74, 0.2]][Math.floor(Math.random() * 3)];
+        g.particles.add({ x, y, z, vx: rnd(-0.5, 0.9), vy: star ? rnd(-0.1, 0.25) : rnd(-0.9, -0.5), vz: rnd(-0.6, 0.6), size: star ? 0.045 : 0.075, r: c[0], g: c[1], b: c[2], a: 1, a0: 1, fade: star, layer: star ? -2 : -1, life: rnd(5, 9), grav: 0, drag: 0, collide: !star, rot: Math.random() * 6, spinv: rnd(-2, 2), light: g.particles.lightAt(x, y, z) });
       }
     }
     // ---- flocks steer toward targets; birds follow with simple boids

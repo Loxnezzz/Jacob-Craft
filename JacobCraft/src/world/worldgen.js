@@ -29,6 +29,13 @@ const TREE_TABLE = {
   [BIOME.DESERT]: [0.0, [['palm', 1]]],
   [BIOME.BADLANDS]: [0.006, [['dead', 1]]],
   [BIOME.VOLCANIC]: [0.012, [['charred', 1]]],
+  [BIOME.CHERRY_GROVE]: [0.1, [['cherry', 10], ['birch', 1]]],
+  [BIOME.MAPLE_WOODS]: [0.4, [['maple', 14], ['birch', 1], ['bush', 1]]],
+  [BIOME.LAVENDER_FIELDS]: [0.02, [['birch', 3], ['oak', 2], ['big_oak', 1]]],
+  [BIOME.FLOWER_MEADOW]: [0.022, [['oak', 4], ['big_oak', 2], ['cherry', 2]]],
+  [BIOME.STARLIGHT_GROVE]: [0.3, [['star', 10], ['giant_mushroom', 1]]],
+  [BIOME.MUSHROOM_GLADE]: [0.17, [['giant_mushroom', 10], ['oak', 1], ['bush', 1]]],
+  [BIOME.ICE_SPIKES]: [0.11, [['ice_spike', 1]]],
 };
 
 const SOIL = new Set([B.grass, B.dirt, B.snowy_grass, B.forest_floor, B.moss_block, B.mud, B.sand, B.red_sand, B.ash, B.basalt, B.scorched_stone]);
@@ -57,6 +64,27 @@ const ORES = [
   [B.niter_ore, 6, 3, 7, 40, 100, new Set([BIOME.DESERT, BIOME.BADLANDS, BIOME.SAVANNA])],
   [B.niter_ore, 1.2, 2, 4, 10, 60, null],
 ];
+// Worlds since the pretty biomes are far richer: more veins, bigger ones, and a little of the rare stuff everywhere.
+const ORES2 = [
+  [B.coal_ore, 34, 8, 18, 5, 160, null],
+  [B.copper_ore, 24, 7, 14, 10, 120, null],
+  [B.iron_ore, 32, 6, 13, 2, 100, null],
+  [B.gold_ore, 11, 5, 10, 2, 48, null],
+  [B.diamond_ore, 5, 3, 8, 2, 26, null],
+  [B.diamond_ore, 1.2, 2, 4, 26, 50, null],
+  [B.emerald_ore, 2.2, 1, 4, 5, 60, null],
+  [B.emerald_ore, 9, 2, 5, 40, 170, new Set([BIOME.MOUNTAINS, BIOME.SNOWY_PEAKS])],
+  [B.sunstone_ore, 2.5, 3, 6, 5, 50, null],
+  [B.sunstone_ore, 9, 4, 9, 5, 60, new Set([BIOME.DESERT, BIOME.BADLANDS, BIOME.SAVANNA, BIOME.STARLIGHT_GROVE])],
+  [B.frostite_ore, 9, 4, 8, 20, 185, new Set([BIOME.SNOWY_PEAKS, BIOME.TUNDRA, BIOME.SNOWY_TAIGA, BIOME.FROZEN_OCEAN, BIOME.ICE_SPIKES])],
+  [B.emberite_ore, 12, 3, 7, 3, 60, new Set([BIOME.VOLCANIC])],
+  [B.emberite_ore, 0.6, 1, 3, 2, 14, null],
+  [B.brimstone_ore, 12, 4, 10, 5, 90, new Set([BIOME.VOLCANIC, BIOME.BADLANDS])],
+  [B.brimstone_ore, 3, 3, 6, 2, 40, null],
+  [B.niter_ore, 12, 4, 9, 40, 100, new Set([BIOME.DESERT, BIOME.BADLANDS, BIOME.SAVANNA])],
+  [B.niter_ore, 3.5, 3, 6, 10, 70, null],
+  [B.gravel, 5, 15, 30, 5, 120, null], [B.dirt, 5, 15, 30, 30, 140, null], [B.granite, 4, 20, 40, 5, 120, null], [B.marble, 2, 20, 40, 5, 100, null],
+];
 const ORE_HOSTS = {
   [B.emberite_ore]: new Set([B.basalt, B.scorched_stone]),
   [B.brimstone_ore]: new Set([B.basalt, B.scorched_stone]),
@@ -81,13 +109,24 @@ export class WorldGen {
     this.nSurf = new Simplex(r.nextInt());
     this.nPatch = new Simplex(r.nextInt());
     this.nEntr = new Simplex(r.nextInt());
+    this.nTunA = new Simplex(r.nextInt()); this.nTunB = new Simplex(r.nextInt()); this.nHall = new Simplex(r.nextInt()); this.nRift = new Simplex(r.nextInt()); // ver 2 caves
+  }
+
+  // Rifts: long open gorges cut deep into the ground, the easiest way down. Returns how far this column is from the middle (0..1), or -1.
+  riftAt(x, z, o) {
+    if (this.ver < 2 || o.river || o.c < 0.06 || o.lavaLevel > 0 || o.height < SEA + 4 || o.height > SEA + 60) return -1;
+    const m = this.nRift.noise2(x / 420 + 40.5, z / 420 - 11.2); if (m < 0.2) return -1;
+    const wx = x + this.nRift.noise2(x / 46, z / 46) * 5, wz = z + this.nRift.noise2(x / 46 - 9, z / 46 + 5) * 5;
+    const d = Math.abs(this.nRift.noise2(wx / 230, wz / 230)), w = 0.03 * Math.min(1, (m - 0.2) * 6);
+    return d < w ? d / w : -1;
   }
 
   treeSiteOk(x, z, o, type) {
     const T = this.terrain;
     if (o.lavaLevel > 0) return false;
     if (this.nEntr.noise2(x / 70, z / 70) > 0.38) return false; // cave entrances may remove the soil
-    const sandy = type === 'palm' || type === 'dead' || type === 'charred';
+    if (this.ver >= 2) for (const [a, b] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (this.riftAt(x + a, z + b, o) >= 0) return false;
+    const sandy = type === 'palm' || type === 'dead' || type === 'charred' || type === 'ice_spike';
     const n = [T.column(x + 1, z, {}).height, T.column(x - 1, z, {}).height, T.column(x, z + 1, {}).height, T.column(x, z - 1, {}).height];
     const slope = Math.max(Math.abs(n[0] - n[1]), Math.abs(n[2] - n[3]));
     if ((o.biome === BIOME.MOUNTAINS || o.biome === BIOME.SNOWY_PEAKS) && slope > 4 && !sandy) return false;
@@ -102,6 +141,56 @@ export class WorldGen {
     if (!villageNear(this, cx, cz)) return;
     this.oldVillages = true; let old; try { old = this.generate(cx, cz); } finally { this.oldVillages = false; }
     for (let i = 0; i < CHUNK_VOL; i++) if (blocks[i] === old.blocks[i] && meta[i] === old.meta[i]) { blocks[i] = now.blocks[i]; meta[i] = now.meta[i]; }
+  }
+
+  // The caves of newer worlds: the old winding tunnels, only wider; a second net of long passages; big halls; and rifts open to the sky.
+  carve(cx, cz, blocks, surfaceY, col, sampleGrid, caveA, caveB, caveC, GY) {
+    const x0 = cx * CHUNK, z0 = cz * CHUNK, near = villageNear(this, cx, cz), tA = new Float32Array(25 * GY), tB = new Float32Array(25 * GY), hall = new Float32Array(25 * GY);
+    const TOP = Math.min(GY, 36); // nothing of the second net or the halls above y 140
+    for (let gy = 0; gy < TOP; gy++) for (let gz = 0; gz < 5; gz++) for (let gx = 0; gx < 5; gx++) {
+      const wx = x0 + gx * 4, wy = gy * 4, wz = z0 + gz * 4, i = (gy * 5 + gz) * 5 + gx;
+      tA[i] = this.nTunA.noise3(wx / 92, wy / 46, wz / 92); tB[i] = this.nTunB.noise3(wx / 92, wy / 46, wz / 92); hall[i] = this.nHall.noise3(wx / 74, wy / 34, wz / 74);
+    }
+    for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
+      const top = surfaceY[z * 16 + x], o = col(x, z), wx = x0 + x, wz = z0 + z, wet = top < SEA + 1;
+      const entrance = !near && this.nEntr.noise2(wx / 70, wz / 70) > 0.38 && top > SEA + 2;
+      const rift = near ? -1 : this.riftAt(wx, wz, o);
+      let maxY = wet ? top - 9 : entrance ? top + 1 : top - (near ? 9 : 5);
+      if (o.lavaLevel > 0) maxY = Math.min(maxY, top - 10);
+      const depth = rift < 0 ? 999 : Math.max(16, top - 30 - Math.round((1 - rift) * 26) + ((hash2(wx >> 1, wz >> 1, this.seed ^ 0x21f7) & 3) - 1));
+      const last = rift < 0 ? maxY : top + 1;
+      for (let y = 1; y <= last && y < HEIGHT - 1; y++) {
+        const i = idx(x, y, z), b = blocks[i];
+        if (b === B.bedrock || b === B.water || b === B.lava || b === 0) continue;
+        let cave = y >= depth && (rift < 0.55 || y > depth + 9 || rift < 0.8 && y > depth + 4);
+        if (!cave && y <= maxY) {
+          const a = sampleGrid(caveA, x, y, z), bb = sampleGrid(caveB, x, y, z), low = y < 60 ? 1.25 : 1;
+          cave = a * a + bb * bb < 0.0098 * low;
+          if (!cave && y < 138) {
+            const p = sampleGrid(tA, x, y, z), q = sampleGrid(tB, x, y, z);
+            cave = p * p + q * q < 0.0072 * low || (y < 96 && sampleGrid(hall, x, y, z) > 0.56 + Math.max(0, y - 40) * 0.004) || (y < 64 && sampleGrid(caveC, x, y, z) > 0.52 - (64 - y) * 0.002);
+          }
+        }
+        if (!cave || blocks[i + 256] === B.water) continue;
+        blocks[i] = y <= 9 ? B.lava : 0;
+      }
+    }
+  }
+
+  // Moss gardens and glowing caps on some cave floors, so the deep is not only grey.
+  caveGardens(cx, cz, blocks, surfaceY) {
+    const r = new RNG(hash2(cx, cz, this.seed ^ 0x6a2d));
+    for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
+      const v = this.nPatch.noise2((cx * 16 + x) / 40 + 300, (cz * 16 + z) / 40), mossy = v > 0.42, top = surfaceY[z * 16 + x] - 9;
+      for (let y = 12; y < top; y++) {
+        const i = idx(x, y, z), b = blocks[i];
+        if (b !== B.stone && b !== B.darkstone && b !== B.granite) continue;
+        if (blocks[i + 256] === 0) {
+          const q = r.next();
+          if (mossy) { blocks[i] = B.moss_block; if (q < 0.05) blocks[i + 256] = B.glowcap; else if (q < 0.2) blocks[i + 256] = B.fern; } else if (q < 0.0035) blocks[i + 256] = B.glowcap; else if (q < 0.007) blocks[i + 256] = B.mushroom_brown;
+        } else if (mossy && blocks[i - 256] === 0 && r.next() < 0.5) blocks[i] = B.moss_block;
+      }
+    }
   }
 
   generate(cx, cz) {
@@ -191,6 +280,9 @@ export class WorldGen {
         case BIOME.ANCIENT_FOREST: topB = patch > 0.25 ? B.moss_block : B.forest_floor; break;
         case BIOME.TAIGA: topB = patch > 0.35 ? B.forest_floor : B.grass; break;
         case BIOME.SNOWY_TAIGA: case BIOME.TUNDRA: topB = B.snowy_grass; break;
+        case BIOME.ICE_SPIKES: topB = patch > 0.5 ? B.frost_ice : B.snow_block; fill = B.snow_block; fillDepth = 2; break;
+        case BIOME.STARLIGHT_GROVE: topB = patch > 0.42 ? B.moss_block : B.grass; break;
+        case BIOME.MUSHROOM_GLADE: topB = patch > 0.2 ? B.moss_block : B.grass; break;
         case BIOME.SWAMP: topB = patch > 0.4 ? B.mud : B.grass; break;
         case BIOME.VOLCANIC: topB = patch > 0.35 ? B.ash : patch < -0.4 ? B.magma : (patch > 0 ? B.scorched_stone : B.basalt); fill = B.basalt; fillDepth = 4; break;
         case BIOME.OCEAN: case BIOME.DEEP_OCEAN: case BIOME.FROZEN_OCEAN:
@@ -243,7 +335,8 @@ export class WorldGen {
     }
 
     // ---------- caves ----------
-    for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
+    if (this.ver >= 2) this.carve(cx, cz, blocks, surfaceY, col, sampleGrid, caveA, caveB, caveC, GY);
+    else for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
       const ci = z * 16 + x;
       const top = surfaceY[ci];
       const o = col(x, z);
@@ -273,7 +366,7 @@ export class WorldGen {
 
     // ---------- ores ----------
     const rOre = new RNG(hash2(cx, cz, this.seed ^ 0x0e5));
-    for (const [ore, att, smin, smax, ymin, ymax, filter] of ORES) {
+    for (const [ore, att, smin, smax, ymin, ymax, filter] of this.ver >= 2 ? ORES2 : ORES) {
       let n = Math.floor(att) + (rOre.next() < att - Math.floor(att) ? 1 : 0);
       for (let a = 0; a < n; a++) {
         let x = rOre.irange(0, 15), z = rOre.irange(0, 15), y = rOre.irange(ymin, ymax);
@@ -290,6 +383,8 @@ export class WorldGen {
         }
       }
     }
+
+    if (this.ver >= 2) this.caveGardens(cx, cz, blocks, surfaceY);
 
     // ---------- features context ----------
     const ctx = {
@@ -424,13 +519,26 @@ export class WorldGen {
           case BIOME.SWAMP: p = r < 0.12 ? B.tall_grass : r < 0.17 ? B.fern : r < 0.18 ? B.mushroom_brown : r < 0.19 ? B.flower_duskviolet : null; break;
           case BIOME.MOUNTAINS: p = r < 0.1 ? B.tall_grass : r < 0.11 ? B.flower_skybloom : null; break;
           case BIOME.ANCIENT_FOREST: p = r < 0.1 ? B.tall_grass : r < 0.25 ? B.fern : null; break;
+          case BIOME.CHERRY_GROVE: p = r < 0.3 ? B.cherry_petals : r < 0.42 ? B.tall_grass : r < 0.46 ? B.flower_pinkmallow : r < 0.47 ? B.flower_tulip : null; break;
+          case BIOME.MAPLE_WOODS: p = r < 0.34 ? B.leaf_litter : r < 0.4 ? B.fern : r < 0.42 ? (r2 < 0.5 ? B.mushroom_red : B.mushroom_brown) : r < 0.426 ? B.pumpkin : r < 0.434 ? B.berry_bush : null; break;
+          case BIOME.LAVENDER_FIELDS: { // long soft rows
+            const row = Math.sin((wx * 0.8 + wz * 0.6 + this.nPatch.noise2(wx / 60, wz / 60) * 9) * 1.05) > -0.35;
+            p = row && r < 0.8 ? B.flower_lavender : r < 0.16 ? B.tall_grass : r < 0.17 ? B.flower_sunpetal : null; break;
+          }
+          case BIOME.FLOWER_MEADOW: { // drifts of one flower running into the next
+            const k = this.nPatch.noise2(wx / 34 + 70, wz / 34) * 0.5 + 0.5, set = [B.flower_tulip, B.flower_sunpetal, B.flower_skybloom, B.flower_rosebell, B.flower_pinkmallow, B.flower_frostlily];
+            p = r < 0.36 ? set[Math.max(0, Math.min(5, Math.floor(k * 6 + (r2 - 0.5) * 1.3)))] : r < 0.6 ? B.tall_grass : null; break;
+          }
+          case BIOME.STARLIGHT_GROVE: p = r < 0.055 ? B.flower_starbloom : r < 0.2 ? B.fern : r < 0.32 ? B.tall_grass : r < 0.335 ? B.glowcap : r < 0.35 ? B.flower_skybloom : null; break;
+          case BIOME.MUSHROOM_GLADE: p = r < 0.05 ? B.mushroom_red : r < 0.09 ? B.mushroom_brown : r < 0.25 ? B.tall_grass : r < 0.32 ? B.fern : null; break;
           default: p = r < 0.1 ? B.tall_grass : null;
         }
         if (p !== null) blocks[above] = p;
       } else if (b === B.moss_block || b === B.forest_floor) {
         if (bio === BIOME.ANCIENT_FOREST) {
           blocks[above] = r < 0.2 ? B.fern : r < 0.24 ? B.glowcap : r < 0.28 ? B.mushroom_red : r < 0.3 ? B.flower_duskviolet : r < 0.36 ? B.tall_grass : 0;
-        } else if (r < 0.12) blocks[above] = B.fern;
+        } else if (bio === BIOME.STARLIGHT_GROVE || bio === BIOME.MUSHROOM_GLADE) blocks[above] = r < 0.06 ? (bio === BIOME.STARLIGHT_GROVE ? B.flower_starbloom : B.mushroom_red) : r < 0.1 ? B.glowcap : r < 0.25 ? B.fern : 0;
+        else if (r < 0.12) blocks[above] = B.fern;
       } else if (b === B.sand && bio === BIOME.DESERT) {
         if (r < 0.005 && x > 0 && x < 15 && z > 0 && z < 15) {
           const hh = 1 + Math.floor(r2 * 3);

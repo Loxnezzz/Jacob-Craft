@@ -220,6 +220,61 @@ export const TREES = {
       if (Math.abs(dx) + Math.abs(dz) <= 2) ctx.leaf(ex + dx, ey + 2, ez + dz, B.oak_leaves);
     }
   },
+  // a low trunk that forks into a wide, flat-bottomed cloud of blossom with short strands trailing from its rim
+  cherry(ctx, x, y, z, r) {
+    const h = r.irange(4, 6), a0 = r.next() * 6.28, n = r.irange(2, 3);
+    trunk(ctx, x, y, z, h, B.cherry_log);
+    blob(ctx, x, y + h + 2, z, 3, 2, 3, B.cherry_leaves, r, 0.1);
+    const ends = [[x, y + h + 1, z, 3]];
+    for (let i = 0; i < n; i++) {
+      const a = a0 + i * 6.28 / n + (r.next() - 0.5) * 0.6, e = branch(ctx, x, y + h - 2, z, Math.cos(a) * 0.85, Math.sin(a) * 0.85, r.irange(3, 4), 0.75, B.cherry_log);
+      blob(ctx, e[0], e[1] + 1, e[2], 3, 2, 3, B.cherry_leaves, r, 0.12); ends.push([e[0], e[1] + 1, e[2], 3]);
+    }
+    for (const [ex, ey, ez, R] of ends) for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
+      const d = Math.hypot(dx, dz); if (d < 1.6 || d > 2.6 || r.hash(ex + dx, ey, ez + dz) < 0.72) continue;
+      const len = 1 + (r.hash(ex + dx, ey + 1, ez + dz) * 3 | 0);
+      for (let k = 0; k <= len; k++) ctx.leaf(ex + dx, ey - k, ez + dz, B.cherry_leaves);
+    }
+  },
+  maple(ctx, x, y, z, r) {
+    const leaf = [B.red_maple_leaves, B.orange_maple_leaves, B.orange_maple_leaves, B.gold_maple_leaves][r.irange(0, 3)];
+    if (r.next() < 0.22) return TREES.big_oak(ctx, x, y, z, r, B.maple_log, leaf);
+    const h = r.irange(5, 8);
+    trunk(ctx, x, y, z, h, B.maple_log);
+    blob(ctx, x, y + h - 1, z, 3, 2, 3, leaf, r, 0.16); blob(ctx, x, y + h + 1, z, 2, 1, 2, leaf, r, 0.1);
+  },
+  // tall and slender, tiers of glowing leaves and trailing strands
+  star(ctx, x, y, z, r) {
+    const h = r.irange(9, 15);
+    trunk(ctx, x, y, z, h, B.star_log);
+    blob(ctx, x, y + h, z, 3, 2, 3, B.star_leaves, r, 0.14); blob(ctx, x, y + h + 2, z, 1, 1, 1, B.star_leaves, r, 0);
+    blob(ctx, x, y + h - 4, z, 2, 1, 2, B.star_leaves, r, 0.16);
+    for (let i = 0; i < 9; i++) {
+      const dx = r.irange(-2, 2), dz = r.irange(-2, 2), len = r.irange(2, 5); if (Math.abs(dx) + Math.abs(dz) < 2 || Math.abs(dx) + Math.abs(dz) > 3) continue;
+      for (let k = -1; k < len; k++) ctx.leaf(x + dx, y + h - 1 - k, z + dz, B.star_leaves);
+    }
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (r.next() < 0.45) ctx.log(x + dx, y, z + dz, B.star_log, 0);
+  },
+  giant_mushroom(ctx, x, y, z, r) {
+    const h = r.irange(5, 9), R = h > 6 ? 3 : 2;
+    for (let i = 0; i < h; i++) ctx.leaf(x, y + i, z, B.mushroom_stem);
+    for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
+      const d = Math.hypot(dx, dz); if (d > R + 0.35) continue;
+      if (d <= R - 0.6) ctx.leaf(x + dx, y + h, z + dz, B.mushroom_cap);
+      else { ctx.leaf(x + dx, y + h - 1, z + dz, B.mushroom_cap); ctx.leaf(x + dx, y + h, z + dz, B.mushroom_cap); if (R > 2) ctx.leaf(x + dx, y + h - 2, z + dz, B.mushroom_cap); }
+      if (d <= R - 1.6) ctx.leaf(x + dx, y + h + 1, z + dz, B.mushroom_cap);
+    }
+  },
+  // a leaning tooth of blue ice
+  ice_spike(ctx, x, y, z, r) {
+    const tall = r.next() < 0.2, h = tall ? r.irange(16, 26) : r.irange(5, 11), R = tall ? 3 : 2, lx = (r.next() - 0.5) * 0.24, lz = (r.next() - 0.5) * 0.24;
+    for (let k = -2; k < h; k++) {
+      const rad = R * (1 - Math.max(0, k) / h) + 0.35, cx = x + lx * k, cz = z + lz * k;
+      for (let dz = -R - 1; dz <= R + 1; dz++) for (let dx = -R - 1; dx <= R + 1; dx++) {
+        const px = Math.round(cx) + dx, pz = Math.round(cz) + dz; if (Math.hypot(px - cx, pz - cz) <= rad) ctx.leaf(px, y + k, pz, B.frost_ice);
+      }
+    }
+  },
   dead(ctx, x, y, z, r, logId = B.oak_log) {
     const h = r.irange(3, 6);
     trunk(ctx, x, y, z, h, logId);

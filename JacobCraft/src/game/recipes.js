@@ -33,7 +33,7 @@ function shapeless(ings, result, count = 1, group = 'misc') {
 }
 
 // ---- basics ----
-for (const w of ['oak', 'birch', 'pine', 'willow', 'teak', 'elder', 'palm']) shapeless([w + '_log'], w + '_planks', 4, 'basic');
+for (const w of ['oak', 'birch', 'pine', 'willow', 'teak', 'elder', 'palm', 'cherry', 'maple', 'star']) shapeless([w + '_log'], w + '_planks', 4, 'basic');
 shapeless(['stripped_oak_log'], 'oak_planks', 4, 'basic');
 shaped(['P', 'P'], { P: '#planks' }, 'stick', 4, 'basic');
 shaped(['PP', 'PP'], { P: '#planks' }, 'crafting_table', 1, 'basic');
@@ -152,7 +152,7 @@ shaped(['.K.', 'DOD', 'OOO'], { K: 'book', D: 'diamond', O: 'obsidian' }, 'runic
 // ---- phase 6: building blocks & furniture ----
 // wood-specific stairs/slabs/fences must win over the generic '#planks' recipes, so they go to the front
 function shapedFirst(pattern, key, result, count = 1, group = 'misc') { shaped(pattern, key, result, count, group); RECIPES.unshift(RECIPES.pop()); }
-for (const w of ['pine', 'teak', 'birch', 'palm', 'elder']) {
+for (const w of ['pine', 'teak', 'birch', 'palm', 'elder', 'cherry']) {
   if (itemByName(w + '_stairs')) shapedFirst(['X..', 'XX.', 'XXX'], { X: w + '_planks' }, w + '_stairs', 4, 'building');
   if (itemByName(w + '_slab')) shapedFirst(['XXX'], { X: w + '_planks' }, w + '_slab', 6, 'building');
   if (itemByName(w + '_fence')) shapedFirst(['PSP', 'PSP'], { P: w + '_planks', S: 'stick' }, w + '_fence', 3, 'building');
@@ -267,7 +267,7 @@ const SMELT = {
   stone_bricks: 'cracked_stone_bricks', darkstone: 'smooth_stone', ice: 'frost_ice', cactus: 'fern', basalt: 'polished_basalt',
   sunstone_ore: 'sunstone_shard', frostite_ore: 'frostite_shard', diamond_ore: 'diamond', emerald_ore: 'emerald', coal_ore: 'coal',
 };
-for (const w of ['oak', 'birch', 'pine', 'willow', 'teak', 'elder', 'palm']) SMELT[w + '_log'] = 'charcoal';
+for (const w of ['oak', 'birch', 'pine', 'willow', 'teak', 'elder', 'palm', 'cherry', 'maple', 'star']) SMELT[w + '_log'] = 'charcoal';
 
 export function smeltResult(id) {
   const it = ITEMS[id];
