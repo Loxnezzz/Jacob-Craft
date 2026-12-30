@@ -269,6 +269,7 @@ export class Player {
       if (this._poisonT >= 1.25) { this._poisonT = 0; if (this.health > 1) this.damage(1, 'poison', true); }
     }
     if (this.effects.hunger) this.exhaust(dt * 0.5);
+    if (this.effects.regen) { this._regenT = (this._regenT || 0) + dt; if (this._regenT >= 1.5) { this._regenT = 0; this.heal(1); } }
     // air
     const bless = this.blessings || [];
     const hasArmor = (k) => this.armor.slots.some(s => s && ITEMS[s.id].armor && ITEMS[s.id].armor[k]);

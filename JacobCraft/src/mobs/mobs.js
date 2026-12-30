@@ -185,7 +185,7 @@ export class Mob extends Entity {
         if (chance !== undefined && Math.random() > chance) continue;
         const n = min + Math.floor(Math.random() * (max - min + 1));
         let id = I[item];
-        if (this.fireT > 0 && ITEMS[id]) { const cooked = { raw_beef: 'steak', raw_pork: 'cooked_pork', raw_mutton: 'cooked_mutton', raw_chicken: 'cooked_chicken', raw_venison: 'cooked_venison', raw_fish: 'cooked_fish', raw_crab: 'cooked_crab' }[item]; if (cooked) id = I[cooked]; }
+        if (this.fireT > 0 && ITEMS[id]) { const cooked = { raw_beef: 'steak', raw_pork: 'cooked_pork', raw_mutton: 'cooked_mutton', raw_chicken: 'cooked_chicken', raw_venison: 'cooked_venison', raw_fish: 'cooked_fish', raw_crab: 'cooked_crab', raw_rabbit: 'cooked_rabbit' }[item]; if (cooked) id = I[cooked]; }
         if (n > 0 && id !== undefined) { if (this.isBoss && g.dropBossLoot) g.dropBossLoot(this.x, this.y + 0.5, this.z, id, n); else g.entities.dropItem(this.x, this.y + 0.5, this.z, id, n); }
       }
       if (this.kind === 'sheep' && !this.sheared) g.entities.dropItem(this.x, this.y + 0.5, this.z, SHEEP_WOOL[VARIANTS.sheep[this.variant][0]], 1);
@@ -464,8 +464,8 @@ export class Mob extends Entity {
       }
       return;
     }
-    // lay eggs -> chickens drop feathers/eggs (we drop seeds+feather as "nest" bonus)
-    if (def.lays) { this.layT -= dt; if (this.layT <= 0) { this.layT = 300 + Math.random() * 300; g.entities.dropItem(this.x, this.y + 0.3, this.z, I.feather, 1); } }
+    // chickens lay eggs, and now and then leave a feather
+    if (def.lays) { this.layT -= dt; if (this.layT <= 0) { this.layT = 150 + Math.random() * 200; g.entities.dropItem(this.x, this.y + 0.3, this.z, Math.random() < 0.8 ? I.egg : I.feather, 1); } }
     this.wander(dt, def.speed);
   }
 

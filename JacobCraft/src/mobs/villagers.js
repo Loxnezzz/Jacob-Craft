@@ -298,7 +298,7 @@ export class Villager extends Mob {
       const x = Math.floor(this.x + (Math.random() - 0.5) * 8), z = Math.floor(this.z + (Math.random() - 0.5) * 8), y = Math.floor(this.y);
       for (const yy of [y, y - 1, y + 1]) {
         const id = w.getBlock(x, yy, z);
-        if ((id === B.wheat || id === B.carrots) && (w.getMeta(x, yy, z) & 7) === 7) {
+        if (BLOCKS[id].crop && (w.getMeta(x, yy, z) & 7) === 7) {
           w.setBlock(x, yy, z, id, 0, { noUpdate: true });
           this.game.particles.blockBreak(x, yy, z, id);
           this.lookAt = { x: x + 0.5, y: yy, z: z + 0.5 };

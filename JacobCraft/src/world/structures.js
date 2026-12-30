@@ -491,7 +491,7 @@ function buildFarm(gen, ctx, p, style) {
   const r = new RNG(p.seed);
   sb.foundation(gen, -1, -1, p.w, p.d, B.dirt);
   sb.fill(-1, 0, -1, p.w, 3, p.d, 0);
-  const crop = r.next() < 0.6 ? B.wheat : B.carrots;
+  const crop = [B.wheat, B.wheat, B.wheat, B.potatoes, B.corn_crop, B.tomatoes, B.carrots, B.carrots][(r.next() * 8) | 0];
   for (let z = 0; z < p.d; z++) for (let x = 0; x < p.w; x++) {
     const border = x === 0 || x === p.w - 1 || z === 0 || z === p.d - 1;
     if (border) { sb.set(x, -1, z, style.frame === B.carved_sandstone ? B.sandstone : B.oak_log, x === 0 || x === p.w - 1 ? 2 : 1); continue; }

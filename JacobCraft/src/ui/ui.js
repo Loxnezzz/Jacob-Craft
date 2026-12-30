@@ -3,6 +3,7 @@ import { ITEMS, I, maxStack } from '../game/items.js';
 import { RECIPES, matchCrafting, recipeIngredients, ingredientMatches, canCraftWith } from '../game/recipes.js';
 import { Inventory, sameItem, cloneStack, stackExtra } from '../game/inventory.js';
 import { drawPlayerPortrait } from '../game/playerModel.js';
+import { EFFECT_INFO } from '../game/magic.js';
 
 const el = (tag, cls, parent, html) => {
   const e = document.createElement(tag);
@@ -350,6 +351,9 @@ export class UI {
     if (it.tool && it.tool.dmg) html += `<div class="sub">${it.tool.dmg.toFixed(1)} attack damage</div>`;
     if (it.armor) html += `<div class="sub">+${it.armor.pts} armor · ${it.armor.dur - (s.dmg || 0)} / ${it.armor.dur}</div>`;
     if (it.food) html += `<div class="sub">Restores ${it.food[0] / 2} hunger</div>`;
+    if (it.heal) html += `<div class="sub" style="color:#ff8a9a">Heals ${it.heal / 2} hearts</div>`;
+    for (const k in it.fx) html += `<div class="sub" style="color:${EFFECT_INFO[k][1]}">${EFFECT_INFO[k][0]} (${Math.floor(it.fx[k] / 60)}:${String(it.fx[k] % 60).padStart(2, '0')})</div>`;
+    if (it.places) html += '<div class="sub">Plant it on farmland</div>';
     if (s.ench && this.g.enchantNames) for (const line of this.g.enchantNames(s.ench)) html += `<div class="ench">${line}</div>`;
     if (it.tool && it.tool.modern) html += `<div class="sub" style="color:#ffd27a">Magazine: ${s.ammo ?? it.tool.mag} / ${it.tool.mag} · uses ${ITEMS[I[it.tool.ammo]].label}</div>`;
     if (s.loaded) html += `<div class="sub" style="color:#ffd27a">Loaded</div>`;
@@ -500,7 +504,7 @@ export class UI {
         if (!s) continue;
         const it = ITEMS[s.id];
         s.count--;
-        if (it.fill && it.name.endsWith('bucket')) { this.craftInv.slots[k] = { id: I.bucket, count: 1, dmg: 0 }; continue; }
+        if (it.fill && it.name.endsWith('bucket') && ITEMS[r.result].name !== it.name) { this.craftInv.slots[k] = { id: I.bucket, count: 1, dmg: 0 }; continue; }
         if (s.count <= 0) this.craftInv.slots[k] = null;
       }
       g.onCraft && g.onCraft(r.result, r.count);

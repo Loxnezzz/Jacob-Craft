@@ -28,7 +28,7 @@ export const POTIONS = {
 export const EFFECT_INFO = {
   swift: ['Swiftness', '#6ae2f6'], nightvision: ['Night Vision', '#a89aff'], strength: ['Strength', '#ff8a5a'],
   fireres: ['Fire Resistance', '#ffc040'], waterbreath: ['Water Breathing', '#46c8c8'], poison: ['Poison', '#7ac040'],
-  slow: ['Slowness', '#8a96a8'], hunger: ['Hunger', '#9a7a3a'], resist: ['Resistance', '#c8c8d8'], haste: ['Haste', '#f0d060'], leap: ['Leaping', '#9aff9a'],
+  slow: ['Slowness', '#8a96a8'], hunger: ['Hunger', '#9a7a3a'], resist: ['Resistance', '#c8c8d8'], haste: ['Haste', '#f0d060'], leap: ['Leaping', '#9aff9a'], regen: ['Regeneration', '#ff8ac0'],
 };
 // brewing: [from potion tag, ingredient item name, result item name]
 const BREWS = [

@@ -1,6 +1,7 @@
 // Item registry. Block items share ids with blocks (0..255); other items start at 256.
 // Only APPEND new items to keep save files valid.
 import { BLOCKS, B, SHAPE } from '../world/blocks.js';
+import { FOODS, LEAF_FRUIT } from './foods.js';
 
 export const ITEMS = [];
 export const I = {};
@@ -34,7 +35,7 @@ function reg(id, name, label, props = {}) {
 }
 
 // ---- block items ----
-const NOT_ITEMS = new Set(['air', 'water', 'lava', 'fire', 'wheat', 'carrots', 'snowy_pine_leaves']);
+const NOT_ITEMS = new Set(['air', 'water', 'lava', 'fire', 'wheat', 'carrots', 'potatoes', 'tomatoes', 'corn_crop', 'snowy_pine_leaves']);
 for (const b of BLOCKS) {
   if (NOT_ITEMS.has(b.name)) continue;
   const flat = [SHAPE.CROSS, SHAPE.TORCH, SHAPE.LADDER, SHAPE.DOOR, SHAPE.FLAT, SHAPE.LANTERN, SHAPE.WATER_PLANT, SHAPE.CROP, SHAPE.BED].includes(b.shape);
@@ -235,6 +236,8 @@ for (const [kind, label, c1, c2] of [
   ['shark', 'Reef Shark', '#6d7f90', '#e6eef2'], ['bonewalker', 'Bonewalker', '#e6dec8', '#17120f'], ['mummy', 'Tomb Walker', '#d9caa2', '#2ab0a4'], ['cursed_knight', 'Cursed Knight', '#4d5464', '#8a1f3a'], ['sporeling', 'Sporeling', '#c8353a', '#fff3e2'],
   ['shardling', 'Shardling', '#5b5f6e', '#69dcff'], ['pirate', 'Pirate', '#26202a', '#d8b040'], ['bandit', 'Bandit', '#4c5238', '#8a2c24'],
 ]) item('spawn_egg_' + kind, label + ' Spawn Egg', { art: 'spawn_egg', egg: kind, eggCol: [c1, c2], desc: 'Right click the ground to hatch it.' });
+// ---- appended for 1.1 (keep order!) ----
+for (const [name, label, food, extra] of FOODS) item(name, label, { art: name, ...(food ? { food } : {}), ...extra });
 
 export const NUM_ITEMS = nid;
 export function itemByName(n) { return byName[n]; }
@@ -281,12 +284,15 @@ export function blockDrops(id, meta, toolStack, rng = Math.random) {
     if (d.startsWith('leafdrop_')) {
       const w = d.slice(9);
       const out = [];
-      if (rng() < 0.05) out.push([I['sapling_' + w], 1]);
-      if (w === 'oak' && rng() < 0.012) out.push([I.apple, 1]);
+      if (I['sapling_' + w] && rng() < 0.05) out.push([I['sapling_' + w], 1]);
+      const fruit = LEAF_FRUIT[w];
+      if (fruit && rng() < 0.06) out.push([I[fruit[(rng() * fruit.length) | 0]], 1]);
       if (rng() < 0.02) out.push([I.stick, 1 + (rng() < 0.5 ? 1 : 0)]);
       return out;
     }
-    if (d === 'seeds_chance') return rng() < 0.125 ? [[I.seeds, 1]] : [];
+    if (d === 'seeds_chance') { const q = rng(); return q < 0.125 ? [[I.seeds, 1]] : q < 0.2 ? [[I[['potato', 'tomato', 'corn'][(rng() * 3) | 0]], 1]] : []; }
+    if (d.startsWith('crop_')) return [[I[d.slice(5)], (meta & 7) >= 7 ? 2 + Math.floor(rng() * 3) : 1]];
+    if (d === 'cake') return meta ? [] : [[B.cake, 1]];
     if (d === 'clay_ball') return [[I.clay_ball, 4]];
     if (d === 'snowball') return [[I.snowball, id === B.snow_block ? 4 : 1]];
     if (d === 'berries') return [[I.berries, 1 + Math.floor(rng() * 3)]];

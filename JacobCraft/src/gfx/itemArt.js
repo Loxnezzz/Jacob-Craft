@@ -1,5 +1,6 @@
 // 16x16 procedural item sprites. Returns RGBA Uint8ClampedArray(16*16*4).
 import { hex } from './texgen.js';
+import { FOOD_ART } from './foodArt.js';
 
 const S = 16;
 export const PAL = {
@@ -746,7 +747,7 @@ const ART = {
 
 export function drawItemSprite(it) {
   const s = new Spr();
-  const fn = ART[it.art] || ART.ball;
+  const fn = ART[it.art] || FOOD_ART[it.art] || ART.ball;
   const pal = P(it.pal);
   fn(s, pal, it);
   s.outline(it.art === 'string' || it.art === 'seeds' || it.art === 'fiber' ? 1 : 0.55);

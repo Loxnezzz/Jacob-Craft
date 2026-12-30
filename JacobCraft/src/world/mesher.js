@@ -7,7 +7,7 @@
 import { HEIGHT } from './constants.js';
 import {
   BLOCKS, B, SHAPE, LAYER, TINT, IS_OPAQUE, BLOCK_SHAPE, BLOCK_LAYER, IS_LIQUID, IS_WATERLOGGED,
-  BLOCK_FACE_TEX, BLOCK_FRONT_TEX, BLOCK_LIT_TEX, texLayer, rotateBox,
+  BLOCK_FACE_TEX, BLOCK_FRONT_TEX, BLOCK_LIT_TEX, texLayer, rotateBox, modelOf, CROP_TEX,
 } from './blocks.js';
 import { BIRCH_TINT, PINE_TINT } from './biomes.js';
 
@@ -67,8 +67,6 @@ function faceUV(f, x, y, z) {
 }
 
 const L_DESTROY = texLayer('destroy_0'); void L_DESTROY;
-const WHEAT_TEX = [texLayer('wheat_0'), texLayer('wheat_1'), texLayer('wheat_2'), texLayer('wheat_3')];
-const CARROT_TEX = [texLayer('carrots_0'), texLayer('carrots_1'), texLayer('carrots_2'), texLayer('carrots_3')];
 const DOOR_TOP = texLayer('door_top'), DOOR_BOTTOM = texLayer('door_bottom');
 const BED_HEAD = texLayer('bed_head_top'), BED_FOOT = texLayer('bed_foot_top'), BED_SIDE = texLayer('bed_side'), BED_END = texLayer('bed_end');
 const PLANKS_OAK = texLayer('oak_planks');
@@ -393,8 +391,7 @@ export function meshChunk(pb, pm, pl, ptint, fast = false) {
           case SHAPE.CROP: {
             const L = ownLight(x, y, z);
             let tex = BLOCK_FACE_TEX[id * 6];
-            if (id === B.wheat) tex = WHEAT_TEX[Math.min(3, cmeta >> 1)];
-            else if (id === B.carrots) tex = CARROT_TEX[Math.min(3, cmeta >> 1)];
+            if (CROP_TEX[id]) tex = CROP_TEX[id][Math.min(3, cmeta >> 1)];
             const T = [255, 255, 255];
             const yb = id === B.fire ? 0 : -1 / 16;
             for (const p of [0.25, 0.75]) {
@@ -410,9 +407,9 @@ export function meshChunk(pb, pm, pl, ptint, fast = false) {
           case SHAPE.MODEL: {
             const facing = bd.oriented ? cmeta & 3 : 0;
             const W = B_TINT[id] ? tintFor(B_TINT[id], x, z) : [255, 255, 255];
-            for (const m of bd.modelBoxes) {
+            for (const m of modelOf(bd, cmeta)) {
               const [lo, hi] = rotateBox(m.lo, m.hi, facing);
-              const texs = m.tex >= 0 ? m.tex : [0, 1, 2, 3, 4, 5].map(f => BLOCK_FACE_TEX[id * 6 + f]);
+              const texs = m.texs || m.tex >= 0 ? m.texs || m.tex : [0, 1, 2, 3, 4, 5].map(f => BLOCK_FACE_TEX[id * 6 + f]);
               box(vb, lo, hi, texs, W, 0, emis, mat, { noAO: true });
             }
             if (bd.crossTex !== undefined) crossQuads(vb, bd.crossTex, ownLight(x, y, z), [255, 255, 255], 0, emis, mat || 6, false, 0.9, 0.85);

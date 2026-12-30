@@ -1,12 +1,12 @@
 // Collision + selection boxes for block shapes. Boxes are [x0,y0,z0,x1,y1,z1] in block-local units.
-import { BLOCKS, SHAPE, B, rotateBox } from './blocks.js';
+import { BLOCKS, SHAPE, B, rotateBox, modelOf } from './blocks.js';
 
 const FULL = [[0, 0, 0, 1, 1, 1]];
 const NONE = [];
 
 function modelBoxes(b, meta) {
   const f = b.oriented ? meta & 3 : 0;
-  return b.modelBoxes.map(m => { const [lo, hi] = rotateBox(m.lo, m.hi, f); return [lo[0], lo[1], lo[2], hi[0], Math.min(1.5, hi[1]), hi[2]]; });
+  return modelOf(b, meta).map(m => { const [lo, hi] = rotateBox(m.lo, m.hi, f); return [lo[0], lo[1], lo[2], hi[0], Math.min(1.5, hi[1]), hi[2]]; });
 }
 
 function doorBox(meta) {

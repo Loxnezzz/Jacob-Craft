@@ -414,6 +414,22 @@ function cropPattern(img, stage, kind) {
     if (kind === 'carrots' && stage === 3) {
       img.setClip(x, 31, hex('#e2741f')); img.setClip(x + 1, 31, hex('#c95f14')); img.setClip(x, 30, hex('#f08a2a'));
     }
+    const lump = (cx, cy, w, hh, cols) => { for (let b = 0; b < hh; b++) for (let a = 0; a < w; a++) { if ((a === 0 || a === w - 1) && (b === 0 || b === hh - 1) && w > 2) continue; img.setClip(cx + a, cy + b, hex(cols[a + b < 2 ? 0 : a + b > w + hh - 4 ? 2 : 1])); } };
+    if (kind === 'potatoes') {
+      for (let k = 2; k < h; k += 3) { const w = 1 + (k % 2); for (let q = 1; q <= w; q++) { img.setClip(x - q, 31 - k, pal(green, 0.35 + q * 0.2)); img.setClip(x + q, 30 - k, pal(green, 0.6 + q * 0.15)); } }
+      if (stage >= 2) lump(x - 1, 31 - h, 3, 2, ['#ffffff', '#f0d8ff', '#e8c040']);
+      if (stage === 3) lump(x - 2, 28, 4, 4, ['#dcb878', '#b8904e', '#8a6430']);
+    }
+    if (kind === 'tomatoes') {
+      for (let k = 3; k < h; k += 4) { img.setClip(x - 1, 31 - k, pal(green, 0.7)); img.setClip(x + 1, 31 - k, pal(green, 0.4)); img.setClip(x - 2, 30 - k, pal(green, 0.9)); img.setClip(x + 2, 30 - k, pal(green, 0.6)); }
+      if (stage === 2) lump(x + (s % 2 ? 1 : -2), 31 - (h >> 1), 2, 2, ['#e8c040', '#c8a030', '#a08020']);
+      if (stage === 3) for (const k of [0.35, 0.62, 0.85]) if (r.chance(0.8)) lump(x + (r.chance(0.5) ? 0 : -3), 31 - Math.round(h * k), 4, 4, ['#ff8a6a', '#dc3a28', '#9c1c14']);
+    }
+    if (kind === 'corn_crop') {
+      for (let k = 4; k < h; k += 5) for (let q = 1; q <= 4; q++) { const sd = (k / 5 | 0) % 2 ? 1 : -1; img.setClip(x + q * sd, 31 - k - (q < 3 ? q : 5 - q), pal(green, 0.45 + q * 0.12)); }
+      if (stage >= 2) for (let q = 0; q < 4; q++) img.setClip(x + (q % 2 ? 1 : -1) * (q > 1 ? 1 : 0), 31 - h - q, pal(gold, 0.5 + q * 0.12));
+      if (stage === 3) { const cy = 31 - Math.round(h * 0.62), sd = s % 2 ? 1 : -3; for (let b = 0; b < 7; b++) for (let a = 0; a < 3; a++) img.setClip(x + sd + a, cy + b, b > 4 ? pal(green, 0.9 - a * 0.25) : hex((a + b) % 2 ? '#ffe05a' : '#d8a41c')); }
+    }
   }
 }
 
@@ -1122,6 +1138,29 @@ G.carrots_0 = (img) => cropPattern(img, 0, 'carrots');
 G.carrots_1 = (img) => cropPattern(img, 1, 'carrots');
 G.carrots_2 = (img) => cropPattern(img, 2, 'carrots');
 G.carrots_3 = (img) => cropPattern(img, 3, 'carrots');
+for (const k of ['potatoes', 'tomatoes', 'corn_crop']) for (let i = 0; i < 4; i++) G[k + '_' + i] = (img) => cropPattern(img, i, k);
+// the cake: sponge with a pink cream layer, white icing running over the edge, strawberries on top
+const spongeAt = (x, y, sd) => pal(['#c8934a', '#dca85c', '#ecc07a', '#f6d498'], 0.25 + ihash(x, y, sd) * 0.6);
+const cakeSide = (img, iced) => {
+  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) {
+    const v = y - 16; let c = spongeAt(x, y, img.seed), h = 0.5;                     // the block is half as tall, so only the lower half shows
+    if (v >= 7 && v < 10) { c = pal(['#e86a94', '#f58cb0', '#ffb0ca'], ihash(x, y, 5)); h = 0.7; }
+    const drip = iced ? 3 + Math.round(1.6 + Math.sin(x * 0.75) * 1.4 + Math.sin(x * 0.31 + 2) * 1.2) : 2;
+    if (v < drip) { c = pal(['#e6e2ee', '#f6f3fa', '#ffffff'], 0.35 + ihash(x, y, 9) * 0.4 + (v < 1 ? 0.3 : 0)); h = 0.95; }
+    else if (iced && v === drip) c = mulc(c, 0.78);
+    if (v > 14) c = mulc(c, 0.82);
+    img.set(x, y, c); img.H(x, y, h);
+  }
+};
+G.cake_side = (img) => cakeSide(img, true);
+G.cake_inner = (img) => cakeSide(img, false);
+G.cake_bottom = (img) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) img.set(x, y, mulc(spongeAt(x, y, img.seed), 0.8)); };
+G.cake_top = (img) => {
+  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const e = Math.min(x, y, 31 - x, 31 - y), c = pal(['#e6e2ee', '#f4f1f8', '#ffffff'], 0.4 + ihash(x, y, 9) * 0.5); img.set(x, y, e < 4 ? mulc(c, 0.94) : c); img.H(x, y, e < 4 ? 0.8 : 0.6); }
+  const berry = (cx, cy) => { for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) { if (x * x + y * y > 5) continue; img.set(cx + x, cy + y, hex(x + y < -1 ? '#ff8a90' : x + y > 1 ? '#a8142c' : '#e0304a')); img.H(cx + x, cy + y, 1); } img.set(cx, cy, hex('#5ab83a')); img.set(cx + 1, cy - 1, hex('#7ad050')); };
+  for (const [x, y] of [[8, 8], [16, 6], [24, 8], [26, 16], [24, 24], [16, 26], [8, 24], [6, 16], [16, 16]]) berry(x, y);
+  for (const [x, y, c] of [[12, 12, '#5ac8ff'], [20, 13, '#ffd84a'], [12, 20, '#ff7ab0'], [20, 20, '#7ad050'], [11, 16, '#ffd84a'], [21, 17, '#5ac8ff'], [16, 11, '#a868d0'], [16, 21, '#ff9a3a']]) { img.set(x, y, hex(c)); img.set(x + 1, y, hex(c)); }
+};
 G.farmland = (img) => {
   for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) {
     const furrow = (y % 8) < 2;

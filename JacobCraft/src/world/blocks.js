@@ -98,7 +98,7 @@ const LEAF_TINT = { oak: TINT.FOLIAGE, birch: TINT.BIRCH, pine: TINT.PINE, willo
 for (const w of WOODS) {
   def(w + '_log', WOOD_LABEL[w] + ' Log', log(w + '_log', w + '_log_top'));
   def(w + '_planks', WOOD_LABEL[w] + ' Planks', planks(w + '_planks'));
-  def(w + '_leaves', WOOD_LABEL[w] + ' Leaves', Object.assign(leaves(w + '_leaves', LEAF_TINT[w]), { drop: w === 'oak' || w === 'birch' || w === 'pine' ? 'leafdrop_' + w : null }));
+  def(w + '_leaves', WOOD_LABEL[w] + ' Leaves', Object.assign(leaves(w + '_leaves', LEAF_TINT[w]), { drop: 'leafdrop_' + w }));
 }
 
 def('glass', 'Glass', { tex: 'glass', layer: LAYER.CUTOUT, opaque: false, lightFilter: 0, hardness: 0.3, sound: 'glass', drop: null, material: 4, reflect: 0.3 });
@@ -304,6 +304,13 @@ def('mushroom_stem', 'Giant Mushroom Stem', { tex: { side: 'mushroom_stem', top:
 def('cherry_stairs', 'Cherry Stairs', woodStairs('cherry_planks'));
 def('cherry_slab', 'Cherry Slab', woodSlab('cherry_planks', 'cherry_planks'));
 
+// ---- appended for 1.1: food you can plant or put down (keep order!) ----
+const crop = (tex, drop) => ({ tex, shape: SHAPE.CROP, layer: LAYER.CUTOUT, solid: false, opaque: false, lightFilter: 0, hardness: 0, sound: 'grass', wave: 2, drop, crop: true });
+def('potatoes', 'Potato Crop', crop('potatoes_0', 'crop_potato'));
+def('tomatoes', 'Tomato Crop', crop('tomatoes_0', 'crop_tomato'));
+def('corn_crop', 'Corn Crop', crop('corn_crop_0', 'crop_corn'));
+def('cake', 'Cake', { tex: { top: 'cake_top', side: 'cake_side', bottom: 'cake_bottom', inner: 'cake_inner' }, shape: SHAPE.MODEL, model: [[1, 0, 1, 15, 8, 15]], opaque: false, lightFilter: 0, hardness: 0.5, sound: 'cloth', drop: 'cake', slices: 7 });
+
 export const BLOCKS = list;
 export const B = {};
 for (const b of list) B[b.name] = b.id;
@@ -314,6 +321,7 @@ export function blockByName(n) { return byName[n]; }
 const extraTextures = [
   'destroy_0', 'destroy_1', 'destroy_2', 'destroy_3', 'destroy_4', 'destroy_5', 'destroy_6', 'destroy_7', 'destroy_8', 'destroy_9',
   'wheat_1', 'wheat_2', 'wheat_3', 'carrots_1', 'carrots_2', 'carrots_3', 'water_flow',
+  'potatoes_1', 'potatoes_2', 'potatoes_3', 'tomatoes_1', 'tomatoes_2', 'tomatoes_3', 'corn_crop_1', 'corn_crop_2', 'corn_crop_3',
 ];
 export const TEXTURE_NAMES = [];
 const texIndex = Object.create(null);
@@ -350,7 +358,17 @@ for (const b of list) {
     tex: b.boxTex && b.boxTex[i] ? texLayer(t[b.boxTex[i]]) : -1,
   }));
   if (b.cross) b.crossTex = texLayer(b.cross);
+  // a cake loses a strip from its left side per slice eaten, and shows its layers where it was cut
+  if (b.slices) b.sliceBoxes = Array.from({ length: b.slices }, (_, n) => {
+    const m = b.modelBoxes[0], texs = faces.map(texLayer); if (n) texs[1] = texLayer(t.inner);
+    return [{ lo: [m.lo[0] + n * 2 / 16, m.lo[1], m.lo[2]], hi: m.hi, tex: -1, texs }];
+  });
 }
+// the boxes of a small-model block as it stands (a cake shrinks as it is eaten)
+export const modelOf = (b, meta) => b.sliceBoxes ? b.sliceBoxes[Math.min(meta & 7, b.slices - 1)] : b.modelBoxes;
+// the four growth pictures of every crop, by block id
+export const CROP_TEX = [];
+for (const b of list) if (b.crop) CROP_TEX[b.id] = [0, 1, 2, 3].map(k => texLayer(b.tex.all.slice(0, -1) + k));
 
 // rotate a block-local box around the vertical axis by a facing (0..3)
 export function rotateBox(lo, hi, facing) {

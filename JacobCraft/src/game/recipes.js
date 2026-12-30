@@ -1,5 +1,6 @@
 // Crafting (shaped / shapeless) and smelting recipes.
 import { I, ITEMS, itemByName } from './items.js';
+import { FOOD_RECIPES, FOOD_SMELT } from './foods.js';
 
 const TAGS = {
   '#planks': (n) => n.endsWith('_planks'),
@@ -125,6 +126,8 @@ shaped(['..F', '.S.', 'S..'], { F: 'frostite_shard', S: 'stick' }, 'magic_wand',
 shapeless(['berries', 'apple', 'sunstone_shard'], 'dragon_treat', 2, 'magic');
 shapeless(['sunstone_shard'], 'glowdust', 2, 'magic');
 shaped(['G', 'S'], { G: 'glowdust', S: 'stick' }, 'torch', 8, 'basic');
+
+for (const [out, n, first, ...rest] of FOOD_RECIPES) if (Array.isArray(first)) shaped(first, rest[0], out, n, 'food'); else shapeless([first, ...rest], out, n, 'food');
 
 // ---- phase 6: weapons, gunpowder, alchemy, enchanting ----
 shaped(['SIS', 'T.T', '.S.'], { S: 'stick', I: 'iron_ingot', T: 'string' }, 'crossbow', 1, 'combat');
@@ -268,6 +271,7 @@ const SMELT = {
   raw_beef: 'steak', raw_pork: 'cooked_pork', raw_mutton: 'cooked_mutton', raw_chicken: 'cooked_chicken', raw_fish: 'cooked_fish', raw_crab: 'cooked_crab', raw_venison: 'cooked_venison',
   stone_bricks: 'cracked_stone_bricks', darkstone: 'smooth_stone', ice: 'frost_ice', cactus: 'fern', basalt: 'polished_basalt',
   sunstone_ore: 'sunstone_shard', frostite_ore: 'frostite_shard', diamond_ore: 'diamond', emerald_ore: 'emerald', coal_ore: 'coal',
+  ...FOOD_SMELT,
 };
 for (const w of ['oak', 'birch', 'pine', 'willow', 'teak', 'elder', 'palm', 'cherry', 'maple', 'star']) SMELT[w + '_log'] = 'charcoal';
 

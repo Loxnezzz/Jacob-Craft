@@ -99,7 +99,7 @@ export class Interaction {
     if (this.bowDraw > 0 && (!heldIt || !heldIt.tool || heldIt.tool.type !== this.drawKind)) this.bowDraw = 0;
     if (input.btn(2)) {
       // continuous actions
-      if (heldIt && (heldIt.food || heldIt.drink) && (p.food < 20 || p.creative || heldIt.drink || heldIt.id === I.golden_apple)) {
+      if (heldIt && (heldIt.food || heldIt.drink) && (p.food < 20 || p.creative || heldIt.drink || heldIt.always)) {
         if (!this.eating || this.eating.slot !== p.selected) this.eating = { slot: p.selected, t: 0, id: held.id };
         this.eating.t += dt;
         if (Math.random() < dt * 6) g.audio && g.audio.play(heldIt.drink ? 'drink' : 'eat');
@@ -152,6 +152,10 @@ export class Interaction {
     const g = this.game, p = g.player;
     const it = ITEMS[held.id];
     if (it.food) p.eat(held.id);
+    if (it.heal) p.heal(it.heal);
+    for (const k of it.cure || []) delete p.effects[k];
+    for (const k in it.fx) p.effects[k] = Math.max(p.effects[k] || 0, it.fx[k]);
+    if (it.fx) g.particles.sparkle(p.x, p.y + 1, p.z, it.rare ? [1, 0.85, 0.35] : [0.6, 1, 0.7], 10);
     if (it.drink) {
       if (it.potion && g.drinkPotion) g.drinkPotion(it.potion);
       if (it.name === 'milk_bucket') p.effects = {};
@@ -384,7 +388,14 @@ export class Interaction {
       g.audio && g.audio.blockSound(B.grass, 'break', t.x, t.y, t.z);
       return true;
     }
-    if (t.id === B.cake) return true;
+    if (t.id === B.cake) {
+      if (p.food >= 20 && !p.creative) return false;
+      p.food = Math.min(20, p.food + 3); p.saturation = Math.min(p.food, p.saturation + 2);
+      const n = (t.meta & 7) + 1;
+      w.setBlock(t.x, t.y, t.z, n >= bd.slices ? 0 : B.cake, n >= bd.slices ? 0 : n);
+      g.particles.blockBreak(t.x, t.y, t.z, B.cake); g.audio && g.audio.play('eat'); p.swing = 1; this.useCooldown = 0.45;
+      return true;
+    }
     void p;
     return false;
   }
