@@ -30,16 +30,16 @@ const FX = ['blockBreak', 'poof', 'hearts', 'crit', 'sparkle'];
 
 // ---------------------------------------------------------------- squeezing world pieces for the trip
 const squeeze = async (u8, back) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(back ? new DecompressionStream('deflate-raw') : new CompressionStream('deflate-raw'))).arrayBuffer());
-async function packChunk(blocks, meta) {
+async function packChunk(blocks, meta, v = 2) {
   const a = rleEncode(blocks), b = rleEncode(meta), u = new Uint8Array(4 + a.length + b.length);
-  u[0] = a.length & 255; u[1] = (a.length >> 8) & 255; u[2] = (a.length >> 16) & 255; u[3] = 1;
+  u[0] = a.length & 255; u[1] = (a.length >> 8) & 255; u[2] = (a.length >> 16) & 255; u[3] = v;
   u.set(a, 4); u.set(b, 4 + a.length);
   return typeof CompressionStream === 'function' ? 'z' + b64(await squeeze(u)) : 'r' + b64(u);
 }
 async function openChunk(s) {
   let u = unb64(s.slice(1)); if (s[0] === 'z') u = await squeeze(u, true);
   const n = u[0] | u[1] << 8 | u[2] << 16;
-  return { blocks: rleDecode(u.subarray(4, 4 + n), CHUNK_VOL), meta: rleDecode(u.subarray(4 + n), CHUNK_VOL) };
+  return { blocks: rleDecode(u.subarray(4, 4 + n), CHUNK_VOL), meta: rleDecode(u.subarray(4 + n), CHUNK_VOL), v: u[3] };
 }
 
 // ================================================================ what host and client share
@@ -267,7 +267,7 @@ export class HostSession extends Session {
     const mod = new Set(w.saver.keys); for (const c of w.chunks.values()) if (c.modified) mod.add(c.key);
     this.flushBlocks();
     peer.in = true; this.peers.set(pid, peer);
-    peer.send(['welcome', { pid, name: rp.name, seed: w.seed, seedText: g.meta.seedText, world: g.meta.name, gamemode: g.meta.gamemode, player, spawn: (known && known.spawn) || g.spawn, time: this.timeMsg(), mod: [...mod].join(';'), pvp: this.pvp, cheats: this.cheats,
+    peer.send(['welcome', { pid, name: rp.name, seed: w.seed, ver: w.ver, seedText: g.meta.seedText, world: g.meta.name, gamemode: g.meta.gamemode, player, spawn: (known && known.spawn) || g.spawn, time: this.timeMsg(), mod: [...mod].join(';'), pvp: this.pvp, cheats: this.cheats,
       players: [['h', this.myInfo()], ...[...this.players.values()].filter(p => p !== rp).map(p => [p.pid, this.infoOf(p)])] }]);
     this.cast(['I', pid, this.infoOf(rp)], peer);
     this.announce(`${rp.name} joined the game`);
@@ -344,7 +344,7 @@ export class HostSession extends Session {
     const w = this.g.world, c = w.chunks.get(key);
     let d = c ? { blocks: c.blocks.slice(), meta: c.meta.slice() } : null;
     if (!d) try { d = await w.saver.loadChunk(key); } catch (e) { d = null; }
-    peer.send(['chunk', key, d ? await packChunk(d.blocks, d.meta) : '']);
+    peer.send(['chunk', key, d ? await packChunk(d.blocks, d.meta, d.v || 2) : '']);
   }
   op(peer, o) {
     const w = this.g.world; if (!Array.isArray(o) || !okPos(o.slice(1, 4))) return;

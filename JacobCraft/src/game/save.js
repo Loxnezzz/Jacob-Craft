@@ -64,11 +64,11 @@ export class SaveDB {
     await this.open();
     const d = await req(this.store('chunks').get(worldId + '|' + key));
     if (!d) return null;
-    return { blocks: rleDecode(d.b, CHUNK_VOL), meta: rleDecode(d.m, CHUNK_VOL) };
+    return { blocks: rleDecode(d.b, CHUNK_VOL), meta: rleDecode(d.m, CHUNK_VOL), v: d.v || 1 }; // v 1: saved before villages were redone
   }
   async putChunk(worldId, key, blocks, meta) {
     await this.open();
-    return req(this.store('chunks', 'readwrite').put({ b: rleEncode(blocks), m: rleEncode(meta) }, worldId + '|' + key));
+    return req(this.store('chunks', 'readwrite').put({ b: rleEncode(blocks), m: rleEncode(meta), v: 2 }, worldId + '|' + key));
   }
 }
 

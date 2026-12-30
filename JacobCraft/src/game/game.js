@@ -59,7 +59,7 @@ export class Game {
     this.stopWorld();
     this.meta = meta;
     const saver = guest ? guest.saver : new WorldSaver(this.db, meta.id, await this.db.chunkKeys(meta.id));
-    const w = this.world = new World(meta.seed, { renderDistance: this.settings.renderDistance, saver });
+    const w = this.world = new World(meta.seed, { renderDistance: this.settings.renderDistance, saver, ver: meta.ver });
     w.events.onMesh = (c, d) => this.renderer.uploadChunk(c, d);
     w.events.onUnload = (c) => { this.renderer.deleteChunk(c); this.mobs && this.mobs.onChunkUnload(c); };
     w.events.onDrop = (x, y, z, id, meta2) => { for (const [did, n] of blockDrops(id, meta2, null)) this.entities.dropItem(x + 0.5, y + 0.3, z + 0.5, did, n); };
@@ -343,7 +343,7 @@ export class Game {
       }
       p.xp = 0;
     }
-    const msgs = { player: 'was slain', fall: 'hit the ground too hard', lava: 'tried to swim in lava', drown: 'drowned', fire: 'burned to death', starve: 'starved to death', cactus: 'was pricked to death', void: 'fell out of the world', mob: 'was slain', generic: 'died', lightning: 'was struck by lightning', explosion: 'blew up' };
+    const msgs = { player: 'was slain', fall: 'hit the ground too hard', lava: 'tried to swim in lava', drown: 'drowned', fire: 'burned to death', starve: 'starved to death', cactus: 'was pricked to death', void: 'fell out of the world', mob: 'was slain', generic: 'died', lightning: 'was struck by lightning', explosion: 'blew up', plane: 'crashed a plane' };
     const who = source && source.name ? ` by ${source.name}` : '';
     this.deathMsg = (this.settings.playerName || 'Jacob') + ' ' + (msgs[cause] || msgs.generic) + who;
     this.ui.chat(this.deathMsg, '#f66');

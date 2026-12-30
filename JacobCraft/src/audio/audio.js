@@ -37,6 +37,8 @@ const BAKED = {
 };
 // creature voices that replace the old single beeps
 const VOX = { moo: 0.42, oink: 0.36, baa: 0.34, cluck: 0.26, neigh: 0.4, bark: 0.42, howl: 0.4, meow: 0.28, croak: 0.34, growl: 0.55, shriek: 0.38, trumpet: 0.85, creak: 0.42, hurt: 0.34, death: 0.4, groan: 0.42, groan_hurt: 0.45, groan_death: 0.5, hmm: 0.32, cackle: 0.34, windup: 0.32 };
+// made by creatures: these follow the Mobs slider, like every voice in mob()
+const BY_MOBS = /^(roar|kaiju_\w+|windup)$/;
 const VOX_RANGE = { howl: 70, trumpet: 90, neigh: 40, growl: 34, moo: 34 };
 const MAX_VOICES = 64;
 
@@ -44,7 +46,7 @@ export class Audio {
   constructor() {
     this.ctx = null;
     this.enabled = true;
-    this.master = 0.8; this.musicVol = 0.45; this.sfxVol = 1; this.ambVol = 0.8;
+    this.master = 0.8; this.musicVol = 0.45; this.sfxVol = 1; this.ambVol = 0.8; this.stepVol = 0.35; this.mobVol = 1;
     this.listener = [0, 0, 0];
     this.loops = {};
     this.musicTimer = 40 + Math.random() * 60;
@@ -90,7 +92,7 @@ export class Audio {
     s.playbackRate.value = (o.rate || 1) * (o.pitch || 1) * (1 + (Math.random() * 2 - 1) * (o.wob ?? 0.04));
     const g = c.createGain(); g.gain.value = o.gain ?? 0.5;
     s.connect(g); g.connect(dest);
-    if (o.verb) { const w = c.createGain(); w.gain.value = o.verb * this.room * Math.sqrt(dest.att ?? 1) * 2; g.connect(w); w.connect(this.verb); }
+    if (o.verb) { const w = c.createGain(); w.gain.value = o.verb * this.room * Math.sqrt(dest.att ?? 1) * 2 * this.wet(dest); g.connect(w); w.connect(this.verb); }
     this.live++; s.onended = () => { this.live--; };
     s.start(now + (o.delay || 0) + (dest.lag || 0));
   }
@@ -111,13 +113,17 @@ export class Audio {
     ceil.curve = cv;
     this.out.connect(comp); comp.connect(pre); pre.connect(ceil); ceil.connect(c.destination);
     this.sfx = c.createGain(); this.sfx.gain.value = this.sfxVol; this.sfx.connect(this.out);
+    // footsteps and creatures have their own sliders and still follow Sound Effects
+    this.steps = c.createGain(); this.steps.gain.value = this.stepVol; this.steps.connect(this.sfx);
+    this.mobs = c.createGain(); this.mobs.gain.value = this.mobVol; this.mobs.connect(this.sfx);
     this.amb = c.createGain(); this.amb.gain.value = this.ambVol; this.amb.connect(this.out);
     this.mus = c.createGain(); this.mus.gain.value = this.musicVol; this.mus.connect(this.out);
+    this.musWet = c.createGain(); this.musWet.gain.value = this.musicVol / 0.45;
     // reverb for music / caves
     this.verb = c.createConvolver();
     this.verb.buffer = this.makeImpulse(2.6, 2.2);
     const vg = c.createGain(); vg.gain.value = 0.5;
-    this.verb.connect(vg); vg.connect(this.out);
+    this.verb.connect(vg); vg.connect(this.out); this.musWet.connect(this.verb);
     this.white = this.makeNoise('white');
     this.pink = this.makeNoise('pink');
     this.brown = this.makeNoise('brown');
@@ -136,10 +142,21 @@ export class Audio {
     if (!ctx) this.warmUp();
   }
 
-  setVolumes(master, music, sfx, amb) {
-    this.master = master; this.musicVol = music; if (sfx !== undefined) this.sfxVol = sfx; if (amb !== undefined) this.ambVol = amb;
+  // echo skips the volume buses on its way out, so it is turned down here (1 = the volume a bus starts with)
+  wet(dest) { const b = dest.bus || dest, S = this.sfxVol; return b === this.mus ? this.musicVol / 0.45 : b === this.amb ? this.ambVol / 0.8 : b === this.mobs ? S * this.mobVol : b === this.steps ? S * this.stepVol : S; }
+
+  setVolumes(master, music, sfx, amb, steps, mobs) {
+    this.master = master; this.musicVol = music; if (sfx !== undefined) this.sfxVol = sfx; if (amb !== undefined) this.ambVol = amb; if (steps !== undefined) this.stepVol = steps; if (mobs !== undefined) this.mobVol = mobs;
     if (!this.ctx) return;
-    this.out.gain.value = master; this.mus.gain.value = music; this.sfx.gain.value = this.sfxVol; this.amb.gain.value = this.ambVol;
+    this.out.gain.value = master; this.mus.gain.value = music; this.sfx.gain.value = this.sfxVol; this.amb.gain.value = this.ambVol; this.steps.gain.value = this.stepVol; this.mobs.gain.value = this.mobVol; this.musWet.gain.value = music / 0.45;
+  }
+
+  // a short example, so a slider can be set by ear
+  example(kind) {
+    if (!this.ctx) return;
+    if (kind === 'steps') for (let i = 0; i < 3; i++) this.sample('m:grass:0', null, { v: 4, gain: MAT.grass.gain * 0.3, wob: 0.1, delay: i * 0.32, dest: this.steps });
+    else if (kind === 'mobs') this.sample('v:moo', null, { v: 3, gain: VOX.moo, verb: 0.12, dest: this.mobs });
+    else if (kind === 'sfx') this.sample('m:stone:1', null, { v: 4, gain: 0.3 });
   }
 
   makeNoise(kind) {
@@ -197,7 +214,7 @@ export class Audio {
     if (!pos) return dest;
     const dx = pos.x - this.listener[0], dy = pos.y - this.listener[1], dz = pos.z - this.listener[2];
     const dist = Math.hypot(dx, dy, dz);
-    const g = c.createGain(), k = dist / range;
+    const g = c.createGain(), k = dist / range; g.bus = dest;
     g.att = g.gain.value = Math.max(0, 1 - k) ** 1.5;
     if (g.gain.value <= 0.001) return null;
     g.lag = range >= 60 && dist > 18 ? Math.min(0.35, dist / 340) : 0; // big sounds arrive after the flash
@@ -252,7 +269,7 @@ export class Audio {
     o.start(t); o.stop(t + opts.dur + 0.05);
   }
 
-  echo(node, dest) { if (dest.att === undefined) { node.connect(this.verb); return; } const w = this.ctx.createGain(); w.gain.value = Math.sqrt(dest.att); node.connect(w); w.connect(this.verb); }
+  echo(node, dest) { const w = this.ctx.createGain(); w.gain.value = Math.sqrt(dest.att ?? 1) * this.wet(dest); node.connect(w); w.connect(this.verb); }
 
   matOf(id) { const s = BLOCKS[id] ? BLOCKS[id].sound : 'stone'; return MAT[s] ? s : 'stone'; }
 
@@ -262,7 +279,7 @@ export class Audio {
     const pos = { x: x + 0.5, y: y + 0.5, z: z + 0.5 };
     const size = kind === 'break' ? 2 : kind === 'place' ? 1 : 0;
     const vol = kind === 'break' ? 0.95 : kind === 'place' ? 0.75 : kind === 'hit' ? 0.4 : 0.3;
-    this.sample(`m:${m}:${size}`, pos, { v: 4, gain: MAT[m].gain * vol * 0.62, wob: 0.09, range: 26, min: 0.02 });
+    this.sample(`m:${m}:${size}`, pos, { v: 4, gain: MAT[m].gain * vol * 0.62, wob: 0.09, range: 26, min: 0.02, dest: kind === 'step' ? this.steps : this.sfx });
   }
 
   step(player, jump) {
@@ -272,9 +289,9 @@ export class Audio {
     const above = w.getBlock(Math.floor(player.x), Math.floor(player.y), Math.floor(player.z));
     if (above && BLOCKS[above].shape === 11) id = above; // snow layer
     if (!id) return;
-    if (player.liquid.inWater) { this.noise({ f: 900, q: 0.8, dur: 0.25, gain: 0.25, buf: this.pink }); return; }
+    if (player.liquid.inWater) { this.noise({ f: 900, q: 0.8, dur: 0.25, gain: 0.25, buf: this.pink, dest: this.steps }); return; }
     const m = this.matOf(id), vol = (player.sneaking ? 0.3 : player.sprinting ? 1.25 : 1) * (jump ? 1.4 : 1);
-    this.sample(`m:${m}:0`, null, { v: 4, gain: MAT[m].gain * 0.3 * vol, wob: 0.1 });
+    this.sample(`m:${m}:0`, null, { v: 4, gain: MAT[m].gain * 0.3 * vol, wob: 0.1, dest: this.steps });
   }
 
   cap(name, pos) { if (this.onCaption) this.onCaption(name, pos); }
@@ -283,7 +300,7 @@ export class Audio {
     if (!this.ctx || !this.enabled) return;
     this.cap(name, pos);
     const bk = BAKED[name];
-    if (bk) { this.sample(name, pos, pitch === 1 ? bk : { ...bk, pitch }); return; }
+    if (bk) { this.sample(name, pos, { ...bk, pitch, dest: BY_MOBS.test(name) ? this.mobs : this.sfx }); return; }
     const r = () => (0.9 + Math.random() * 0.2) * pitch;
     switch (name) {
       case 'click': this.tone({ f: 1400, dur: 0.03, gain: 0.08, wave: 'square', lp: 3000 }); break;
@@ -357,19 +374,19 @@ export class Audio {
   mob(kind, pos, pitch = 1) {
     if (!this.ctx) return;
     this.cap('mob_' + kind, pos);
-    if (VOX[kind]) { this.sample('v:' + kind, pos, { v: 3, gain: VOX[kind], range: VOX_RANGE[kind] || 28, verb: kind === 'howl' || kind === 'trumpet' ? 0.6 : 0.12, wob: 0.08, pitch }); return; }
-    const r = (0.92 + Math.random() * 0.16) * pitch;
+    if (VOX[kind]) { this.sample('v:' + kind, pos, { v: 3, gain: VOX[kind], range: VOX_RANGE[kind] || 28, verb: kind === 'howl' || kind === 'trumpet' ? 0.6 : 0.12, wob: 0.08, pitch, dest: this.mobs }); return; }
+    const D = this.mobs, r = (0.92 + Math.random() * 0.16) * pitch;
     switch (kind) {
-      case 'squeak': this.tone({ f: 1800 * r, fEnd: 2400 * r, dur: 0.08, gain: 0.1, wave: 'sine' }, pos); break;
-      case 'hiss': this.noise({ f: 5000, q: 0.6, type: 'highpass', dur: 0.6, gain: 0.3 }, pos); break;
-      case 'clatter': for (let i = 0; i < 4; i++) this.noise({ f: 2500, q: 4, dur: 0.04, gain: 0.25, delay: i * 0.05 }, pos); break;
-      case 'chirp': for (let i = 0; i < 3; i++) this.tone({ f: (2600 + Math.random() * 1600) * r, fEnd: 3800 * r, dur: 0.07, gain: 0.05, delay: i * 0.09 }, pos); break;
-      case 'whisper': for (let i = 0; i < 3; i++) this.noise({ f: 2600 + Math.random() * 2000, q: 6, dur: 0.5 + Math.random() * 0.4, gain: 0.06, attack: 0.2, delay: i * 0.35, verb: true }, pos); this.tone({ f: 96 * r, dur: 1.6, gain: 0.05, wave: 'sine', attack: 0.6, verb: true }, pos); break;
-      case 'skitter': for (let i = 0; i < 10; i++) this.noise({ f: 3200 + Math.random() * 1600, q: 5, dur: 0.02, gain: 0.12, delay: i * 0.035 + Math.random() * 0.02 }, pos); break;
-      case 'chitter': for (let i = 0; i < 6; i++) this.tone({ f: 2400 * r, fEnd: 1800, dur: 0.03, gain: 0.07, wave: 'square', lp: 4000, delay: i * 0.05 }, pos); break;
-      case 'rustle': this.noise({ f: 2800, q: 0.8, dur: 0.6, gain: 0.14, attack: 0.15, buf: this.pink }, pos); this.tone({ f: 140 * r, fEnd: 100, dur: 0.6, gain: 0.08, wave: 'sawtooth', lp: 500 }, pos); break;
-      case 'wail': this.tone({ f: 520 * r, fEnd: 780 * r, dur: 1.4, gain: 0.08, wave: 'sine', attack: 0.4, verb: true }, pos); this.tone({ f: 523 * r * 1.5, fEnd: 600 * r, dur: 1.2, gain: 0.04, wave: 'triangle', attack: 0.5, verb: true }, pos); break;
-      case 'rumble': this.noise({ f: 160, q: 0.8, type: 'lowpass', dur: 1.4, gain: 0.35, attack: 0.3, buf: this.brown }, pos); this.tone({ f: 48 * r, dur: 1.2, gain: 0.25, wave: 'triangle', attack: 0.3 }, pos); break;
+      case 'squeak': this.tone({ f: 1800 * r, fEnd: 2400 * r, dur: 0.08, gain: 0.1, wave: 'sine', dest: D }, pos); break;
+      case 'hiss': this.noise({ f: 5000, q: 0.6, type: 'highpass', dur: 0.6, gain: 0.3, dest: D }, pos); break;
+      case 'clatter': for (let i = 0; i < 4; i++) this.noise({ f: 2500, q: 4, dur: 0.04, gain: 0.25, delay: i * 0.05, dest: D }, pos); break;
+      case 'chirp': for (let i = 0; i < 3; i++) this.tone({ f: (2600 + Math.random() * 1600) * r, fEnd: 3800 * r, dur: 0.07, gain: 0.05, delay: i * 0.09, dest: D }, pos); break;
+      case 'whisper': for (let i = 0; i < 3; i++) this.noise({ f: 2600 + Math.random() * 2000, q: 6, dur: 0.5 + Math.random() * 0.4, gain: 0.06, attack: 0.2, delay: i * 0.35, verb: true, dest: D }, pos); this.tone({ f: 96 * r, dur: 1.6, gain: 0.05, wave: 'sine', attack: 0.6, verb: true, dest: D }, pos); break;
+      case 'skitter': for (let i = 0; i < 10; i++) this.noise({ f: 3200 + Math.random() * 1600, q: 5, dur: 0.02, gain: 0.12, delay: i * 0.035 + Math.random() * 0.02, dest: D }, pos); break;
+      case 'chitter': for (let i = 0; i < 6; i++) this.tone({ f: 2400 * r, fEnd: 1800, dur: 0.03, gain: 0.07, wave: 'square', lp: 4000, delay: i * 0.05, dest: D }, pos); break;
+      case 'rustle': this.noise({ f: 2800, q: 0.8, dur: 0.6, gain: 0.14, attack: 0.15, buf: this.pink, dest: D }, pos); this.tone({ f: 140 * r, fEnd: 100, dur: 0.6, gain: 0.08, wave: 'sawtooth', lp: 500, dest: D }, pos); break;
+      case 'wail': this.tone({ f: 520 * r, fEnd: 780 * r, dur: 1.4, gain: 0.08, wave: 'sine', attack: 0.4, verb: true, dest: D }, pos); this.tone({ f: 523 * r * 1.5, fEnd: 600 * r, dur: 1.2, gain: 0.04, wave: 'triangle', attack: 0.5, verb: true, dest: D }, pos); break;
+      case 'rumble': this.noise({ f: 160, q: 0.8, type: 'lowpass', dur: 1.4, gain: 0.35, attack: 0.3, buf: this.brown, dest: D }, pos); this.tone({ f: 48 * r, dur: 1.2, gain: 0.25, wave: 'triangle', attack: 0.3, dest: D }, pos); break;
       default: break;
     }
   }
@@ -475,7 +492,7 @@ export class Audio {
         const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.detune.value = det;
         const gg = c.createGain(); gg.gain.setValueAtTime(0.0001, t); gg.gain.exponentialRampToValueAtTime(0.025, t + d * 0.4); gg.gain.exponentialRampToValueAtTime(0.0001, t + d);
         const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
-        o.connect(gg); gg.connect(lp); lp.connect(this.mus); lp.connect(this.verb);
+        o.connect(gg); gg.connect(lp); lp.connect(this.mus); lp.connect(this.musWet);
         o.start(t); o.stop(t + d + 0.1);
       }
     };
@@ -485,7 +502,7 @@ export class Audio {
       const gg = c.createGain(); gg.gain.setValueAtTime(0.0001, t); gg.gain.exponentialRampToValueAtTime(0.09 * v, t + 0.01); gg.gain.exponentialRampToValueAtTime(0.0001, t + 3.2);
       const g2 = c.createGain(); g2.gain.value = 0.25;
       o.connect(gg); o2.connect(g2); g2.connect(gg);
-      gg.connect(this.mus); gg.connect(this.verb);
+      gg.connect(this.mus); gg.connect(this.musWet);
       o.start(t); o2.start(t); o.stop(t + 3.3); o2.stop(t + 3.3);
     };
     const beat = 0.75 + Math.random() * 0.35;

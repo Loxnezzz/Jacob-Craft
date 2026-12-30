@@ -43,7 +43,7 @@ export function installExtensions(game) {
     game.pendingLoot = new Map(meta.pendingLoot || []);
     game.bossMarkers = new Map((meta.bosses || []).map(b => [b.id, b]));
     game.dragonMarkers = new Map((meta.dragons || []).map(b => [b.id, b]));
-    game.mainGen = new WorldGen(meta.seed >>> 0);
+    game.mainGen = new WorldGen(meta.seed >>> 0, meta.ver || 1);
   };
 
   game.fillLoot = (t, x, y, z) => {

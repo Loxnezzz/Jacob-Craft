@@ -244,6 +244,7 @@ export function structureExclusion(gen, x, z) {
     if (s.type === 'village') {
       const plan = villagePlan(gen, s);
       for (const p of plan.pieces) if (x >= p.bb[0] - 2 && x <= p.bb[2] + 2 && z >= p.bb[1] - 2 && z <= p.bb[3] + 2) return true;
+      if (!gen.oldVillages) for (const q of plan.roads) if (x >= q[0] - 1 && x <= q[2] + 1 && z >= q[1] - 1 && z <= q[3] + 1) return true;
     } else if (s.type === 'mammoth_valley' || s.type === 'warden_grove') {
       const r = s.type === 'mammoth_valley' ? 26 : 13;
       if (Math.hypot(x - s.x, z - s.z) < r) return true;
@@ -259,6 +260,43 @@ export function structureExclusion(gen, x, z) {
 const NAME_A = ['Ar', 'Bel', 'Cor', 'Da', 'El', 'Fen', 'Gar', 'Hal', 'Isa', 'Jor', 'Kel', 'Lin', 'Mar', 'Nel', 'Or', 'Pem', 'Quin', 'Ros', 'Sel', 'Tam', 'Ul', 'Ves', 'Wil', 'Yor', 'Zan', 'Bro', 'Cal', 'Edd', 'Fia', 'Gwen'];
 const NAME_B = ['wen', 'ric', 'a', 'den', 'iel', 'ora', 'tho', 'ka', 'mund', 'ette', 'is', 'van', 'ley', 'ro', 'na', 'bert', 'lo', 'mira', 'ton', 'sy', 'dric', 'ina'];
 export function villagerName(r) { return r.pick(NAME_A) + r.pick(NAME_B); }
+
+// Roofs and streets. A house picks one roof from its style's list; the eaves and the ridge stay in the style's own wood.
+const ROOFS = {
+  plains: [B.slate_shingle_stairs, B.clay_shingle_stairs], taiga: [B.slate_shingle_stairs, B.darkstone_brick_stairs], snowy: [B.slate_shingle_stairs, B.darkstone_brick_stairs],
+  savanna: [B.clay_shingle_stairs, B.brick_stairs], jungle: [B.clay_shingle_stairs, B.palm_stairs], desert: [B.blue_tiles, B.teal_tiles, B.clay_shingles],
+};
+const FLOWERS = [B.flower_sunpetal, B.flower_rosebell, B.flower_skybloom, B.flower_pinkmallow, B.flower_frostlily];
+// [middle lane, edges], both as [block, weight]; lamp: what the street lights stand on
+const STREETS = {
+  plains: [[[B.dirt_path, 6], [B.gravel, 2]], [[B.cobblestone, 5], [B.mossy_cobblestone, 2], [B.dirt_path, 3]]],
+  taiga: [[[B.dirt_path, 5], [B.gravel, 3]], [[B.mossy_cobblestone, 4], [B.cobblestone, 3], [B.dirt_path, 3]]],
+  snowy: [[[B.gravel, 5], [B.stone_bricks, 2]], [[B.stone_bricks, 5], [B.cracked_stone_bricks, 2], [B.cobblestone, 2]]],
+  desert: [[[B.sandstone, 5], [B.sandstone_bricks, 4]], [[B.sandstone_bricks, 6], [B.carved_sandstone, 1]]],
+  savanna: [[[B.dirt_path, 6], [B.gravel, 1]], [[B.mud_bricks, 5], [B.dirt_path, 3]]],
+  jungle: [[[B.dirt_path, 4], [B.gravel, 2]], [[B.mossy_stone_bricks, 5], [B.mossy_cobblestone, 3], [B.dirt_path, 2]]],
+};
+const h01 = (x, z, s) => hash2(x, z, s) / 4294967296;
+function pickMix(list, v) { let t = 0; for (const q of list) t += q[1]; v *= t; for (const q of list) { if (v < q[1]) return q[0]; v -= q[1]; } return list[0][0]; }
+const streetBlock = (gen, name, x, z, edge) => pickMix((STREETS[name] || STREETS.plains)[edge ? 1 : 0], h01(x, z, gen.seed ^ 0x57ee7));
+
+// How high a street runs along its length: the smoothed ground, pulled towards the doorsteps on both sides, climbing at
+// most one block per step.
+function streetLevel(road, [dx, dz, len], square, ground, houses) {
+  const raw = [], prof = [], pins = [[3, square]];
+  for (let t = 0; t <= len + 4; t++) raw.push(ground(t));
+  for (let t = 0; t <= len; t++) { let sum = 0, n = 0; for (let q = Math.max(0, t - 4); q <= t + 4; q++) { sum += raw[q]; n++; } prof.push(sum / n); }
+  for (const t of [...new Set(houses.map(p => p.t))].sort((a, b) => a - b)) { const at = houses.filter(p => p.t === t).map(p => p.y - 1); pins.push([t, (Math.min(...at) + Math.max(...at)) / 2]); }
+  const off = pins.map(([t, y]) => y - prof[t]);
+  for (let t = len, k = pins.length - 1; t >= 0; t--) {
+    while (k > 0 && t < pins[k][0]) k--;
+    const n = pins[k + 1], u = n ? Math.max(0, (t - pins[k][0]) / (n[0] - pins[k][0])) : 0;
+    prof[t] = t < 4 ? square : Math.max(SEA, Math.round(prof[t] + (n ? off[k] + (off[k + 1] - off[k]) * u : off[k])));
+  }
+  for (let t = 4; t <= len; t++) prof[t] = Math.max(prof[t - 1] - 1, Math.min(prof[t - 1] + 1, prof[t]));
+  Object.assign(road, { dx, dz, len, prof });
+  for (const p of houses) p.street = prof[p.t];
+}
 
 function villagePlan(gen, s) {
   const planCache = cacheOf(gen).plans;
@@ -287,7 +325,8 @@ function villagePlan(gen, s) {
     const len = 22 + r.irange(0, 16);
     const sx = s.x + dx * 3, sz = s.z + dz * 3;
     const ex = s.x + dx * len, ez = s.z + dz * len;
-    roads.push([Math.min(sx, ex) - (dz ? 1 : 0), Math.min(sz, ez) - (dx ? 1 : 0), Math.max(sx, ex) + (dz ? 1 : 0), Math.max(sz, ez) + (dx ? 1 : 0)]);
+    const road = [Math.min(sx, ex) - (dz ? 1 : 0), Math.min(sz, ez) - (dx ? 1 : 0), Math.max(sx, ex) + (dz ? 1 : 0), Math.max(sz, ez) + (dx ? 1 : 0)];
+    roads.push(road);
     // lots along both sides
     for (let t = 6; t < len - 3; t += 9 + r.irange(0, 3)) {
       for (const side of [-1, 1]) {
@@ -319,7 +358,7 @@ function villagePlan(gen, s) {
         else if (kind === 'smithy') job = 'blacksmith';
         else if (kind === 'library') job = 'librarian';
         else if (kind !== 'tower' && kind !== 'storage' && kind !== 'hall') { job = jobs[jobIdx % jobs.length]; jobIdx++; }
-        const piece = { kind, x: ox, z: oz, y: hc + 1, rot, w, d, bb, job, seed: r.nextInt() };
+        const piece = { kind, x: ox, z: oz, y: hc + 1, rot, w, d, bb, job, seed: r.nextInt(), t, road };
         pieces.push(piece);
         if (['small', 'medium', 'large', 'library', 'smithy'].includes(kind)) {
           const beds = kind === 'large' ? 2 : 1;
@@ -328,9 +367,9 @@ function villagePlan(gen, s) {
             residents.push({ job: job || 'merchant', name: villagerName(rr), house: pieces.length - 1, bed: b, gender: rr.next() < 0.5 ? 0 : 1, look: rr.nextInt() });
           }
         }
-        if (kind === 'farm' && residents.length) { /* farmers work fields */ }
       }
     }
+    streetLevel(road, [dx, dz, len], cy - 1, (t) => Math.max(SEA, hAt(s.x + dx * t, s.z + dz * t)), pieces.filter(p => p.road === road));
   }
   plan = { s, pieces, roads, residents, cy };
   planCache.set(key, plan);
@@ -353,14 +392,51 @@ function buildRoadCell(gen, ctx, x, z, style) {
   for (let y = top + 1; y < top + 4; y++) { const c = ctx.get(x, y, z); if (c > 0 && !BLOCKS[c].name.endsWith('_log')) ctx.force(x, y, z, 0, 0); }
 }
 
-function buildHouse(gen, ctx, p, style, out, plan, pieceIndex) {
+// A village street: a worn middle lane between stone edges on one smooth level, bridges with railings over water, lamp
+// posts and flowers along both sides.
+function buildStreet(gen, ctx, s, plan, rd, style) {
+  const { dx, dz, len, prof } = rd, T = gen.terrain, name = s.style;
+  const taken = (x, z) => plan.pieces.some(p => x >= p.bb[0] - 1 && x <= p.bb[2] + 1 && z >= p.bb[1] - 1 && z <= p.bb[3] + 1) || plan.roads.some(q => x >= q[0] && x <= q[2] && z >= q[1] && z <= q[3])
+    || (s.avoid && s.avoid.some(a => x >= a[0] && x <= a[2] && z >= a[1] && z <= a[3]));
+  for (let t = 3; t <= len; t++) for (let c = -2; c <= 2; c++) {
+    const x = s.x + dx * t + (dz ? c : 0), z = s.z + dz * t + (dx ? c : 0);
+    if (x < ctx.x0 || x >= ctx.x0 + 16 || z < ctx.z0 || z >= ctx.z0 + 16) continue;
+    const y = prof[t], h = T.column(x, z, {}).height;
+    if (c === -2 || c === 2) {
+      if (taken(x, z) || h < SEA || Math.abs(h - y) > 2) continue;
+      const g = ctx.get(x, h, z), soil = g === B.grass || g === B.snowy_grass || g === B.dirt || g === B.sand || g === B.moss_block || g === B.forest_floor;
+      if (!soil || ctx.get(x, h + 1, z) > 0) continue;
+      if (t % 8 === 5 && (t >> 3) % 2 === (c > 0 ? 1 : 0)) {
+        ctx.force(x, h + 1, z, style.base, 0); ctx.force(x, h + 2, z, style.fence, 0); ctx.force(x, h + 3, z, style.fence, 0); ctx.force(x, h + 4, z, name === 'snowy' ? B.glow_lantern : B.lantern, 0);
+        ctx.clear[((z - ctx.z0) << 4) | (x - ctx.x0)] = 1;
+      } else if (g === B.grass && h01(x, z, gen.seed ^ 0xf10) < 0.34) ctx.force(x, h + 1, z, FLOWERS[Math.floor(h01(x, z, gen.seed ^ 0xf11) * FLOWERS.length)], 0);
+      continue;
+    }
+    ctx.clear[((z - ctx.z0) << 4) | (x - ctx.x0)] = 1;
+    for (let yy = y + 1; yy <= Math.max(y + 4, Math.min(h + 1, y + 9)); yy++) { const id = ctx.get(x, yy, z); if (id > 0 && !BLOCKS[id].name.endsWith('_leaves')) ctx.force(x, yy, z, 0, 0); }
+    if (h < SEA - 1) { // bridge
+      ctx.force(x, y, z, style.floor, 0);
+      if (c) { ctx.force(x, y + 1, z, style.fence, 0); if (t % 6 === 0) ctx.force(x, y + 2, z, B.lantern, 0); }
+      continue;
+    }
+    ctx.force(x, y, z, streetBlock(gen, name, x, z, c !== 0), 0);
+    for (let yy = y - 1; yy > y - 14 && yy > 1; yy--) { const id = ctx.get(x, yy, z); if (id > 0 && BLOCKS[id].solid) { if (id === B.grass || id === B.snowy_grass) ctx.force(x, yy, z, B.dirt, 0); break; } ctx.force(x, yy, z, name === 'desert' ? B.sandstone : B.dirt, 0); }
+  }
+}
+
+function buildHouse(gen, ctx, p, style, out, plan, pieceIndex, clearOnly) {
   const sb = new SB(ctx, p.x, p.y, p.z, p.rot);
   const { w, d } = p;
   const r = new RNG(p.seed);
   const H = p.kind === 'large' || p.kind === 'hall' ? 5 : 4;
-  sb.foundation(gen, -1, -1, w, d, style.base);
-  // clear interior volume
-  sb.fill(-1, 0, -1, w, H + Math.ceil(w / 2) + 2, d, 0);
+  const name = plan.s.style, neat = !gen.oldVillages, roofs = ROOFS[name] || ROOFS.plains, roof = roofs[(p.seed >>> 5) % roofs.length];
+  if (neat && gen.ver >= 2 && name !== 'desert') { // newer worlds: every house has its own walls
+    const walls = name === 'plains' ? [style.wall, B.plaster_cream, B.timber_frame, B.plaster_white] : name === 'taiga' ? [style.wall, style.wall, B.timber_frame] : name === 'savanna' ? [style.wall, B.plaster_terracotta, B.plaster_cream] : name === 'jungle' ? [style.wall, B.plaster_sage] : [style.wall, B.timber_frame];
+    style = Object.assign({}, style, { wall: walls[(p.seed >>> 9) % walls.length] });
+  }
+  // all the ground is cleared before any house goes up, so that nobody's building work takes a bite out of the roof next door
+  if (clearOnly || !neat) { sb.foundation(gen, -1, -1, w, d, style.base); sb.fill(-1, 0, -1, w, H + Math.ceil(w / 2) + 2, d, 0); }
+  if (clearOnly) return;
   // floor
   sb.fill(0, -1, 0, w - 1, -1, d - 1, style.floor);
   // walls
@@ -382,6 +458,16 @@ function buildHouse(gen, ctx, p, style, out, plan, pieceIndex) {
   sb.set(dx, -1, -1, style.path === B.sandstone ? B.sandstone : style.path);
   sb.set(dx, -1, -2, style.path === B.sandstone ? B.sandstone : style.path);
   sb.set(dx, 0, -1, 0); sb.set(dx, 1, -1, 0);
+  if (neat) { // the doorstep, and a step up or down to the street
+    const step = Math.max(-1, Math.min(1, (p.street ?? p.y - 1) - (p.y - 1)));
+    for (const [lz, dy] of [[-1, 0], [-2, step]]) {
+      const [wx, wz] = sb.w(dx, lz);
+      sb.set(dx, -1 + dy, lz, streetBlock(gen, name, wx, wz, false));
+      for (let y = dy; y < 3 + dy; y++) if (y >= 0 || dy < 0) sb.set(dx, y, lz, 0);
+      const id = ctx.get(wx, p.y - 2 + dy, wz); if (id === 0 || (id > 0 && (!BLOCKS[id].solid || id === B.grass || id === B.snowy_grass))) sb.set(dx, -2 + dy, lz, name === 'desert' ? B.sandstone : B.dirt);
+      if (wx >= ctx.x0 && wx < ctx.x0 + 16 && wz >= ctx.z0 && wz < ctx.z0 + 16) ctx.clear[((wz - ctx.z0) << 4) | (wx - ctx.x0)] = 1;
+    }
+  }
   // light outside door
   sb.set(dx + 1, 2, -1, B.torch, 1 + 2);
   // roof
@@ -389,7 +475,7 @@ function buildHouse(gen, ctx, p, style, out, plan, pieceIndex) {
     // stepped adobe roof: a wide ledge, a solid tier on top of it and a raised cap, so it reads as a roof from every side
     sb.fill(-1, H, -1, w, H, d, style.wall);
     sb.fill(0, H + 1, 0, w - 1, H + 1, d - 1, style.wall);
-    sb.fill(1, H + 2, 1, w - 2, H + 2, d - 2, style.slab);
+    sb.fill(1, H + 2, 1, w - 2, H + 2, d - 2, neat ? roof : style.slab);
     for (const [x, z] of [[-1, -1], [w, -1], [-1, d], [w, d]]) sb.set(x, H + 1, z, style.slab);
     for (const [x, z] of [[0, 0], [w - 1, 0], [0, d - 1], [w - 1, d - 1]]) { sb.set(x, H + 1, z, style.frame); sb.set(x, H + 2, z, style.slab); }
   } else {
@@ -400,15 +486,17 @@ function buildHouse(gen, ctx, p, style, out, plan, pieceIndex) {
       if (xl > xr) break;
       for (let z = -1; z <= d; z++) {
         if (xl === xr) { sb.set(xl, y, z, style.slab); continue; }
-        sb.set(xl, y, z, style.stairs, 1);
-        sb.set(xr, y, z, style.stairs, 3);
+        const tile = neat && z >= 0 && z < d ? roof : style.stairs;
+        sb.set(xl, y, z, tile, 1);
+        sb.set(xr, y, z, tile, 3);
         if (style.snow && r.next() < 0.45) { sb.set(xl, y + 1, z, B.snow_layer); }
         if (style.snow && r.next() < 0.45) { sb.set(xr, y + 1, z, B.snow_layer); }
       }
       // gable walls
-      if (i > 0) for (let x = xl + 1; x < xr; x++) { sb.set(x, y, 0, style.wall); sb.set(x, y, d - 1, style.wall); }
+      if (i > 0 || neat) for (let x = xl + 1; x < xr; x++) { sb.set(x, y, 0, style.wall); sb.set(x, y, d - 1, style.wall); }
       if (xr - xl === 1) for (let z = -1; z <= d; z++) sb.set(xl, y + 1, z, style.slab), sb.set(xr, y + 1, z, style.slab);
     }
+    if (neat && w >= 7) for (let y = H + 2; y <= H + 4; y++) sb.set(w - 2, y, d - 2, y === H + 4 ? B.cobblestone_slab : style.base === B.cobblestone ? B.bricks : style.base); // chimney
 
   }
   if (style.vines) for (let k = 0; k < 6; k++) { const z = r.irange(0, d - 1); sb.setIfAir(-1, r.irange(0, H - 1), z, B.vines, 1); }
@@ -463,7 +551,7 @@ function buildFarm(gen, ctx, p, style) {
   p.work = sb.w(Math.floor(p.w / 2) - 1, 1).concat([p.y]);
 }
 
-function buildWell(gen, ctx, p, style) {
+function buildWell(gen, ctx, p, style, plan) {
   const sb = new SB(ctx, p.x, p.y, p.z, 0);
   sb.foundation(gen, -1, -1, 5, 5, style.base);
   sb.fill(-1, 0, -1, 5, 5, 5, 0);
@@ -474,6 +562,16 @@ function buildWell(gen, ctx, p, style) {
   sb.set(2, -1, 2, B.water);
   for (const [x, z] of [[1, 1], [3, 1], [1, 3], [3, 3]]) { sb.set(x, 1, z, style.fence); sb.set(x, 2, z, style.fence); }
   sb.fill(1, 3, 1, 3, 3, 3, style.slab);
+  if (!gen.oldVillages) { // a paved square with a tiled roof over the well
+    const name = plan.s.style, t = ROOFS[name] || ROOFS.plains, tile = t[(plan.s.seed >>> 5) % t.length];
+    for (let z = -1; z <= 5; z++) for (let x = -1; x <= 5; x++) {
+      const [wx, wz] = sb.w(x, z), rim = x === -1 || z === -1 || x === 5 || z === 5;
+      if (wx >= ctx.x0 && wx < ctx.x0 + 16 && wz >= ctx.z0 && wz < ctx.z0 + 16) ctx.clear[((wz - ctx.z0) << 4) | (wx - ctx.x0)] = 1;
+      if (x >= 1 && x <= 3 && z >= 1 && z <= 3) continue;
+      sb.set(x, -1, z, name === 'desert' ? (rim ? B.sandstone_bricks : B.sandstone) : rim ? B.stone_bricks : pickMix([[B.cobblestone, 5], [B.mossy_cobblestone, 2], [B.gravel, 2]], h01(wx, wz, 77)));
+    }
+    if (BLOCKS[tile].shape === 4) { for (let q = 0; q <= 4; q++) { sb.set(0, 3, q, tile, 1); sb.set(4, 3, q, tile, 3); sb.set(1, 4, q, tile, 1); sb.set(3, 4, q, tile, 3); sb.set(2, 4, q, style.floor); sb.set(2, 5, q, style.slab); } } else sb.fill(1, 4, 1, 3, 4, 3, tile);
+  }
   sb.set(2, 2, 2, B.lantern, 1);
   for (const [x, z] of [[-1, -1], [5, -1], [-1, 5], [5, 5]]) { sb.set(x, 0, z, style.fence); sb.set(x, 1, z, B.lantern); }
 }
@@ -498,9 +596,11 @@ function buildVillage(gen, ctx, s, out) {
   const x0 = ctx.x0, z0 = ctx.z0, x1 = x0 + 15, z1 = z0 + 15;
   // roads
   for (const rd of plan.roads) {
-    if (rd[2] < x0 || rd[0] > x1 || rd[3] < z0 || rd[1] > z1) continue;
+    if (rd[2] + 1 < x0 || rd[0] - 1 > x1 || rd[3] + 1 < z0 || rd[1] - 1 > z1) continue;
+    if (!gen.oldVillages) { buildStreet(gen, ctx, s, plan, rd, style); continue; }
     for (let z = Math.max(rd[1], z0); z <= Math.min(rd[3], z1); z++) for (let x = Math.max(rd[0], x0); x <= Math.min(rd[2], x1); x++) buildRoadCell(gen, ctx, x, z, style);
   }
+  if (!gen.oldVillages) for (const p of plan.pieces) if (!['well', 'farm', 'tower'].includes(p.kind) && !(p.bb[2] + 3 < x0 || p.bb[0] - 3 > x1 || p.bb[3] + 3 < z0 || p.bb[1] - 3 > z1)) buildHouse(gen, ctx, p, style, out, plan, 0, true);
   plan.pieces.forEach((p, i) => {
     const b = p.bb;
     if (b[2] + 3 < x0 || b[0] - 3 > x1 || b[3] + 3 < z0 || b[1] - 3 > z1) {
@@ -513,7 +613,7 @@ function buildVillage(gen, ctx, s, out) {
       }
       return;
     }
-    if (p.kind === 'well') buildWell(gen, ctx, p, style);
+    if (p.kind === 'well') buildWell(gen, ctx, p, style, plan);
     else if (p.kind === 'farm') buildFarm(gen, ctx, p, style);
     else if (p.kind === 'tower') buildTower(gen, ctx, p, style);
     else {
@@ -886,6 +986,7 @@ function buildDragonRoost(gen, ctx, s, out) {
 export function placeStructures(gen, ctx, cx, cz) {
   const out = [];
   const x0 = cx * 16, z0 = cz * 16;
+  ctx.clear = new Uint8Array(256); // columns that snow must not cover
   // structure builders need unrestricted writes inside the chunk
   ctx.force = (wx, wy, wz, id, m) => {
     const lx = wx - x0, lz = wz - z0;
@@ -915,6 +1016,9 @@ export function placeStructures(gen, ctx, cx, cz) {
   }
   return out;
 }
+
+export function villageAt(gen, x, z) { const s = nearbyStructures(gen, x, z, x, z).find(q => q.type === 'village'); return s && villagePlan(gen, s); }
+export function villageNear(gen, cx, cz) { return nearbyStructures(gen, cx * 16 - 2, cz * 16 - 2, cx * 16 + 17, cz * 16 + 17).some(s => s.type === 'village'); }
 
 // For /locate: list structures near a position
 export function locateStructures(gen, x, z, radius) {

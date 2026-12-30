@@ -19,7 +19,7 @@ import { PerfKeeper, suggestGraphics } from './game/perf.js';
 
 const DEFAULT_SETTINGS = {
   renderDistance: 8, quality: 'high', fov: 75, sensitivity: 1, invertY: false,
-  master: 0.8, music: 0.45, sfx: 1, ambient: 0.8, showFps: true, clouds: true, shadows: true, volumetric: true, ssr: true, viewBob: true, blood: true,
+  master: 0.8, music: 0.45, sfx: 1, ambient: 0.8, steps: 0.35, mobs: 1, showFps: true, clouds: true, shadows: true, volumetric: true, ssr: true, viewBob: true, blood: true,
   displayMode: 'windowed', uiScale: 'auto', renderScale: 1, brightness: 1, glare: true, autoPerf: true, perfSet: 0,
   difficulty: 'normal', tooltips: true, autosave: true,
   shake: 1, flashes: true, hurtTilt: true, captions: false, contrastCrosshair: false, binds: null,
@@ -107,7 +107,7 @@ class App {
     if ((this.renderer.userScale ?? 1) !== S.renderScale) { this.renderer.userScale = S.renderScale; this.renderer.resize(true); }
     if (this.game.world) this.game.world.renderDistance = S.renderDistance;
     if (this.menuWorld) this.menuWorld.renderDistance = this.menuDistance();
-    this.audio.setVolumes(S.master, S.music, S.sfx, S.ambient);
+    this.audio.setVolumes(S.master, S.music, S.sfx, S.ambient, S.steps, S.mobs);
     this.input.binds = Object.assign({}, DEFAULT_BINDS, S.binds || {});
     document.body.classList.toggle('hcCross', !!S.contrastCrosshair);
     document.body.classList.toggle('noTooltips', S.tooltips === false);
@@ -148,7 +148,7 @@ class App {
   menuDistance() { return Math.min(this.settings.renderDistance, this.settings.quality === 'lite' ? 4 : 7); }
   startMenuWorld() {
     const seed = hashString('jacobcraft-title-7');
-    this.menuWorld = new World(seed, { renderDistance: this.menuDistance() });
+    this.menuWorld = new World(seed, { renderDistance: this.menuDistance(), ver: 2 });
     this.menuWorld.events.onMesh = (c, d) => this.renderer.uploadChunk(c, d);
     this.menuWorld.events.onUnload = (c) => this.renderer.deleteChunk(c);
     const T = this.menuWorld.terrain;
@@ -205,7 +205,7 @@ class App {
   async createWorld(name, seedText, gamemode) {
     if (!seedText) seedText = String(Math.floor(Math.random() * 2 ** 31));
     const seed = /^-?\d+$/.test(seedText) ? (Number(seedText) >>> 0) : hashString(seedText);
-    const meta = { id: 'w' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), name, seedText, seed, gamemode, created: Date.now(), lastPlayed: Date.now() };
+    const meta = { id: 'w' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), name, seedText, seed, ver: 2, gamemode, created: Date.now(), lastPlayed: Date.now() };
     await this.db.putWorld(meta);
     this.playWorld(meta);
   }
@@ -220,7 +220,7 @@ class App {
     let h; try { h = await net.connect(me); } catch (e) { this.menus.message('Could not join', e.message, () => this.mp.title()); return; }
     this.stopMenuWorld();
     this.menus.loading('Building terrain…');
-    await this.enterWorld({ id: null, name: h.world, seed: h.seed >>> 0, seedText: String(h.seedText).slice(0, 60), gamemode: h.gamemode, player: h.player, spawn: h.spawn, dayTime: h.time && h.time.t, day: h.time && h.time.d }, net);
+    await this.enterWorld({ id: null, name: h.world, seed: h.seed >>> 0, ver: h.ver === 2 ? 2 : 1, seedText: String(h.seedText).slice(0, 60), gamemode: h.gamemode, player: h.player, spawn: h.spawn, dayTime: h.time && h.time.t, day: h.time && h.time.d }, net);
   }
   async enterWorld(meta, net) {
     this.audio.init();

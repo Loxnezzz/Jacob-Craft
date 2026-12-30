@@ -213,13 +213,14 @@ export class Menus {
       t.onclick = () => { this.app.audio.play('click'); this.settings(back, k); };
     }
     const grid = el('div', 'setting', d);
-    const range = (label, key, min, max, step, fmt = (v) => v) => {
+    const range = (label, key, min, max, step, fmt = (v) => v, done) => {
       const l = el('label', '', grid);
       const t = el('span', '', l);
       const r = el('input', '', l); r.type = 'range'; r.min = min; r.max = max; r.step = step; r.value = S[key];
       const upd = () => { t.textContent = `${label}: ${fmt(+r.value)}`; };
       upd();
       r.oninput = () => { S[key] = +r.value; upd(); this.app.applySettings(); };
+      if (done) r.onchange = done;
     };
     const toggle = (label, key) => {
       const l = el('label', '', grid);
@@ -255,8 +256,11 @@ export class Menus {
     } else if (tab === 'audio') {
       range('Master Volume', 'master', 0, 1, 0.05, pct);
       range('Music', 'music', 0, 1, 0.05, pct);
-      range('Sound Effects', 'sfx', 0, 1, 0.05, pct);
-      range('Ambience & Weather', 'ambient', 0, 1, 0.05, pct);
+      const hear = (k) => () => { this.app.audio.init(); this.app.audio.example(k); };
+      range('Sound Effects', 'sfx', 0, 1, 0.05, pct, hear('sfx'));
+      range('Footsteps', 'steps', 0, 1, 0.05, pct, hear('steps'));
+      range('Mobs', 'mobs', 0, 1, 0.05, pct, hear('mobs'));
+      range('Birds, Wind & Weather', 'ambient', 0, 1, 0.05, pct);
     } else if (tab === 'controls') {
       range('Mouse Sensitivity', 'sensitivity', 0.2, 3, 0.05, pct);
       toggle('Invert Mouse', 'invertY');

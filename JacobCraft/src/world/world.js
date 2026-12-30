@@ -31,8 +31,8 @@ const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0
 
 export class World {
   constructor(seed, opts = {}) {
-    this.seed = seed >>> 0;
-    this.terrain = new Terrain(this.seed);
+    this.seed = seed >>> 0; this.ver = opts.ver || 1;
+    this.terrain = new Terrain(this.seed, this.ver);
     this.chunks = new Map();
     this.pending = new Map(); // key -> worker index
     this.renderDistance = opts.renderDistance || 8;
@@ -51,7 +51,7 @@ export class World {
       const w = new AutoWorker('gen');
       w.onmessage = (e) => this._onGen(e.data, i);
       w.onerror = (e) => console.error('gen worker error', e.message || e);
-      w.postMessage({ type: 'init', seed: this.seed });
+      w.postMessage({ type: 'init', seed: this.seed, ver: this.ver });
       this.genWorkers.push(w); this.genLoad.push(0);
     }
     const nMesh = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 2));
@@ -208,7 +208,7 @@ export class World {
       try {
         const d = await this.saver.loadChunk(key);
         if (d && this.pending.get(key) === wi) {
-          this.genWorkers[wi].postMessage({ type: 'restore', cx, cz, blocks: d.blocks, meta: d.meta }, [d.blocks.buffer, d.meta.buffer]);
+          this.genWorkers[wi].postMessage({ type: 'restore', cx, cz, blocks: d.blocks, meta: d.meta, v: d.v }, [d.blocks.buffer, d.meta.buffer]);
           return;
         }
       } catch (e) { console.warn('chunk load failed', key, e); }

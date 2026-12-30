@@ -6,7 +6,7 @@ export function createGenHandler(post) {
 
   function handle(m) {
     if (m.type === 'init') {
-      gen = new WorldGen(m.seed);
+      gen = new WorldGen(m.seed, m.ver);
       return;
     }
     if (m.type === 'gen') {
@@ -18,6 +18,7 @@ export function createGenHandler(post) {
     if (m.type === 'restore') {
       // saved chunk: regenerate biome/tint data, keep saved blocks, recompute light
       const r = gen.generate(m.cx, m.cz);
+      if (!(m.v >= 2)) gen.renewVillage(m.cx, m.cz, r, m.blocks, m.meta);
       const light = computeLocalLight(m.blocks);
       const heightmap = computeHeightmap(m.blocks);
       post({ type: 'chunk', cx: m.cx, cz: m.cz, blocks: m.blocks, meta: m.meta, light, biomes: r.biomes, tints: r.tints, heightmap, structures: [], restored: true },

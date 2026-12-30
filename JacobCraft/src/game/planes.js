@@ -14,6 +14,8 @@ const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI)
 
 const roomFor = (w, e) => !boxCollides(w, e.x - e.hw, e.y + 0.05, e.z - e.hw, e.x + e.hw, e.y + e.h, e.z + e.hw);
 
+const FAST = 15; // blocks per second into a wall or the ground: below this a plane is only dented
+const blastsOf = (g) => (g._blasts && g._blasts.world === g.world ? g._blasts : (g._blasts = Object.assign([], { world: g.world })));
 export const PLANES = {
   biplane: { name: 'Skyhopper Biplane', item: 'biplane', top: 24, stall: 8, accel: 9, turn: 1.25, climb: 1.05, hp: 24, seat: [0, 0.95, 0.42], prop: [0, 19.5, -40], cam: 9.5, paint: 'red', f0: 27 },
   warbird: { name: 'Thunderjack Warbird', item: 'warbird', top: 38, stall: 12, accel: 14, turn: 1.45, climb: 1.2, hp: 50, seat: [0, 0.95, 0.12], prop: [0, 19, -51], cam: 11, paint: 'green', guns: true, f0: 38 },
@@ -217,6 +219,7 @@ export class Plane extends Entity {
     const g = this.game, p = this.rider;
     if (this._crashT && this.age - this._crashT < 0.5) { this.spd *= 0.4; return; }
     this._crashT = this.age;
+    if (force >= FAST) { this.fireball(force); return; }
     this.hp -= (force - 5) * 1.1;
     this.spd *= -0.15; this.sink = Math.max(this.sink, 2); this.throttle *= 0.4;
     g.camShake = Math.max(g.camShake || 0, 0.5);
@@ -224,6 +227,19 @@ export class Plane extends Entity {
     for (let k = 0; k < 10; k++) g.particles.smoke(this.x + (Math.random() - 0.5) * 2, this.y + 1 + Math.random(), this.z + (Math.random() - 0.5) * 2, 1, 0.6);
     if (p && !p.creative) p.damage(Math.max(1, (force - 6) * 0.45), 'fall');
     if (this.hp <= 0) this.wreck();
+  }
+  // flown into something at speed: fuel and ammunition go up like a stack of TNT, one blast setting off the next
+  fireball(force) {
+    const g = this.game, p = this.rider, { x, z } = this, y = this.y + 0.8;
+    this.wreck();
+    if (p && !p.creative) p.damage((force - 6) * 0.7, 'plane');
+    const k = Math.min(1, (force - FAST) / 22);
+    g.explode(x, y, z, 5.5 + k * 2.5, { source: this, fire: true, mobMul: 1.5 });
+    for (let i = 0; i < 6; i++) {
+      const a = Math.random() * Math.PI * 2, r = 2.5 + Math.random() * (3 + k * 3);
+      blastsOf(g).push({ t: 0.12 + i * 0.13 + Math.random() * 0.06, x: x + Math.cos(a) * r, y: y - Math.random() * 2, z: z + Math.sin(a) * r, power: 3.4 + Math.random() * 1.4 });
+    }
+    g.camShake = Math.max(g.camShake || 0, 1.4);
   }
   // too much damage: it blows up without hurting the ground, and leaves some of its parts behind
   wreck() {
@@ -396,6 +412,7 @@ export function installPlanes(game) {
   let snd = null, t = 0;
   game.stopEngine = () => { if (snd) { snd.stop(); snd = null; } };
   game.extUpdate = ((prev) => (dt) => {
+    if (game._blasts && game._blasts.length) { const q = blastsOf(game), due = q.filter(b => (b.t -= dt) <= 0); if (due.length) { for (let i = q.length; i--;) if (q[i].t <= 0) q.splice(i, 1); for (const b of due) game.explode(b.x, b.y, b.z, b.power, { fire: true }); } }
     prev(dt);
     const p = game.player, e = p.riding && p.riding.isPlane ? p.riding : null, A = game.audio;
     if (e && p.dead) { e.dismount(); return; }

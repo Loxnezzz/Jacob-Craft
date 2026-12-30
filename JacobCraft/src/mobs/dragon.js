@@ -171,7 +171,7 @@ export class Dragon extends Mob {
     this.breathT -= dt;
     if (this.breathT <= 0) {
       this.breathT = 0.25;
-      g.audio.noise({ f: 900, q: 0.5, dur: 0.3, gain: 0.25 }, this);
+      g.audio.noise({ f: 900, q: 0.5, dur: 0.3, gain: 0.25, dest: this.game.audio.mobs }, this);
       for (const e of g.entities.list) {
         if (e === this || e.dead || !e.hurt || e.type !== 'mob' || e.tamed || e.isVillager) continue;
         const dx = e.x - hx, dy = e.y + e.h / 2 - hy, dz = e.z - hz, d = Math.hypot(dx, dy, dz);

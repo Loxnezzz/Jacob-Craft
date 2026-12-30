@@ -72,6 +72,7 @@ const CARROT_TEX = [texLayer('carrots_0'), texLayer('carrots_1'), texLayer('carr
 const DOOR_TOP = texLayer('door_top'), DOOR_BOTTOM = texLayer('door_bottom');
 const BED_HEAD = texLayer('bed_head_top'), BED_FOOT = texLayer('bed_foot_top'), BED_SIDE = texLayer('bed_side'), BED_END = texLayer('bed_end');
 const PLANKS_OAK = texLayer('oak_planks');
+const SUNK = { frontLight: true }; // paths and farmland: the top sits just inside its own dark cell, so it is lit from the cell above
 
 // per-block precomputed render props
 const NB = BLOCKS.length;
@@ -157,7 +158,7 @@ export function meshChunk(pb, pm, pl, ptint) {
     if (onBoundary || (opts && opts.frontLight)) { fx += n[0]; fy += n[1]; fz += n[2]; }
     const corners = FACE_CORNERS[f];
     const [ta, tb] = FACE_T[f];
-    const doAO = onBoundary && !(opts && opts.noAO);
+    const doAO = (onBoundary || (opts && opts.frontLight)) && !(opts && opts.noAO);
     let aoSum02 = 0, aoSum13 = 0;
     for (let k = 0; k < 4; k++) {
       const c = corners[k];
@@ -517,7 +518,9 @@ export function meshChunk(pb, pm, pl, ptint) {
           case SHAPE.FARMLAND: case SHAPE.PATH: {
             const texs = [];
             for (let f = 0; f < 6; f++) texs.push(BLOCK_FACE_TEX[id * 6 + f]);
-            box(vb, [0, 0, 0], [1, 15 / 16, 1], texs, [255, 255, 255], 0, emis, mat, null);
+            let mask = 63; // no walls between neighbouring path blocks
+            for (const f of [0, 1, 4, 5]) { const s = BLOCK_SHAPE[pb[P(x + FACE_N[f][0], y, z + FACE_N[f][2])]]; if (s === SHAPE.FARMLAND || s === SHAPE.PATH) mask &= ~(1 << f); }
+            box(vb, [0, 0, 0], [1, 15 / 16, 1], texs, [255, 255, 255], 0, emis, mat, SUNK, mask);
             break;
           }
           case SHAPE.CACTUS: {

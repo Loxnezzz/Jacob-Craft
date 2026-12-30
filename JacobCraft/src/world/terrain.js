@@ -30,8 +30,8 @@ const CONT_SPLINE = [
 ];
 
 export class Terrain {
-  constructor(seed) {
-    this.seed = seed >>> 0;
+  constructor(seed, ver = 1) {
+    this.seed = seed >>> 0; this.ver = ver;
     const r = new RNG(this.seed ^ 0x9e3779b9);
     this.nCont = new Simplex(r.nextInt());
     this.nEro = new Simplex(r.nextInt());

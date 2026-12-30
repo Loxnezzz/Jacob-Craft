@@ -5,7 +5,7 @@ import { BIOME, BIOMES, grassColor, foliageColor, SNOWY_BIOMES } from './biomes.
 import { Terrain } from './terrain.js';
 import { Simplex, RNG, hash2, hash3 } from '../core/noise.js';
 import { TREES } from './trees.js';
-import { placeStructures, structureExclusion } from './structures.js';
+import { placeStructures, structureExclusion, villageNear } from './structures.js';
 
 class TRNG extends RNG {
   constructor(seed, salt) { super(seed); this.salt = salt; }
@@ -69,9 +69,11 @@ const ORE_IDS = new Set(BLOCKS.filter(b => b.name.endsWith('_ore') || b.name.sta
 const CLAY_BANDS = [B.baked_clay_orange, B.baked_clay_red, B.baked_clay_yellow, B.baked_clay_orange, B.baked_clay_white, B.baked_clay_brown, B.baked_clay_orange, B.baked_clay_red, B.baked_clay_gray, B.baked_clay_yellow, B.baked_clay_orange, B.baked_clay_white];
 
 export class WorldGen {
-  constructor(seed) {
-    this.seed = seed >>> 0;
-    this.terrain = new Terrain(this.seed);
+  // ver: which land a world was made with (1: before the pretty biomes). Old worlds keep their land, so nothing they hold is cut off.
+  constructor(seed, ver = 1) {
+    this.seed = seed >>> 0; this.ver = ver;
+    this.oldVillages = false; // true while working out how a village looked before its roofs and streets were redone
+    this.terrain = new Terrain(this.seed, ver);
     const r = new RNG(this.seed ^ 0x1234567);
     this.nCaveA = new Simplex(r.nextInt());
     this.nCaveB = new Simplex(r.nextInt());
@@ -93,6 +95,13 @@ export class WorldGen {
     if (!sandy && o.height < SEA + 2 && o.c < 0.08) return false; // beachy sand
     if (!sandy && (o.biome === BIOME.DESERT || o.biome === BIOME.BEACH || o.biome === BIOME.BADLANDS)) return false;
     return true;
+  }
+
+  // A chunk saved before villages were redone: whatever the player has not touched since takes its new look, everything else stays.
+  renewVillage(cx, cz, now, blocks, meta) {
+    if (!villageNear(this, cx, cz)) return;
+    this.oldVillages = true; let old; try { old = this.generate(cx, cz); } finally { this.oldVillages = false; }
+    for (let i = 0; i < CHUNK_VOL; i++) if (blocks[i] === old.blocks[i] && meta[i] === old.meta[i]) { blocks[i] = now.blocks[i]; meta[i] = now.meta[i]; }
   }
 
   generate(cx, cz) {
@@ -439,7 +448,7 @@ export class WorldGen {
     for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
       const o = col(x, z);
       const snowLine = SEA + 88 + this.nSurf.noise2((x0 + x) / 30, (z0 + z) / 30) * 6;
-      if (!(SNOWY_BIOMES.has(o.biome) || o.height > snowLine)) continue;
+      if (!(SNOWY_BIOMES.has(o.biome) || o.height > snowLine) || ctx.clear[z * 16 + x]) continue;
       let y = HEIGHT - 2;
       while (y > 0 && blocks[idx(x, y, z)] === 0) y--;
       const b = blocks[idx(x, y, z)];

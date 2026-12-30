@@ -24,10 +24,21 @@ function wrapBox(rect, o, s, grow, outer) {
   return { skin: true, uv: [rect[0], rect[1]], sz: [rect[2], rect[3], rect[4]], o: [o[0] - grow, o[1] - grow, o[2] - grow], s: [s[0] + grow * 2, s[1] + grow * 2, s[2] + grow * 2], outer, p: PAT.skinmap, c: WHITE, c2: WHITE, pa: 0 };
 }
 
+// Bare hands under armour: forearm plates end at the wrist instead of swallowing the fist and leaving slivers of skin.
+const WRIST = -7, ELBOW = -3.4;
+function fitArm(bs) {
+  const fore = bs.filter(b => b.o[1] + b.s[1] <= -4);
+  if (!fore.length) return bs;
+  const lo = Math.min(...fore.map(b => b.o[1])), hi = Math.max(...fore.map(b => b.o[1] + b.s[1])), k = (ELBOW - WRIST) / (hi - lo);
+  return bs.map(b => (fore.includes(b) ? Object.assign({}, b, { fore: true, o: [b.o[0], WRIST + (b.o[1] - lo) * k, b.o[2]], s: [b.s[0], b.s[1] * k, b.s[2]] }) : b));
+}
+
 // parts: [{ name, pi, at (from the parent's joint), pivot (absolute), rest, boxes }]
 export function buildHuman(look, armor = []) {
-  const L = skinLayout(look.slim), aw = look.slim ? 3 : 4, ax = 4 + aw / 2;
+  const L = skinLayout(look.slim), aw = look.slim ? 3 : 4;
   const A = armorLook(armor), helmet = !!armor[0];
+  // plates widen the body, so the arms move out by as much and hang beside them, not inside
+  const wide = Math.max(4, ...A.body.filter(b => b.o[1] < 8 && b.o[1] + b.s[1] > 0.5).map(b => Math.max(-b.o[0], b.o[0] + b.s[0]))), ax = 4 + aw / 2 + (wide > 4 ? Math.min(1.5, wide - 4 + (A.armR.length ? 0.45 : 0.25)) : 0);
   const X = lookBoxes(look, { helmet: helmet && !A.keepHair, noHat: helmet, noBack: A.coversBack });
   const parts = [], index = {};
   const add = (name, parent, at, boxes, extra) => {
@@ -40,10 +51,12 @@ export function buildHuman(look, armor = []) {
   // the hair layer is left off under a helmet and pressed flat under a hat, so it never pokes through
   const hair = two('head', 'hat', [-4, 0, -4], [8, 8, 8], X.covered ? 0.28 : 0.5); if (helmet && !A.keepHair) hair.pop();
   add('head', 'body', [0, 12, 0], hair.concat(X.head, A.head));
-  add('armR', 'body', [ax, 10, 0], two('armR', 'sleeveR', [-aw / 2, -10, -2], [aw, 12, 4], 0.25).concat(A.armR));
-  add('armL', 'body', [-ax, 10, 0], two('armL', 'sleeveL', [-aw / 2, -10, -2], [aw, 12, 4], 0.25).concat(A.armL));
-  add('legR', null, [2, 12, 0], two('legR', 'pantR', [-2, -12, -2], [4, 12, 4], 0.25).concat(A.legR));
-  add('legL', null, [-2, 12, 0], two('legL', 'pantL', [-2, -12, -2], [4, 12, 4], 0.25).concat(A.legL));
+  // the puffed-up cloth layer comes off under plates, or it would shine through them
+  const under = (bs, plates) => (plates.length ? bs.slice(0, 1) : bs).concat(plates);
+  add('armR', 'body', [ax, 10, 0], under(two('armR', 'sleeveR', [-aw / 2, -10, -2], [aw, 12, 4], 0.25), fitArm(A.armR)));
+  add('armL', 'body', [-ax, 10, 0], under(two('armL', 'sleeveL', [-aw / 2, -10, -2], [aw, 12, 4], 0.25), fitArm(A.armL)));
+  add('legR', null, [2, 12, 0], under(two('legR', 'pantR', [-2, -12, -2], [4, 12, 4], 0.25), A.legR));
+  add('legL', null, [-2, 12, 0], under(two('legL', 'pantL', [-2, -12, -2], [4, 12, 4], 0.25), A.legL));
   for (const q of X.parts.concat(A.parts)) add(q.name || 'extra' + parts.length, q.parent, q.at, q.boxes, { rest: q.rest, sway: q.sway, flap: q.flap, spin: q.spin });
   return { parts, index, hand: [0, -9, 0] };
 }
@@ -58,14 +71,14 @@ function modelFor(memo, look, armor) {
 }
 
 const TMP = mat4.create(), NUM = [0, 0, 0], WHITE2 = [1, 1, 1];
-function pushParts(er, m, mats, layer, light, only, below = 99) {
+function pushParts(er, m, mats, layer, light, only, foreOnly = false) {
   const glow = [light[0], light[1], light[2], 0];
   for (let i = 0; i < m.parts.length; i++) {
     if (only && !only.has(i)) continue;
     const part = m.parts[i], M = mats[i];
     for (let k = 0; k < part.boxes.length; k++) {
       const b = part.boxes[k];
-      if (!b.skin && b.o[1] > below) continue;
+      if (foreOnly && !b.skin && !b.fore) continue;
       TMP.set(M);
       mat4.translate(TMP, TMP, b.o[0], b.o[1], b.o[2]);
       mat4.scale(TMP, TMP, b.s[0], b.s[1], b.s[2]);
@@ -183,7 +196,7 @@ export function drawArm(er, invView, M, look, armor, light, size, left = false, 
   mat4.rotateX(A, A, Math.PI / 2); mat4.scale(A, A, size, size * stretch, size); mat4.translate(A, A, 0, 8.6 + 1.4 * (1 - 1 / stretch), 0);
   const mats = armMemo.mats;
   mats[root].set(A);
-  pushParts(er, m, mats, er.skinLayer(look), light, set, -4);
+  pushParts(er, m, mats, er.skinLayer(look), light, set, true);
 }
 
 // ---------------------------------------------------------------- software-drawn portraits
