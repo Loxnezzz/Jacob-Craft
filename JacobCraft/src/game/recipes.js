@@ -1,6 +1,7 @@
 // Crafting (shaped / shapeless) and smelting recipes.
 import { I, ITEMS, itemByName } from './items.js';
 import { FOOD_RECIPES, FOOD_SMELT } from './foods.js';
+import { GEAR_RECIPES } from './gearData.js';
 
 const TAGS = {
   '#planks': (n) => n.endsWith('_planks'),
@@ -128,6 +129,8 @@ shapeless(['sunstone_shard'], 'glowdust', 2, 'magic');
 shaped(['G', 'S'], { G: 'glowdust', S: 'stick' }, 'torch', 8, 'basic');
 
 for (const [out, n, first, ...rest] of FOOD_RECIPES) if (Array.isArray(first)) shaped(first, rest[0], out, n, 'food'); else shapeless([first, ...rest], out, n, 'food');
+
+for (const [out, first, ...rest] of GEAR_RECIPES) { const tab = out.endsWith('_shield') ? 'combat' : 'tools'; if (Array.isArray(first)) shaped(first, rest[0], out, 1, tab); else shapeless([first, ...rest], out, 1, tab); }
 
 // ---- phase 6: weapons, gunpowder, alchemy, enchanting ----
 shaped(['SIS', 'T.T', '.S.'], { S: 'stick', I: 'iron_ingot', T: 'string' }, 'crossbow', 1, 'combat');

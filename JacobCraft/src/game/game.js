@@ -17,6 +17,7 @@ import { WorldSaver } from './save.js';
 import { TREES } from '../world/trees.js';
 import { RNG } from '../core/noise.js';
 import { FirstPerson, holdKind } from './hands.js';
+import { Gear } from './gear.js';
 import { TILE_SIZE, tileData } from './tiles.js';
 
 
@@ -75,7 +76,8 @@ export class Game {
     this.player = new Player(this);
     this.interaction = new Interaction(this);
     this.player.inventory.onChange = () => { this.ui.hotbarDirty = true; };
-    this.player.armor.onChange = () => { this.ui.hotbarDirty = true; };
+    this.player.armor.onChange = this.player.off.onChange = () => { this.ui.hotbarDirty = true; };
+    this.gear = new Gear(this);
     this.mobs && this.mobs.reset();
     this.loadExtra && this.loadExtra(meta);
     if (guest) { this.net = guest; guest.onWorld(); }
@@ -378,7 +380,7 @@ export class Game {
     const p = this.player;
     this.audio.play('death');
     if (!p.creative) {
-      for (const inv of [p.inventory, p.armor]) {
+      for (const inv of [p.inventory, p.armor, p.off]) {
         for (let i = 0; i < inv.size; i++) { const s = inv.slots[i]; if (s) this.entities.dropItem(p.x, p.y + 1, p.z, s.id, s.count, s.dmg, null, stackExtra(s)); }
         inv.clear();
       }
@@ -498,11 +500,12 @@ export class Game {
     const active = this.state === 'playing' && !ui.isOpen && !ui.chatOpen && !p.dead && (input.locked || this.debugActive) && !this.sleeping;
     // ---- input-driven actions
     if (active) {
-      const sens = 0.0022 * (this.settings.sensitivity || 1) * (this.firearms ? 1 - this.firearms.aim * 0.4 : 1);
+      const sens = 0.0022 * (this.settings.sensitivity || 1) * (this.firearms ? 1 - this.firearms.aim * 0.4 : 1) / this.gear.magnify;
       p.yaw -= input.mouse.dx * sens;
       p.pitch -= input.mouse.dy * sens * (this.settings.invertY ? -1 : 1);
       p.pitch = Math.max(-1.5707, Math.min(1.5707, p.pitch));
-      if (input.mouse.wheel) { p.selected = (p.selected + (input.mouse.wheel > 0 ? 1 : -1) + 9) % 9; }
+      if (input.mouse.wheel && this.gear.look > 0.3) this.gear.scroll(input.mouse.wheel);
+      else if (input.mouse.wheel) { p.selected = (p.selected + (input.mouse.wheel > 0 ? 1 : -1) + 9) % 9; }
       for (let i = 1; i <= 9; i++) if (input.keyPressed('Digit' + i)) p.selected = i - 1;
       if (input.was('inventory')) { ui.openInventory(); input.unlock(); }
       if (input.was('drop')) {
@@ -548,6 +551,7 @@ export class Game {
     if (!this.hands) this.hands = new FirstPerson(this);
     this.hands.update(dt);
     this.interaction.update(dt, input, active);
+    this.gear.update(dt, input, active);
 
     // ---- world
     const w = this.world;
@@ -656,7 +660,6 @@ export class Game {
     if (p.flying && p.sprinting) fov *= 1.05;
     if (this.firearms && this.firearms.aim > 0) fov *= 1 - this.firearms.aim * this.firearms.zoomK;
     this.fovCur = this.fovCur ? this.fovCur + (fov - this.fovCur) * Math.min(1, dt * 8) : fov;
-    if (this.zoom) this.fovCur = 20;
     // camera
     let camPos = [p.x, p.eyeY, p.z], yaw = p.yaw, pitch = p.pitch;
     if (this.sleeping) { camPos = [p.x, p.y + 0.3, p.z]; pitch = 0.3; }
@@ -697,7 +700,7 @@ export class Game {
     const sunsetWarm = Math.max(0, 1 - Math.abs(sunDir[1] - 0.05) / 0.2);
     return {
       game: true,
-      camPos, yaw, pitch, fov: this.fovCur * Math.PI / 180, time: this.time, dt,
+      camPos, yaw, pitch, fov: this.gear.fov(this.fovCur) * Math.PI / 180, time: this.time, dt,
       renderDist: this.world.renderDistance, chunks: this.world.chunks.values(),
       sunDir, moonDir, moonPhase, light: cave > 0.01 ? Object.assign({}, L, { sunScatter: L.sunScatter.map(v => v * (1 - cave)) }) : L,
       blockColor: [1.0, 0.62, 0.30],
@@ -717,6 +720,7 @@ export class Game {
   render(dt) {
     if (!this.world || !this.player) return;
     const F = this.frameParams(dt);
+    this.gear.grade(F, dt, F.sunDir[1]);
     if (this.frameHook) this.frameHook(F);
     this.lastF = F;
     this.renderer.render(F);
@@ -796,6 +800,7 @@ export class Game {
 
   drawHand(gl, r, F) {
     if (this.player.riding && this.player.riding.isPlane) return; // both hands are on the stick
+    if (this.gear.look > 0.55) return;                                    // the hands are out of sight, holding the lenses
     if (!this.hands) this.hands = new FirstPerson(this);
     this.hands.draw(gl, r, F);
   }

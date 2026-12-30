@@ -6,11 +6,12 @@ import { HEADER, COMMON } from './shaders.js';
 const TONE = `
 uniform vec3 u_tone;       // exposure * colour grade
 uniform float u_sat;
+uniform float u_nv;        // night vision goggles
 vec3 finish(vec3 c) {
   c *= u_tone;
   c = clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0);
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  return pow(max(mix(vec3(l), c, u_sat), 0.0), vec3(1.0 / 2.2));
+  return pow(max(mix(mix(vec3(l), c, u_sat), vec3(0.22, 1.0, 0.34) * (l * 1.1 + 0.012), u_nv), 0.0), vec3(1.0 / 2.2));
 }
 `;
 

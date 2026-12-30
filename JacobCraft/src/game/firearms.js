@@ -392,8 +392,8 @@ export function installFirearms(game) {
   const prevCmd = game.extraCommand;
   game.extraCommand = (name, args) => {
     if (name === 'kit') {
-      for (const [n, c] of [['assault_rifle', 1], ['rocket_launcher', 1], ['tide_horn', 1], ['thunder_drum', 1], ['rifle_rounds', 256], ['rocket', 32], ['steak', 16], ['healing_potion', 2]]) game.giveItem(I[n], c);
-      ui.chat('Kit ready: AR, RPG, ammo and the Tide Horn. R reloads, right click aims.', '#9cf');
+      for (const [n, c] of [['assault_rifle', 1], ['rocket_launcher', 1], ['tide_horn', 1], ['thunder_drum', 1], ['rifle_rounds', 256], ['rocket', 32], ['storm_shield', 1], ['night_goggles', 1], ['binoculars', 1], ['steak', 16], ['healing_potion', 2]]) game.giveItem(I[n], c);
+      ui.chat('Kit ready: AR, RPG, ammo, boss callers, a Storm Shield, goggles and binoculars. R reloads, right click aims, F blocks, N switches night vision.', '#9cf');
       return true;
     }
     return prevCmd ? prevCmd(name, args) : false;

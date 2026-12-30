@@ -834,7 +834,7 @@ export class Renderer {
       gl.uniform1f(p.u.u_near, this.near); gl.uniform1f(p.u.u_far, this.far);
       gl.uniform1f(p.u.u_time, F.time);
       gl.uniform1f(p.u.u_saturation, F.saturation ?? 1.08);
-      gl.uniform3fv(p.u.u_grade, F.grade || [1, 1, 1]);
+      gl.uniform3fv(p.u.u_grade, F.grade || [1, 1, 1]); gl.uniform1f(p.u.u_nv, F.nv || 0);
       gl.uniform1f(p.u.u_vignette, F.vignette ?? 0.55);
       gl.uniform1f(p.u.u_hurt, F.hurt || 0);
       gl.uniform1f(p.u.u_lava, F.inLava ? 1 : 0);
@@ -870,13 +870,13 @@ export class Renderer {
     const want = Math.max(0.35, Math.min(F.maxExposure || 9, 0.16 * (F.exposureBias || 1) / avg));
     this.expo = this.expo ? this.expo + (want - this.expo) * (1 - Math.exp(-(F.dt || 0) * (want > this.expo ? 1.2 : 2.2))) : want;
     const g = F.grade || ONE3;
-    this.tone = [this.expo * g[0], this.expo * g[1], this.expo * g[2]]; this.sat = F.saturation ?? 1.08;
+    this.tone = [this.expo * g[0], this.expo * g[1], this.expo * g[2]]; this.sat = F.saturation ?? 1.08; this.nv = F.nv || 0;
     const u = F.underwater ? F.underwaterColor || [0.02, 0.08, 0.12] : null;
     this.murk = F.inLava ? [4, 1.2, 0.2, 1.6] : u ? [u[0] * (0.25 + out * 3), u[1] * (0.25 + out * 3), u[2] * (0.25 + out * 3), 0.075] : [0, 0, 0, 0];
   }
   setTone(p) {
     const gl = this.gl, u = p.u;
-    if (u.u_tone) { gl.uniform3fv(u.u_tone, this.tone || ONE3); gl.uniform1f(u.u_sat, this.sat ?? 1); }
+    if (u.u_tone) { gl.uniform3fv(u.u_tone, this.tone || ONE3); gl.uniform1f(u.u_sat, this.sat ?? 1); gl.uniform1f(u.u_nv, this.nv || 0); }
     if (u.u_murk) gl.uniform4fv(u.u_murk, this.murk);
   }
 

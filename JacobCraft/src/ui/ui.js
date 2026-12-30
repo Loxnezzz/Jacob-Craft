@@ -113,6 +113,7 @@ export class UI {
     const hb = el('div', '', wrap); hb.id = 'hotbar';
     this.hslots = [];
     for (let i = 0; i < 9; i++) this.hslots.push(el('div', 'hslot', hb));
+    this.offSlot = el('div', 'hslot hidden', wrap); this.offSlot.id = 'offslot';
     this.sleepEl = el('div', '', hud); this.sleepEl.id = 'sleepFade';
     this.flashEl = el('div', '', hud); this.flashEl.id = 'screenFlash';
   }
@@ -133,7 +134,7 @@ export class UI {
     if (s.ench && Object.keys(s.ench).length) el('i', 'glint', div);
     if (s.count > 1) el('span', 'cnt', div, String(s.count));
     const it = ITEMS[s.id];
-    const dur = it.tool ? it.tool.dur : it.armor ? it.armor.dur : 0;
+    const dur = it.tool ? it.tool.dur : it.armor ? it.armor.dur : it.shield ? it.shield.dur : 0;
     if (dur && s.dmg > 0) {
       const f = Math.max(0, 1 - s.dmg / dur);
       const d = el('div', 'dur', div);
@@ -148,6 +149,7 @@ export class UI {
     if (!p) return;
     if (this.hotbarDirty) {
       for (let i = 0; i < 9; i++) this.renderStackInto(this.hslots[i], p.inventory.slots[i]);
+      const off = p.off && p.off.slots[0]; this.renderStackInto(this.offSlot, off); this.offSlot.classList.toggle('hidden', !off);
       this.hotbarDirty = false;
     }
     if (this._sel !== p.selected) { this._sel = p.selected; for (let i = 0; i < 9; i++) this.hslots[i].classList.toggle('sel', i === p.selected); }
@@ -350,6 +352,7 @@ export class UI {
     if (it.tool && it.tool.dur) html += `<div class="sub">Durability: ${it.tool.dur - (s.dmg || 0)} / ${it.tool.dur}</div>`;
     if (it.tool && it.tool.dmg) html += `<div class="sub">${it.tool.dmg.toFixed(1)} attack damage</div>`;
     if (it.armor) html += `<div class="sub">+${it.armor.pts} armor · ${it.armor.dur - (s.dmg || 0)} / ${it.armor.dur}</div>`;
+    if (it.shield) html += `<div class="sub">Blocks ${Math.round(it.shield.guard * 100)}% · ${it.shield.dur - (s.dmg || 0)} / ${it.shield.dur}</div><div class="sub">Hold right click or F to block</div>`;
     if (it.food) html += `<div class="sub">Restores ${it.food[0] / 2} hunger</div>`;
     if (it.heal) html += `<div class="sub" style="color:#ff8a9a">Heals ${it.heal / 2} hearts</div>`;
     for (const k in it.fx) html += `<div class="sub" style="color:${EFFECT_INFO[k][1]}">${EFFECT_INFO[k][0]} (${Math.floor(it.fx[k] / 60)}:${String(it.fx[k] % 60).padStart(2, '0')})</div>`;
@@ -396,6 +399,7 @@ export class UI {
     const accepts = (st) => {
       if (!st) return true;
       if (ref.accept) return ref.accept(st);
+      if (ref.kind === 'shield') return !!ITEMS[st.id].shield;
       if (ref.kind === 'armor') { const a = ITEMS[st.id].armor; return a && a.slot === ref.armorSlot; }
       if (ref.kind === 'fuel') return true;
       return true;
@@ -444,6 +448,7 @@ export class UI {
       if (it.armor && (this.screen === 'inventory') && !p.armor.slots[it.armor.slot]) {
         p.armor.set(it.armor.slot, s); ref.inv.set(ref.i, null); return;
       }
+      if (it.shield && this.screen === 'inventory' && !p.off.slots[0]) { p.off.set(0, s); ref.inv.set(ref.i, null); return; }
       if (this.container && this.container.quickMoveIn) { if (this.container.quickMoveIn(s, ref)) { pinv.changed(); return; } }
       if (this.container) {
         // furnace: smeltable -> input, fuel -> fuel slot
@@ -640,11 +645,12 @@ export class UI {
       armorCol.style.gap = '0';
       const ghosts = [I.iron_helmet, I.iron_chestplate, I.iron_leggings, I.iron_boots];
       for (let k = 0; k < 4; k++) this.makeSlot(armorCol, { inv: p.armor, i: k, kind: 'armor', armorSlot: k, ghost: ghosts[k] });
+      this.makeSlot(armorCol, { inv: p.off, i: 0, kind: 'shield', ghost: I.iron_shield });
       const pv = el('div', 'player-preview', top);
       const cv = el('canvas', '', pv); cv.width = 132; cv.height = 180;
       const stats = el('div', 'stats-mini', pv);
       let look = [0, 0], armorKey = '';
-      const seen = () => p.armor.slots.map(s => s ? s.id : 0).join(',') + '|' + (p.held() ? p.held().id : 0);
+      const seen = () => p.armor.slots.concat(p.off.slots).map(s => s ? s.id : 0).join(',') + '|' + (p.held() ? p.held().id : 0);
       const redraw = () => {
         armorKey = seen();
         drawPlayerPortrait(cv, p, look[0], look[1], this.tex);

@@ -280,7 +280,7 @@ export class Menus {
       range('Mouse Sensitivity', 'sensitivity', 0.2, 3, 0.05, pct);
       toggle('Invert Mouse', 'invertY');
       const kb = el('div', 'keybinds', d);
-      const NAMES = { forward: 'Walk Forward', back: 'Walk Backward', left: 'Strafe Left', right: 'Strafe Right', jump: 'Jump / Swim', sneak: 'Sneak', sprint: 'Sprint', inventory: 'Inventory', drop: 'Drop Item', reload: 'Reload Gun', aim: 'Aim (hold)', chat: 'Chat', command: 'Command', perspective: 'Camera View', hideHud: 'Hide HUD', debug: 'Debug Info' };
+      const NAMES = { forward: 'Walk Forward', back: 'Walk Backward', left: 'Strafe Left', right: 'Strafe Right', jump: 'Jump / Swim', sneak: 'Sneak', sprint: 'Sprint', inventory: 'Inventory', drop: 'Drop Item', reload: 'Reload Gun', aim: 'Aim (hold)', block: 'Shield Up (hold)', nightVision: 'Night Vision On/Off', chat: 'Chat', command: 'Command', perspective: 'Camera View', hideHud: 'Hide HUD', debug: 'Debug Info' };
       const binds = this.app.input.binds;
       const pretty = (c) => c.replace(/^Key/, '').replace(/^Digit/, '').replace('ControlLeft', 'L-Ctrl').replace('ShiftLeft', 'L-Shift').replace('Space', 'Space');
       for (const k in NAMES) {

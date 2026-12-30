@@ -29,6 +29,7 @@ export class Player {
     this.dead = false;
     this.inventory = new Inventory(36);
     this.armor = new Inventory(4);
+    this.off = new Inventory(1);               // the shield on the left arm
     this.selected = 0;
     this.cursor = null;
     this.gamemode = 'survival';
@@ -98,7 +99,10 @@ export class Player {
     this.inWeb = feet === B.cobweb || head === B.cobweb;
     this.climbing = (BLOCKS[feet].climbable || BLOCKS[head].climbable) && !this.flying;
 
+    const guard = this.game.gear && this.game.gear.blocking;
+    if (guard) this.sprinting = false;
     let speed = this.sprinting ? SPRINT : this.sneaking ? SNEAK : WALK;
+    if (guard && !this.flying) speed *= 0.55;
     if (this.effects.swift) speed *= 1.35;
     if (this.blessings && this.blessings.includes('stormjaw') && !this.flying) speed *= this.game.weather && this.game.weather.rain > 0.3 ? 1.2 : 1.1;
     if (this.effects.slow) speed *= 0.5;
@@ -314,6 +318,7 @@ export class Player {
   // returns true if damage applied
   damage(amount, cause = 'generic', bypassArmor = false, source = null) {
     if (this.dead || this.creative && cause !== 'void') return false;
+    if (!bypassArmor && this.game.gear) { amount = this.game.gear.guard(amount, cause, source); if (amount <= 0) return false; }
     if (this.invuln > 0 && cause !== 'void' && cause !== 'starve' && cause !== 'drown') {
       if (amount <= this.lastDamage) return false;
       amount -= this.lastDamage;
@@ -381,7 +386,7 @@ export class Player {
     return {
       x: this.x, y: this.y, z: this.z, yaw: this.yaw, pitch: this.pitch,
       health: this.health, food: this.food, saturation: this.saturation, air: this.air,
-      inventory: this.inventory.toJSON(), armor: this.armor.toJSON(), selected: this.selected,
+      inventory: this.inventory.toJSON(), armor: this.armor.toJSON(), off: this.off.toJSON(), nvOff: this.nvOff ? 1 : 0, selected: this.selected,
       gamemode: this.gamemode, spawn: this.spawn, flying: this.flying, xp: this.xp, effects: this.effects, blessings: this.blessings || [],
       riding: this.riding && this.riding.persistent === true ? { kind: this.riding.kind || this.riding.type, x: this.riding.x, y: this.riding.y, z: this.riding.z } : null,
     };
@@ -390,7 +395,7 @@ export class Player {
     if (!d) return;
     this.x = d.x; this.y = d.y; this.z = d.z; this.yaw = d.yaw || 0; this.pitch = d.pitch || 0;
     this.health = d.health ?? 20; this.food = d.food ?? 20; this.saturation = d.saturation ?? 5; this.air = d.air ?? 300;
-    this.inventory.load(d.inventory); this.armor.load(d.armor);
+    this.inventory.load(d.inventory); this.armor.load(d.armor); this.off.load(d.off || []); this.nvOff = !!d.nvOff;
     this.selected = d.selected || 0;
     this.gamemode = d.gamemode || 'survival';
     this.spawn = d.spawn || null;

@@ -2,7 +2,7 @@
 import { mat4 } from '../core/math.js';
 import { ITEMS, I } from './items.js';
 import { PAT } from '../mobs/models.js';
-import { drawArm, armorNames } from '../gfx/human.js';
+import { drawArm, drawShield, armorNames } from '../gfx/human.js';
 import { currentLook } from './playerModel.js';
 import { heldModel, pushHeldModel, SIGHTS } from '../gfx/heldModels.js';
 
@@ -70,6 +70,8 @@ export class FirstPerson {
       tool: [0.45, -0.5, -0.3, 0.55, 0.2, 0.17], // rotY, rotX, rotZ, scale, grip x, grip y
       bowRot: [-0.55, 1.2, 0.2, 0.46, 0.22, -0.22], // rotY, rotZ, rotY per draw, scale, grip x, grip y
       // 3D held models: aim yaw, pitch, roll, offset x/y/z, scale
+      // shield: x, y, z, turn y/x/z at rest and raised; size of a pixel
+      shield: { rest: [-0.52, -0.42, -0.64, 0.95, 0.12, 0.14], up: [-0.2, -0.2, -0.52, 0.16, -0.04, 0.05], size: 0.027 },
       model: { crossbow: [0.05, 0.03, 0, 0, 0, 0, 1], gun: [0.06, 0.03, 0, 0, 0.02, 0, 1.2], spear: [0.08, 0.06, 0, 0, 0, 0, 1] },
     };
   }
@@ -141,7 +143,9 @@ export class FirstPerson {
       if (q[6]) mat4.rotateX(Wr, Wr, q[6]);
       if (q[7]) mat4.rotateZ(Wr, Wr, q[7]);
     };
-    if (eat > 0) {
+    const gear = g.gear, raise = gear && it && it.optic ? easeInOut(gear.look) : 0;
+    if (raise > 0) applyPose([-0.27 * raise, 0.22 * raise, 0.2 * raise, 0, 0.5 * raise, 0, 0, 0]);
+    else if (eat > 0) {
       const b = Math.abs(Math.sin(eat * 16)) * 0.035;
       const e = easeOut(clamp(eat * 4, 0, 1));
       applyPose([-0.22 * e, (0.13 - b) * e, 0.1 * e, 0.35 * e, 0.55 * e, 0, 0, 0]);
@@ -210,6 +214,21 @@ export class FirstPerson {
         mat4.rotateY(MM, MM, Q[0]); mat4.rotateX(MM, MM, Q[1]); if (Q[2]) mat4.rotateZ(MM, MM, Q[2]);
         if (Q[6] !== 1) mat4.scale(MM, MM, Q[6], Q[6], Q[6]);
         pushHeldModel(er, model, MM, r.invView, light);
+      }
+      // ---- the shield on the left arm: resting low at the side, or held up in front ----
+      const sh = gear && gear.shield;
+      if (sh) {
+        const u = clamp(gear.up, 0, 1), both = modern || kind === 'bow' || kind === 'crossbow' || kind === 'gun', low = (both ? 0.5 : 0) * (1 - u), Q = this.cfg.shield;
+        if (!(both && u < 0.05)) {
+          const SM = mat4.create(), mix = (i) => Q.rest[i] + (Q.up[i] - Q.rest[i]) * u, bash = gear.bashT > 0.5 ? Math.sin((0.8 - gear.bashT) / 0.3 * Math.PI) : 0;
+          SM.set(G);
+          mat4.translate(SM, SM, mix(0) + (gear.kick || 0) * 0.02, mix(1) - low, mix(2) + (gear.kick || 0) * 0.07 - bash * 0.22);
+          const LM = mat4.create(); LM.set(SM);
+          mat4.rotateY(SM, SM, mix(3)); mat4.rotateX(SM, SM, mix(4) - (gear.kick || 0) * 0.12); mat4.rotateZ(SM, SM, mix(5));
+          mat4.scale(SM, SM, Q.size, Q.size, Q.size);
+          drawShield(er, r.invView, SM, ITEMS[sh.id].name, light);
+          if (u > 0.15) { mat4.translate(LM, LM, -0.01, -0.01, 0.05); mat4.rotateY(LM, LM, -0.75); mat4.rotateX(LM, LM, 0.75); drawArm(er, r.invView, LM, look, worn, light, C.armSize * 0.85, true, 1.6); }
+        }
       }
       const vpSave = r.viewProj; r.viewProj = vp;
       er.drawBoxes(F, false);

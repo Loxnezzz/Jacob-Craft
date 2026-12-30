@@ -1072,6 +1072,7 @@ uniform float u_far;
 uniform float u_time;
 uniform float u_saturation;
 uniform vec3 u_grade;
+uniform float u_nv;
 uniform float u_vignette;
 uniform float u_hurt;
 uniform float u_lava;
@@ -1139,6 +1140,7 @@ void main() {
   col = aces(col);
   float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(l), col, u_saturation);
+  if (u_nv > 0.0) col = mix(col, vec3(0.22, 1.0, 0.34) * (l * 1.1 + 0.012), u_nv);   // night vision goggles
   vec2 q = v_uv - 0.5;
   col *= 1.0 - dot(q, q) * u_vignette;
   if (u_hurt > 0.0) col = mix(col, vec3(0.6, 0.0, 0.0), u_hurt * smoothstep(0.2, 0.75, length(q)) * 0.6);

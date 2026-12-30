@@ -233,7 +233,7 @@ export class Mob extends Entity {
     // taming
     if (def.tame && !this.tamed && it && def.tame.item && it.name === def.tame.item) {
       g.interaction.consumeHeld();
-      if (Math.random() < def.tame.chance) {
+      if (Math.random() < def.tame.chance || charmed(player)) {
         this.tamed = true; this.owner = 'player'; this.persistent = true; this.angryT = 0; this.target = null;
         g.particles.hearts(this.x, this.y + this.h, this.z);
         g.ui.chat(`You tamed a ${def.name}!`, '#7f7');
@@ -287,7 +287,7 @@ export class Mob extends Entity {
       this.rearing = Math.max(this.rearing || 0, Math.abs(Math.sin(this.age * 6)) * 0.8);
       this.yaw += Math.sin(this.age * 5) * dt * 3;
       if (this.taming <= 0) {
-        if (Math.random() < this.def.tame.chance) { this.tamed = true; this.persistent = true; this.game.particles.hearts(this.x, this.y + 1.8, this.z); this.game.ui.chat('The horse is tamed! Give it a saddle to ride.', '#7f7'); }
+        if (Math.random() < this.def.tame.chance || charmed(this.rider)) { this.tamed = true; this.persistent = true; this.game.particles.hearts(this.x, this.y + 1.8, this.z); this.game.ui.chat('The horse is tamed! Give it a saddle to ride.', '#7f7'); }
         else { this.game.audio.mob('neigh', this); }
         this.rearing = 0;
         this.dismount();
@@ -789,6 +789,9 @@ export class Mob extends Entity {
   }
 }
 
+// heart-shaped glasses win over any animal
+function charmed(p) { const s = p && p.armor && p.armor.slots[0]; return !!(s && ITEMS[s.id].armor && ITEMS[s.id].armor.love); }
+
 // ---------------------------------------------------------------- projectile
 export class Projectile extends Entity {
   constructor(game, owner, x, y, z, vx, vy, vz, kind, dmg) {
@@ -844,7 +847,16 @@ export class Projectile extends Entity {
       const { dmg, owner, kind } = this;
       g.net.as(e, () => { if (e.damage(dmg, 'mob', false, owner)) { e.knockX = dir[0] / l * 3; e.knockZ = dir[2] / l * 3; if (kind === 'ice') e.effects.slow = 4; if (kind === 'fire') e.fireTime = 4; } });
     } else if (e === g.player) {
-      if (g.player.damage(this.dmg, 'mob', false, this.owner)) {
+      const gear = g.gear; if (gear) { gear.shot = this; gear.bounced = false; }
+      const hurt = g.player.damage(this.dmg, 'mob', false, this.owner);
+      if (gear) gear.shot = null;
+      if (gear && gear.bounced && !this._ghost) {
+        // a mirror shield sends it straight back to whoever fired it
+        const o = this.owner, v = Math.max(18, l) * 1.1, tx = o.x - this.x, ty = o.y + (o.h || 1.6) * 0.6 - this.y, tz = o.z - this.z, d = Math.hypot(tx, ty, tz) || 1;
+        this.vx = tx / d * v; this.vy = ty / d * v + this.grav * d / v * 0.5; this.vz = tz / d * v; this.owner = g.player; this.dmg *= 1.5; this.hitSet = null; this.life = 8; this.age = 0;
+        g.audio.play('ricochet', this); return;
+      }
+      if (hurt) {
         g.player.knockX = this.vx / l * 3; g.player.knockZ = this.vz / l * 3;
         if (this.kind === 'ice') g.player.effects.slow = 4;
         if (this.kind === 'fire') g.player.fireTime = 4;

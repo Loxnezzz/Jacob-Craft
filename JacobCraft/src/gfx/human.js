@@ -6,6 +6,7 @@ import { PAT } from '../mobs/models.js';
 import { skinLayout, lookBoxes, skinData, normalizeLook } from './skin.js';
 import { armorLook } from './armorLooks.js';
 import { heldModel, pushHeldModel } from './heldModels.js';
+import { shieldBoxes } from './shieldModels.js';
 import { paintModel } from './portrait.js';
 import { ITEMS } from '../game/items.js';
 import { BLOCKS, SHAPE, TINT, BLOCK_FACE_TEX, BLOCK_FRONT_TEX, texLayer } from '../world/blocks.js';
@@ -39,7 +40,8 @@ export function buildHuman(look, armor = []) {
   const A = armorLook(armor), helmet = !!armor[0];
   // plates widen the body, so the arms move out by as much and hang beside them, not inside
   const wide = Math.max(4, ...A.body.filter(b => b.o[1] < 8 && b.o[1] + b.s[1] > 0.5).map(b => Math.max(-b.o[0], b.o[0] + b.s[0]))), ax = 4 + aw / 2 + (wide > 4 ? Math.min(1.5, wide - 4 + (A.armR.length ? 0.45 : 0.25)) : 0);
-  const X = lookBoxes(look, { helmet: helmet && !A.keepHair, noHat: helmet, noBack: A.coversBack });
+  // glasses leave hair and hat alone, but only one pair fits on a nose
+  const X = lookBoxes(A.keepHat && look.glasses !== 'none' ? Object.assign({}, look, { glasses: 'none' }) : look, { helmet: helmet && !A.keepHair, noHat: helmet && !A.keepHat, noBack: A.coversBack });
   const parts = [], index = {};
   const add = (name, parent, at, boxes, extra) => {
     const pi = parent ? index[parent] : -1, pp = pi >= 0 ? parts[pi].pivot : [0, 0, 0];
@@ -88,10 +90,11 @@ function pushParts(er, m, mats, layer, light, only, foreOnly = false) {
   }
 }
 
-export const armorNames = (inv) => inv.slots.map(s => s ? ITEMS[s.id].name : null);
+// what to draw on a body: the four armour slots, then the shield, then binoculars held to the eyes
+export const armorNames = (inv, off = null, optic = null) => { const n = inv.slots.map(s => s ? ITEMS[s.id].name : null), s = off && off.slots[0]; if (s || optic) n.push(s ? ITEMS[s.id].name : null); if (optic) n.push(optic); return n; };
 
 // s: { x, y, z, yaw, pitch, vx, vy, vz, bobPhase, bobAmt, sprinting, onGround, flying, sneaking, riding, swing, held: {id, loaded, ammo},
-//      armor: [names], look, hurtTime, bow, load, eating, bed: {x, z, yaw} when asleep }   memo: any object kept between frames
+//      armor: [names], block (shield up), optic (binoculars up), look, hurtTime, bow, load, eating, bed: {x, z, yaw} when asleep }   memo: any object kept between frames
 export function drawHuman(game, er, F, s, memo) {
   const look = s.look, m = modelFor(memo, look, s.armor), mats = memo.mats, t = game.time;
   const dtF = F.dt || 0.016;
@@ -111,7 +114,7 @@ export function drawHuman(game, er, F, s, memo) {
   // rx > 0 tips a part forward and swings a hanging limb back; rx < 0 raises it forward
   const S = (n, rx = 0, ry = 0, rz = 0, tx = 0, ty = 0, tz = 0) => { const i = m.index[n]; if (i === undefined) return; const q = P[i]; q[0] -= rx; q[1] += ry; q[2] += rz; q[3] += tx; q[4] += ty; q[5] += tz; };
   const amt = s.bobAmt || 0, walk = Math.sin(s.bobPhase || 0) * amt * (s.sprinting ? 1.15 : 0.85);
-  const held = s.held && s.held.id && !s.tilt && !s.chute ? s.held : null, it = held ? ITEMS[held.id] : null, tool = it && it.tool;
+  const held = s.held && s.held.id && !s.tilt && !s.chute && !s.optic ? s.held : null, it = held ? ITEMS[held.id] : null, tool = it && it.tool;
   if (s.bed) { S('armL', 0, 0, -0.04); S('armR', 0, 0, 0.04); }
   else {
     if (s.riding) { S('legL', -1.4, 0.3); S('legR', -1.4, -0.3); }
@@ -127,9 +130,17 @@ export function drawHuman(game, er, F, s, memo) {
     else if (tool && (tool.type === 'crossbow' || tool.type === 'gun')) { S('armR', -1.4, 0.15); S('armL', -1.42, -0.55); }
     else if (it && !s.swing) S('armR', -0.32);
     if (s.eating) { S('armR', -1.2 + Math.sin(t * 16) * 0.12, 0.5); S('head', 0.15); }
+    if (s.optic) { S('armL', -1.95, -0.42); S('armR', -1.95, 0.42); }
     if (s.tilt) { S('armL', -0.95, 0.28); S('armR', -0.62, -0.28); }                                       // both hands on the stick
     if (s.chute) { S('armL', -2.7, 0, 0.2); S('armR', -2.4, 0, -0.2); S('legL', -0.25); S('legR', 0.1); }
     S('head', -(s.pitch - (s.tilt ? s.tilt[0] : 0)), headYaw);
+    // shield up: the forearm comes forward and the shield turns to face the danger
+    const b = memo.guard = (memo.guard || 0) + ((s.block ? 1 : 0) - (memo.guard || 0)) * Math.min(1, dtF * 14), sh = m.index.shield;
+    if (sh !== undefined && b > 0.01) {
+      const q = P[m.index.armL], w = P[sh], up = 1.2, nod = clamp(s.pitch, -0.7, 0.7) * 0.6;
+      q[0] = q[0] * (1 - b) + (up + nod) * b; q[1] = q[1] * (1 - b) + clamp(headYaw, -0.8, 0.8) * b; q[2] *= 1 - b;
+      w[0] -= up * b; w[1] *= 1 - b; w[3] += 6.4 * b; w[4] -= 5 * b; w[5] -= 0.6 * b;
+    }
   }
   // things that move on their own: capes lift with speed, wings beat, propellers turn
   for (let i = 6; i < m.parts.length; i++) {
@@ -199,6 +210,17 @@ export function drawArm(er, invView, M, look, armor, light, size, left = false, 
   pushParts(er, m, mats, er.skinLayer(look), light, set, true);
 }
 
+// A shield in your own view. M: view-space matrix with the grip at the origin, front facing -z, one unit = one shield pixel.
+const shieldMemo = {};
+export function drawShield(er, invView, M, name, light) {
+  const bs = shieldMemo[name] || (shieldMemo[name] = shieldBoxes(name)), A = mat4.create(), glow = [light[0], light[1], light[2], 0];
+  mat4.multiply(A, invView, M);
+  bs.forEach((b, k) => {
+    TMP.set(A); mat4.translate(TMP, TMP, b.o[0], b.o[1], b.o[2]); mat4.scale(TMP, TMP, b.s[0], b.s[1], b.s[2]);
+    glow[3] = b.e || 0; er.pushBox(TMP, b.c, b.p, b.c2, b.pa, b.s[0], b.s[1], b.s[2], k, b.e ? glow : light);
+  });
+}
+
 // ---------------------------------------------------------------- software-drawn portraits
 // view: { yaw, pitch, midY, span, lookX, lookY, held: {id}, ground, walk }
 export function paintHuman(canvas, look, armor, view = {}) {
@@ -214,6 +236,7 @@ export function paintHuman(canvas, look, armor, view = {}) {
   const poseOf = (pt) => {
     const q = POSE[pt.name], r = pt.rest;
     if (q) return q;
+    if (pt.name === 'shield') return [0.12, 0.62, 0.06];                                               // turned so its front can be seen
     if (pt.sway) return [r[0] - (view.walk ? 0.35 : 0.05) - sway, r[1], r[2]];
     if (pt.flap) return [r[0], r[1] + pt.flap * Math.sin(t * 2) * 0.12, r[2]];
     if (pt.spin) return [0, t * pt.spin, 0];

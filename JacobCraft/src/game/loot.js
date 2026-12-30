@@ -26,6 +26,19 @@ export const LOOT = {
   sky: [['diamond', 3, 6, 1], ['emerald', 4, 9, 1], ['frostite_shard', 2, 6, 0.7], ['sunstone_shard', 2, 6, 0.7], ['magic_wand', 1, 1, 0.4], ['swift_potion', 1, 2, 0.6], ['propeller', 1, 1, 0.4], ['plane_engine', 1, 1, 0.4]],
 };
 
+// update 1.1: glasses, goggles, shields and treats turn up in the same chests
+const MORE = {
+  village: [['cookie', 2, 6, 0.4], ['cheese', 1, 2, 0.3], ['round_glasses', 1, 1, 0.1], ['wooden_shield', 1, 1, 0.12], ['tomato', 1, 3, 0.35], ['corn', 1, 3, 0.35], ['potato', 1, 3, 0.35]],
+  smithy: [['iron_shield', 1, 1, 0.22]], ruins: [['iron_shield', 1, 1, 0.12]], mineshaft: [['night_goggles', 1, 1, 0.12], ['lollipop', 1, 3, 0.2]],
+  shipwreck: [['binoculars', 1, 1, 0.15], ['chocolate', 1, 3, 0.25]], pirate: [['binoculars', 1, 1, 0.25], ['iron_shield', 1, 1, 0.2]], lighthouse: [['binoculars', 1, 1, 0.5], ['sunglasses', 1, 1, 0.3]],
+  castle: [['iron_shield', 1, 1, 0.5]], royal: [['mirror_shield', 1, 1, 0.3], ['golden_apple', 1, 2, 0.5]], airstrip: [['binoculars', 1, 1, 0.3], ['sunglasses', 1, 1, 0.35], ['night_goggles', 1, 1, 0.2]],
+  plane_wreck: [['sunglasses', 1, 1, 0.3], ['binoculars', 1, 1, 0.2]], temple: [['golden_apple', 1, 1, 0.3], ['ember_shield', 1, 1, 0.1]], jungle: [['golden_apple', 1, 1, 0.25], ['banana', 1, 4, 0.5]],
+  igloo: [['frost_shield', 1, 1, 0.3], ['ice_cream', 1, 2, 0.4]], camp: [['wooden_shield', 1, 1, 0.3], ['night_goggles', 1, 1, 0.12]], cottage: [['heart_glasses', 1, 1, 0.3], ['cookie', 2, 5, 0.4]],
+  dungeon: [['iron_shield', 1, 1, 0.25], ['night_goggles', 1, 1, 0.2], ['golden_apple', 1, 1, 0.2]], sky: [['storm_shield', 1, 1, 0.35], ['star_glasses', 1, 1, 0.5], ['golden_apple', 1, 2, 0.6]], shrine: [['cotton_candy', 1, 3, 0.4], ['star_glasses', 1, 1, 0.12]],
+  treehouse: [['binoculars', 1, 1, 0.25], ['cookie', 2, 5, 0.4]], ancient: [['round_glasses', 1, 1, 0.2]], wizard: [['round_glasses', 1, 1, 0.3], ['glasses_3d', 1, 1, 0.12]],
+};
+for (const k in MORE) LOOT[k].push(...MORE[k]);
+
 export function rollLoot(table, inv) {
   const t = LOOT[table] || LOOT.village;
   const slots = [...Array(inv.size).keys()].sort(() => Math.random() - 0.5);

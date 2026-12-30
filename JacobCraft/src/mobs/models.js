@@ -486,7 +486,7 @@ export function eyes(x, y, z, h, w, lid, col = '#6a4424') {
       box([-2.15, -3.1, -12], [4.3, 4.6, 6], '#7a4a26', PAT.fur, '#5a3418'),            // long muzzle
       box([-2.25, -3.2, -12.6], [4.5, 3.2, 1.4], '#3a2a22', PAT.noise),                 // soft nose
       box([-1.6, -1.6, -12.7], [0.9, 1, 0.2], '#141010', PAT.flat), box([0.7, -1.6, -12.7], [0.9, 1, 0.2], '#141010', PAT.flat),
-      box([-1.3, 2.8, -6], [2.6, 1.3, 3], '#2e1e12', PAT.fur),                          // forelock
+      box([-1.3, 2.8, -5], [2.6, 1.3, 2.4], '#5a3418', PAT.fur),                          // forelock
     ].concat(E), lids: Lid },
     ears: { pivot: [1.7, 3, -1.8], rx: -0.25, rz: 0.12, boxes: [box([-0.7, 0, -0.6], [1.4, 3.2, 1.2], '#7a4a26', PAT.fur)] },
     tail: { pivot: [0, 23.5, 11.5], rx: 0.25, boxes: [box([-1.2, -2.2, -0.8], [2.4, 3.2, 3], '#2e1e12', PAT.fur)], tip: { pivot: [0, 22, 13.5], rx: 0.2, boxes: [box([-1.6, -13.5, -1.4], [3.2, 14.5, 2.8], '#2e1e12', PAT.fur)] } },

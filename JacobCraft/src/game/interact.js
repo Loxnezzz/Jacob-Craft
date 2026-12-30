@@ -71,6 +71,12 @@ export class Interaction {
     this.updateTarget();
     const t = this.target;
 
+    // ---- a raised shield, or something held to the eyes, comes before everything else ----
+    if (g.gear) {
+      const hs = p.held();
+      if (g.gear.control(input, t, hs, hs ? ITEMS[hs.id] : null, this)) { this.mining = null; this.eating = null; this.bowDraw = 0; if (g.weaponRelease) g.weaponRelease(); return; }
+    }
+
     // ---- modern firearms take over both buttons: left fires, right aims ----
     const gs = p.held(), gi = gs ? ITEMS[gs.id] : null;
     if (gi && gi.tool && gi.tool.modern && g.firearms && !(p.riding && (p.riding.isDragon || p.riding.guns))) {
@@ -297,6 +303,7 @@ export class Interaction {
     }
     if (!it) return;
     // item uses that target blocks
+    if (g.gear && (it.armor || it.shield)) { g.gear.wear(held); this._lastUseWasInteract = true; return; }
     if (it.name === 'bucket') return this.useBucket();
     if (it.name === 'glass_bottle') return this.fillBottle();
     if (it.fill === 'water' || it.fill === 'lava') return this.placeLiquid(t, it.fill === 'water' ? B.water : B.lava, held);

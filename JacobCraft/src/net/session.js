@@ -21,11 +21,11 @@ import { ItemEntity } from '../game/entities.js';
 import { XPOrb } from '../game/magic.js';
 import { PrimedTNT } from '../game/combat.js';
 
-export const PROTO = 1, MAX_PLAYERS = 8;
+export const PROTO = 2, MAX_PLAYERS = 8;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const keyOf = (x, z) => (x >> 4) + ',' + (z >> 4);
 // sounds a player makes themselves are played without a place; others hear them from where that player stands
-const MY_SOUNDS = new Set(['gunshot', 'blunderbuss', 'rifle', 'rifle_reef', 'rocket_launch', 'crossbow_fire', 'bow', 'spear_throw', 'hurt', 'death', 'burp', 'eat', 'drink', 'tide_horn', 'thunder_drum', 'magic', 'swing', 'break_tool']);
+const MY_SOUNDS = new Set(['gunshot', 'blunderbuss', 'rifle', 'rifle_reef', 'rocket_launch', 'crossbow_fire', 'bow', 'spear_throw', 'hurt', 'death', 'burp', 'eat', 'drink', 'tide_horn', 'thunder_drum', 'magic', 'swing', 'break_tool', 'shield_block', 'shield_perfect']);
 const OWN_EARS = new Set(['flutter', 'rocket_fly']);
 const FX = ['blockBreak', 'poof', 'hearts', 'crit', 'sparkle'];
 
@@ -100,7 +100,7 @@ class Session {
   myInfo() {
     const g = this.g, p = this.me, inv = p.inventory, room = {}; let free = 0;
     for (const s of inv.slots) { if (!s) { free++; continue; } if (stackExtra(s)) continue; const left = maxStack(s.id) - s.count; if (left > 0 && !s.dmg) room[s.id] = (room[s.id] || 0) + left; }
-    return { name: cleanName(g.settings.playerName), look: currentLook(g.settings), held: cloneStack(p.held()), sel: p.selected, armor: p.armor.slots.map(s => (s ? s.id : 0)), bless: p.blessings || [], hp: Math.ceil(p.health), free, room };
+    return { name: cleanName(g.settings.playerName), look: currentLook(g.settings), held: cloneStack(p.held()), sel: p.selected, armor: p.armor.slots.concat(p.off.slots).map(s => (s ? s.id : 0)), bless: p.blessings || [], hp: Math.ceil(p.health), free, room };
   }
   infoChanges() {
     const i = this.myInfo(), was = this._info || (this._info = {}), out = {}; let any = false;
@@ -274,7 +274,7 @@ export class HostSession extends Session {
     this.announce(`${rp.name} joined the game`);
     this.app.mp.changed();
   }
-  infoOf(p) { return { name: p.name, look: p.look, held: p.stack, armor: p.armor.slots.map(s => (s ? s.id : 0)), hp: p.health }; }
+  infoOf(p) { return { name: p.name, look: p.look, held: p.stack, armor: p.armor.slots.concat(p.off.slots).map(s => (s ? s.id : 0)), hp: p.health }; }
   announce(t) { this.g.ui.chat(t, '#ffe070'); this.cast(['ui', 'chat', [t, '#ffe070']]); }
   leave(peer) {
     if (!peer.in) return; peer.in = false;

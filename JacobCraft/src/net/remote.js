@@ -201,10 +201,10 @@ export function makeShot(g, d) {
 // ---------------------------------------------------------------- another player
 // On the host this also stands in for that player whenever a creature, an item on the ground or a blast deals with them:
 // it answers like the real Player would, and passes what happened on to that player's own computer.
-const F = { sprint: 1, ground: 2, fly: 4, sneak: 8, ride: 16, eat: 32, chute: 64, dead: 128, creative: 256, sleep: 512, wet: 1024, eyeWet: 2048 };
+const F = { sprint: 1, ground: 2, fly: 4, sneak: 8, ride: 16, eat: 32, chute: 64, dead: 128, creative: 256, sleep: 512, wet: 1024, eyeWet: 2048, block: 4096, optic: 8192, optic1: 16384 };
 export function packPlayer(s, p) {
   const f = (s.sprinting ? F.sprint : 0) | (s.onGround ? F.ground : 0) | (s.flying ? F.fly : 0) | (s.sneaking ? F.sneak : 0) | (s.riding ? F.ride : 0) | (s.eating ? F.eat : 0) | (s.chute ? F.chute : 0)
-    | (p.dead ? F.dead : 0) | (p.creative ? F.creative : 0) | (s.bed ? F.sleep : 0) | (p.liquid.inWater ? F.wet : 0) | (p.liquid.eyeInWater ? F.eyeWet : 0);
+    | (p.dead ? F.dead : 0) | (p.creative ? F.creative : 0) | (s.bed ? F.sleep : 0) | (p.liquid.inWater ? F.wet : 0) | (p.liquid.eyeInWater ? F.eyeWet : 0) | (s.block ? F.block : 0) | (s.optic ? s.armor[5] === 'spyglass' ? F.optic1 : F.optic : 0);
   const a = [r2(s.x), r2(s.y), r2(s.z), r2(s.yaw), r2(s.pitch), f, r2(s.swing), r2(s.bow), r2(s.load), r2(s.hurtTime > 0 ? s.hurtTime : 0), r2(s.bobAmt)];
   if (s.bed) a[11] = [r2(s.bed.x), r2(s.bed.z), r2(s.bed.yaw)]; else if (s.tilt) a[11] = s.tilt.map(r2);
   return a;
@@ -222,6 +222,7 @@ export class RemotePlayer extends Entity {
     this.free = 36; this.room = {};
     const me = this;
     this.armor = { size: 4, slots: [null, null, null, null], changed() {} };
+    this.off = { size: 1, slots: [null], changed() {} };
     this.inventory = {
       size: 36, slots: [], changed() {},
       count: () => 0, remove: () => 0, get: () => null,
@@ -259,7 +260,7 @@ export class RemotePlayer extends Entity {
     if (i.name !== undefined) this.name = cleanName(i.name);
     if (i.look !== undefined) this.look = normalizeLook(i.look);
     if (i.held !== undefined) this.stack = okStack(i.held);
-    if (Array.isArray(i.armor)) { this.armor.slots = [0, 1, 2, 3].map(k => (ITEMS[i.armor[k]] && ITEMS[i.armor[k]].armor ? { id: i.armor[k], count: 1, dmg: 0 } : null)); this.names = armorNames(this.armor); }
+    if (Array.isArray(i.armor)) { this.armor.slots = [0, 1, 2, 3].map(k => (ITEMS[i.armor[k]] && ITEMS[i.armor[k]].armor ? { id: i.armor[k], count: 1, dmg: 0 } : null)); this.off.slots = [ITEMS[i.armor[4]] && ITEMS[i.armor[4]].shield ? { id: i.armor[4], count: 1, dmg: 0 } : null]; this.names = armorNames(this.armor, this.off); this.names1 = {}; for (const n of ['binoculars', 'spyglass']) this.names1[n] = armorNames(this.armor, this.off, n); }
     if (i.free !== undefined) { this.free = int(i.free, 0, 0, 36); this.room = {}; if (i.room && typeof i.room === 'object') for (const k of Object.keys(i.room).slice(0, 60)) if (ITEMS[k]) this.room[k] = int(i.room[k], 0, 0, 6400); }
     if (Array.isArray(i.bless)) this.blessings = i.bless.filter(b => typeof b === 'string').slice(0, 12);
     if (i.hp !== undefined) this.health = num(i.hp, 20, 0, 100);
@@ -292,9 +293,10 @@ export class RemotePlayer extends Entity {
   }
   render(er, Fr) {
     const s = this.s; if (!s || this.isDead) return;
+    const eyes = this.flags & F.optic ? 'binoculars' : this.flags & F.optic1 ? 'spyglass' : '';
     drawHuman(this.game, er, Fr, {
       x: this.x, y: this.y, z: this.z, yaw: this.yaw, pitch: this.pitch, vx: this.vx, vy: this.vy, vz: this.vz, bobPhase: this.bobPhase || 0, bobAmt: s.bobAmt, sprinting: this.sprinting, onGround: this.onGround, flying: this.flying,
-      sneaking: this.sneaking, riding: !!(this.flags & F.ride), swing: s.swing, held: this.stack, armor: this.names, look: this.look, hurtTime: s.hurtTime, bow: s.bow, load: s.load, eating: !!(this.flags & F.eat), bed: s.bed, tilt: s.tilt, chute: !!(this.flags & F.chute),
+      sneaking: this.sneaking, riding: !!(this.flags & F.ride), swing: s.swing, held: this.stack, armor: eyes && this.names1 ? this.names1[eyes] : this.names, block: !!(this.flags & F.block), optic: !!eyes, look: this.look, hurtTime: s.hurtTime, bow: s.bow, load: s.load, eating: !!(this.flags & F.eat), bed: s.bed, tilt: s.tilt, chute: !!(this.flags & F.chute),
     }, this.memo);
   }
 
@@ -315,6 +317,11 @@ export class RemotePlayer extends Entity {
     if (this.invuln > 0) { if (amount <= this.lastDamage) return false; } else this.invuln = 0.5;
     this.lastDamage = amount;
     this.tell(['dmg', r2(amount), cause, bypass ? 1 : 0, source && okPos([source.x, source.y, source.z]) ? { name: source.name ? String(source.name).slice(0, 40) : undefined, x: r2(source.x), y: r2(source.y), z: r2(source.z) } : null]);
+    // behind a raised shield they will stop it themselves: no knockback, no burning
+    if ((this.flags & F.block) && this.off.slots[0] && !bypass && (cause === 'mob' || cause === 'player') && source && okPos([source.x, source.y, source.z])) {
+      const dx = source.x - this.x, dz = source.z - this.z, l = Math.hypot(dx, dz) || 1;
+      if ((-Math.sin(this.yaw) * dx - Math.cos(this.yaw) * dz) / l > 0.2) return false;
+    }
     return true;
   }
   // hit by another player

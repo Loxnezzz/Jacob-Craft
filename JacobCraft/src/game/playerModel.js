@@ -15,7 +15,7 @@ export function playerState(game) {
   return {
     x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, vx: p.vx, vy: p.vy, vz: p.vz, bobPhase: p.bobPhase, bobAmt: p.bobAmt,
     sprinting: p.sprinting, onGround: p.onGround, flying: p.flying, sneaking: p.sneaking, riding: !!p.riding, swing: p.swing, held: p.held(),
-    armor: armorNames(p.armor), look: currentLook(game.settings), hurtTime: p.hurtTime, bow: ia.bowDraw || 0, load: ia.loadT || 0, eating: !!ia.eating,
+    armor: armorNames(p.armor, p.off, game.gear && game.gear.opticName), block: !!(game.gear && game.gear.blocking), optic: !!(game.gear && game.gear.opticName), look: currentLook(game.settings), hurtTime: p.hurtTime, bow: ia.bowDraw || 0, load: ia.loadT || 0, eating: !!ia.eating,
     bed: sl ? bed || { x: p.x, z: p.z, yaw: p.yaw } : null, tilt: p.riding && p.riding.riderTilt ? p.riding.riderTilt() : null, chute: !!p.chute,
   };
 }
@@ -28,5 +28,5 @@ export function installPlayerModel(game) {
 // the inventory picture: you, in your clothes and armour, holding whatever is in your hand; the head follows the mouse
 export function drawPlayerPortrait(canvas, p, lookX = 0, lookY = 0, tex = null) {
   const h = p.held();
-  paintHuman(canvas, currentLook(p.game.settings), armorNames(p.armor), { lookX, lookY, held: h, tex });
+  paintHuman(canvas, currentLook(p.game.settings), armorNames(p.armor, p.off), { lookX, lookY, held: h, tex });
 }

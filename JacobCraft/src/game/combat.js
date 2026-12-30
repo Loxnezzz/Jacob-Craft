@@ -408,8 +408,9 @@ export function installCombat(game) {
     const blast = (p, impact, dir) => {
       if (p.creative) return;
       const shell = p.blessings && p.blessings.includes('reefmaw') ? 0.5 : 1;
-      p.damage(Math.round(((impact * impact + impact) / 2 * 7 * power + 1) * shell) * (p.effects.resist ? 0.6 : 1), 'explosion', false, opts.source || null);
-      p.knockX += dir[0] * impact * 18; p.knockZ += dir[2] * impact * 18; p.vy = Math.max(p.vy, dir[1] * impact * 14 + 3 * impact);
+      p.damage(Math.round(((impact * impact + impact) / 2 * 7 * power + 1) * shell) * (p.effects.resist ? 0.6 : 1), 'explosion', false, opts.source || { x, y, z });
+      const k = p === g.player && g.gear && g.gear.blocking && g.gear.facing({ x, z }) ? impact * 0.35 : impact;   // braced behind a shield
+      p.knockX += dir[0] * k * 18; p.knockZ += dir[2] * k * 18; p.vy = Math.max(p.vy, dir[1] * k * 14 + 3 * k);
     };
     const targets = opts.fxOnly ? [] : g.net ? [...g.net.alive(), ...g.entities.list.filter(e => !e.isPlayer)] : [p, ...g.entities.list];
     for (const e of targets) {

@@ -175,7 +175,8 @@ export function installMagic(game) {
 
   // ---------------------------------------------------------- experience
   game.gainXP = (n) => {
-    const p = game.player;
+    const p = game.player, eyes = game.gear && game.gear.eyes;
+    if (eyes && eyes.armor.smart) n = Math.floor(n * 1.25 + Math.random());
     const before = xpToLevel(p.xp).level;
     p.xp += n;
     const after = xpToLevel(p.xp).level;

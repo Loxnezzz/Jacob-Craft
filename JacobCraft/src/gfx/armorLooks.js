@@ -4,6 +4,8 @@
 // Arms and legs are drawn for the right side (+x is outwards) and mirrored for the left.
 import { box, PAT } from '../mobs/models.js';
 import { pair } from './skin.js';
+import { EYEWEAR, OPTICS } from './eyewear.js';
+import { shieldBoxes } from './shieldModels.js';
 
 const { metal: M, leather: L, scales: S, lava: V, ice: ICE, glow: G, fur: FUR, moss: MOSS, cloth: C, noise: N, flat: F, feathers: W, wool: WL, bark: BK } = PAT;
 const mirror = (bs) => bs.map(b => Object.assign({}, b, { o: [-(b.o[0] + b.s[0]), b.o[1], b.o[2]] }));
@@ -183,12 +185,15 @@ const LOOKS = {
 };
 
 const SLOT = ['helmet', 'chestplate', 'leggings', 'boots'];
-// names: item names worn in the four armour slots (or null)
+// names: item names worn in the four armour slots (or null), then the shield on the arm and whatever is held to the eyes
 export function armorLook(names) {
-  const A = { head: [], body: [], armL: [], armR: [], legL: [], legR: [], parts: [], coversBack: false, keepHair: false };
+  const A = { head: [], body: [], armL: [], armR: [], legL: [], legR: [], parts: [], coversBack: false, keepHair: false, keepHat: false };
   A.lr = (limb, ...bs) => { A[limb + 'R'].push(...bs); A[limb + 'L'].push(...mirror(bs)); };
   names.forEach((n, i) => {
     if (!n) return;
+    if (i === 4) { A.parts.push({ name: 'shield', parent: 'armL', at: [-2.9 - (names[1] ? 0.7 : 0), -6, 0], rest: [0, Math.PI / 2, 0], boxes: shieldBoxes(n) }); return; }
+    if (i === 5) { if (OPTICS[n]) OPTICS[n](A.head); return; }
+    if (EYEWEAR[n]) { A.keepHair = A.keepHat = true; EYEWEAR[n](A.head); return; }
     const own = LOOKS[n];
     if (typeof own === 'function') { own(A); return; }
     const set = LOOKS[n.slice(0, n.lastIndexOf('_'))] || LOOKS.iron;

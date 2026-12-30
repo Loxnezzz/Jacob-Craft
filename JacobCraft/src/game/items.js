@@ -2,6 +2,7 @@
 // Only APPEND new items to keep save files valid.
 import { BLOCKS, B, SHAPE } from '../world/blocks.js';
 import { FOODS, LEAF_FRUIT } from './foods.js';
+import { GEAR } from './gearData.js';
 
 export const ITEMS = [];
 export const I = {};
@@ -119,7 +120,7 @@ item('swift_potion', 'Swiftness Draught', { art: 'potion', pal: 'swift', stack: 
 item('night_potion', 'Owl-Eye Draught', { art: 'potion', pal: 'night', stack: 1, drink: true, potion: 'night' });
 item('dragon_treat', 'Dragonfruit Treat', { art: 'treat', stack: 16 });
 item('compass', 'Compass', { art: 'compass', stack: 1 });
-item('spyglass', 'Spyglass', { art: 'spyglass', stack: 1 });
+item('spyglass', 'Spyglass', { art: 'spyglass', stack: 1, optic: { lenses: 1, min: 3, max: 8, start: 4 }, desc: 'Hold right click to look. Scroll to zoom in and out.' });
 
 // tools for each tier
 const TOOL_TYPES = [
@@ -238,6 +239,7 @@ for (const [kind, label, c1, c2] of [
 ]) item('spawn_egg_' + kind, label + ' Spawn Egg', { art: 'spawn_egg', egg: kind, eggCol: [c1, c2], desc: 'Right click the ground to hatch it.' });
 // ---- appended for 1.1 (keep order!) ----
 for (const [name, label, food, extra] of FOODS) item(name, label, { art: name, ...(food ? { food } : {}), ...extra });
+for (const [name, label, extra] of GEAR) item(name, label, { art: name, ...extra });
 
 export const NUM_ITEMS = nid;
 export function itemByName(n) { return byName[n]; }
