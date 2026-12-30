@@ -16,6 +16,8 @@ const MAT = {
   ice: [[0.78, 0.9, 1.0], [0.5, 0.7, 0.95], false, 0.6],
   ember: [[1.0, 0.55, 0.12], [0.9, 0.25, 0.05], false, 4],
   stone: [[0.62, 0.58, 0.5], [0.42, 0.4, 0.36], false, 0],
+  bone: [[0.92, 0.88, 0.76], [0.7, 0.65, 0.52], false, 0],
+  metal: [[1.0, 0.82, 0.45], [0.5, 0.54, 0.62], false, 1.5],
   sand: [[0.86, 0.74, 0.5], [0.66, 0.54, 0.34], false, 0],
   storm: [[0.62, 0.42, 1.0], [0.9, 0.82, 1.0], false, 3],
   reef: [[0.35, 0.85, 0.8], [0.95, 0.5, 0.62], false, 0.8],
@@ -25,7 +27,7 @@ const KIND_MAT = {
   shambler: 'rot', thornling: 'sap', rootling: 'sap', moss_golem: 'sap', forest_warden: 'sap',
   cave_crawler: 'ichor', dune_scorpion: 'ichor', mire_lurker: 'mud', frog: 'flesh',
   gloomstalker: 'shadow', frost_wraith: 'ice', frost_wyrm: 'ice', ember_fiend: 'ember', volcanic_behemoth: 'ember',
-  desert_titan: 'sand',
+  desert_titan: 'sand', bonewalker: 'bone', cursed_knight: 'metal', mummy: 'sand', sporeling: 'sap', shardling: 'stone', crab: 'ichor',
 };
 export function impactMat(e) { return MAT[(e && (e.def && e.def.bleed)) || KIND_MAT[e && e.kind] || 'flesh']; }
 

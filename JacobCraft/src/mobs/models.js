@@ -7,7 +7,7 @@ function C(h) { const v = parseInt(h.slice(1), 16); return [((v >> 16) & 255) / 
 export function box(o, s, c, p = 0, c2 = null, pa = 0, e = 0) { return { o, s, c: C(c), p, c2: C(c2 || c), pa, e }; }
 export function part(name, parent, pivot, boxes, extra = {}) { return Object.assign({ name, parent, pivot, boxes }, extra); }
 
-function finalize(m) {
+export function finalize(m) {
   const idx = {};
   m.parts.forEach((p, i) => { idx[p.name] = i; });
   for (const p of m.parts) p.pi = p.parent ? idx[p.parent] : -1;
@@ -48,7 +48,7 @@ function quadruped(o) {
 }
 
 // ---------------------------------------------------------------- generic biped / humanoid
-function humanoid(o) {
+export function humanoid(o) {
   const { legH, legW, tw, th, td, aw, ah, hw, hh, hd } = o;
   const col = o.colors;
   const parts = [];
@@ -402,7 +402,7 @@ MODELS.rootling = humanoid({
 // "beast" builder: body, jointed legs (upper + shin), optional neck, head with ears/eyelids, tail chain.
 // All pivots are absolute model coordinates (1 unit = 1/16 block, -Z forward, y = 0 ground).
 const mirrorBoxes = (bs) => bs.map(b => Object.assign({}, b, { o: [-(b.o[0] + b.s[0]), b.o[1], b.o[2]] }));
-function beast(o) {
+export function beast(o) {
   const parts = [];
   parts.push(part('body', null, o.body.pivot, o.body.boxes));
   const L = o.legs;
@@ -434,7 +434,7 @@ function beast(o) {
   return finalize({ parts, anim: 'beast', height: o.height, saddle: o.saddle });
 }
 // living eyes (iris, pupil and glint come from the box shader) plus matching eyelid boxes for sleeping/blinking
-function eyes(x, y, z, h, w, lid, col = '#6a4424') {
+export function eyes(x, y, z, h, w, lid, col = '#6a4424') {
   y -= h * 0.12; z -= w * 0.12; h *= 1.24; w *= 1.24;
   const e = [box([-x - 0.24, y, z], [0.4, h, w], col, PAT.eye, lid, -2), box([x - 0.16, y, z], [0.4, h, w], col, PAT.eye, lid, 2)];
   const l = [box([-x - 0.32, y - 0.1, z - 0.1], [0.4, h + 0.2, w + 0.2], lid, PAT.noise), box([x - 0.08, y - 0.1, z - 0.1], [0.4, h + 0.2, w + 0.2], lid, PAT.noise)];

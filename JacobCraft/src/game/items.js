@@ -224,6 +224,17 @@ item('thunder_drum', 'Thunder Drum', { art: 'thunder_drum', stack: 1, horn: 'sto
 item('storm_heart', 'Storm Heart', { art: 'storm_heart', rare: true, glow: true });
 item('thunderfang', 'Thunderfang', { art: 'sword', pal: 'storm', stack: 1, rare: true, glow: true, tool: { type: 'sword', dur: 2400, dmg: 12, atkSpeed: 1.6, storm: true }, desc: 'Lightning leaps from whatever it hits to the monsters nearby.' });
 item('spawn_egg_stormjaw', 'Stormjaw Spawn Egg', { art: 'spawn_egg', egg: 'stormjaw', eggCol: ['#23263e', '#a884ff'], rare: true, desc: 'Right click the ground to hatch it. It is huge and angry!' });
+// ---- appended with the big landmarks (keep order!) ----
+item('raw_crab', 'Raw Crab', { art: 'crab', pal: 'crab_raw', food: [2, 0.4] });
+item('cooked_crab', 'Cooked Crab', { art: 'crab', pal: 'crab_cooked', food: [6, 7] });
+item('cutlass', 'Cutlass', { art: 'sword', pal: 'gold', stack: 1, tool: { type: 'sword', dur: 700, dmg: 7, atkSpeed: 2.1 }, desc: 'Taken from a pirate. Quick and light.' });
+item('knight_blade', "Cursed Knight's Blade", { art: 'sword', pal: 'knight', stack: 1, rare: true, tool: { type: 'sword', dur: 1500, dmg: 10, atkSpeed: 1.3 }, desc: 'Heavy, cold, and it hums a little.' });
+for (const [kind, label, c1, c2] of [
+  ['bear', 'Bear', '#6b4327', '#b48a5e'], ['polar_bear', 'Polar Bear', '#f3f1e8', '#5a5e66'], ['elephant', 'Elephant', '#8d8a92', '#f6efdc'], ['giraffe', 'Giraffe', '#e6b765', '#8f5426'], ['fox', 'Fox', '#d9692a', '#f6efe4'],
+  ['red_panda', 'Red Panda', '#b8542a', '#2b1a14'], ['crab', 'Crab', '#de5a34', '#f2d2a8'], ['turtle', 'Sea Turtle', '#5c7d3a', '#e2d29c'], ['butterfly', 'Butterfly', '#f08a24', '#3a7af0'], ['glowmoth', 'Glowmoth', '#3a4a78', '#7af0ff'],
+  ['shark', 'Reef Shark', '#6d7f90', '#e6eef2'], ['bonewalker', 'Bonewalker', '#e6dec8', '#17120f'], ['mummy', 'Tomb Walker', '#d9caa2', '#2ab0a4'], ['cursed_knight', 'Cursed Knight', '#4d5464', '#8a1f3a'], ['sporeling', 'Sporeling', '#c8353a', '#fff3e2'],
+  ['shardling', 'Shardling', '#5b5f6e', '#69dcff'], ['pirate', 'Pirate', '#26202a', '#d8b040'], ['bandit', 'Bandit', '#4c5238', '#8a2c24'],
+]) item('spawn_egg_' + kind, label + ' Spawn Egg', { art: 'spawn_egg', egg: kind, eggCol: [c1, c2], desc: 'Right click the ground to hatch it.' });
 
 export const NUM_ITEMS = nid;
 export function itemByName(n) { return byName[n]; }

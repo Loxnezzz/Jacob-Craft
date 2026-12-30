@@ -1,5 +1,6 @@
 // Creature definitions: stats, behaviour flags, drops, sounds and spawning.
 import { MODELS } from './models.js';
+import './wildModels.js';
 import { BIOME } from '../world/biomes.js';
 
 export const MOBS = {};
@@ -45,6 +46,27 @@ def('ember_fiend', { name: 'Ember Fiend', type: 'hostile', hp: 20, speed: 2.6, s
 def('jaguar', { name: 'Shadow Jaguar', type: 'hostile', hp: 20, speed: 3.8, size: [0.7, 0.9], drops: [['leather', 1, 2]], sounds: { idle: 'growl', hurt: 'growl', death: 'growl' }, attack: { dmg: 5, reach: 1.6, cd: 1.0 }, leaps: true, burnsInDay: false, xp: 7 });
 def('moss_golem', { name: 'Moss Golem', type: 'neutral', hp: 60, speed: 1.1, size: [1.3, 2.9], drops: [['moss_block', 2, 5], ['mossy_cobblestone', 1, 3], ['emerald', 0, 1, 0.3]], sounds: { idle: 'rumble', hurt: 'creak', death: 'rumble' }, attack: { dmg: 9, reach: 2.6, cd: 1.6, wind: 0.6 }, knockRes: 0.8, xp: 15, scaleSound: 0.5 });
 def('rootling', { name: 'Rootling', type: 'hostile', hp: 8, speed: 3.0, size: [0.5, 1.0], drops: [['stick', 0, 2]], sounds: { idle: 'creak', hurt: 'creak', death: 'creak' }, attack: { dmg: 2, reach: 1.3, cd: 0.8 }, xp: 2 });
+
+// --------------------------------------------------------------- added with the big landmarks (behaviour in wild.js)
+const HONEY = ['berries', 'raw_fish', 'cooked_fish', 'apple'];
+def('bear', { name: 'Bear', type: 'neutral', hp: 34, speed: 1.4, runSpeed: 5, size: [1.3, 1.55], drops: [['leather', 1, 3], ['raw_beef', 1, 3]], sounds: { idle: 'growl', hurt: 'growl', death: 'growl' }, food: HONEY, attack: { dmg: 6, reach: 1.9, cd: 1.3, wind: 0.4 }, knockRes: 0.5, scaleSound: 0.75, idleSound: 0.03, sleeps: true, xp: 6 });
+def('polar_bear', { name: 'Polar Bear', type: 'neutral', hp: 38, speed: 1.4, runSpeed: 5, size: [1.35, 1.6], drops: [['leather', 1, 3], ['raw_fish', 1, 3]], sounds: { idle: 'growl', hurt: 'growl', death: 'growl' }, food: ['raw_fish', 'cooked_fish'], attack: { dmg: 7, reach: 1.9, cd: 1.3, wind: 0.4 }, knockRes: 0.5, scaleSound: 0.7, idleSound: 0.03, swims: true, sleeps: true, xp: 6 });
+def('elephant', { name: 'Elephant', type: 'neutral', hp: 70, speed: 1.2, runSpeed: 4.4, size: [2.1, 2.9], drops: [['leather', 3, 6]], sounds: { idle: 'trumpet', hurt: 'trumpet', death: 'trumpet' }, food: ['wheat_item', 'apple', 'carrot'], attack: { dmg: 10, reach: 2.6, cd: 1.8, wind: 0.6 }, pack: true, knockRes: 0.9, idleSound: 0.012, sleeps: true, xp: 12 });
+def('giraffe', { name: 'Giraffe', hp: 32, speed: 1.6, runSpeed: 5, size: [1.2, 3.9], drops: [['leather', 1, 3]], sounds: { hurt: 'neigh', death: 'neigh' }, food: ['apple', 'wheat_item', 'berries'], gallop: true, scaleSound: 0.8, sleeps: true, xp: 4 });
+def('fox', { name: 'Fox', hp: 10, speed: 1.9, runSpeed: 4.6, size: [0.55, 0.7], drops: [['leather', 0, 1]], sounds: { idle: 'bark', hurt: 'bark', death: 'squeak' }, food: ['berries', 'raw_chicken'], tame: { item: 'berries', chance: 0.33 }, skittish: 8, scaleSound: 1.5, idleSound: 0.03, sleeps: true });
+def('red_panda', { name: 'Red Panda', hp: 10, speed: 1.5, runSpeed: 3.8, size: [0.6, 0.75], drops: [], sounds: { idle: 'squeak', hurt: 'squeak', death: 'squeak' }, food: ['apple', 'berries'], tame: { item: 'apple', chance: 0.4 }, idleSound: 0.05, sleeps: true });
+def('crab', { name: 'Crab', type: 'neutral', hp: 6, speed: 1.7, runSpeed: 3, size: [0.75, 0.55], drops: [['raw_crab', 1, 1]], sounds: { idle: 'clatter', hurt: 'clatter', death: 'clatter' }, attack: { dmg: 2, reach: 1.2, cd: 1 }, swims: true, idleSound: 0.03, xp: 1 });
+def('turtle', { name: 'Sea Turtle', hp: 24, speed: 0.6, runSpeed: 1, size: [0.95, 0.7], drops: [['emerald', 0, 1, 0.1]], sounds: { hurt: 'croak', death: 'croak' }, food: ['raw_fish', 'reeds'], swims: true, swimFast: true, chill: true, knockRes: 0.6, sleeps: true });
+def('butterfly', { name: 'Butterfly', type: 'ambient', hp: 1, speed: 1.5, size: [0.4, 0.3], drops: [], sounds: {}, fly: true, xp: 0 });
+def('glowmoth', { name: 'Glowmoth', type: 'ambient', hp: 1, speed: 1.2, size: [0.4, 0.3], drops: [['glowdust', 0, 1, 0.5]], sounds: {}, fly: true, xp: 0, aura: { col: [0.45, 0.9, 1], rate: 2.5 } });
+def('shark', { name: 'Reef Shark', type: 'hostile', hp: 30, speed: 3, runSpeed: 5.6, size: [1.1, 1.0], drops: [['raw_fish', 1, 3], ['bone', 0, 2]], sounds: { hurt: 'growl', death: 'growl' }, attack: { dmg: 6, reach: 2.2, cd: 1.6 }, aquatic: true, scaleSound: 1.2, knockRes: 0.5, xp: 8 });
+def('bonewalker', { name: 'Bonewalker', type: 'hostile', hp: 18, speed: 2.4, size: [0.6, 1.9], drops: [['bone', 1, 3], ['arrow', 0, 4]], sounds: { idle: 'clatter', hurt: 'clatter', death: 'clatter' }, attack: { ranged: true, dmg: 3, cd: 2, proj: 'arrow', range: 16, min: 5 }, burnsInDay: true, xp: 5 });
+def('mummy', { name: 'Tomb Walker', type: 'hostile', hp: 28, speed: 2.1, size: [0.65, 1.95], drops: [['paper', 0, 2], ['bone', 0, 2], ['gold_ingot', 0, 1, 0.2], ['sunstone_shard', 0, 1, 0.15]], sounds: { idle: 'groan', hurt: 'groan_hurt', death: 'groan_death' }, attack: { dmg: 5, reach: 1.7, cd: 1.2, poison: 0.15 }, scaleSound: 0.72, xp: 7 });
+def('cursed_knight', { name: 'Cursed Knight', type: 'hostile', hp: 46, speed: 2.0, size: [0.8, 2.15], drops: [['iron_ingot', 1, 4], ['gold_ingot', 0, 2], ['emerald', 0, 1, 0.3], ['knight_blade', 1, 1, 0.12]], sounds: { idle: 'whisper', hurt: 'clatter', death: 'groan_death' }, attack: { dmg: 7, reach: 2.4, cd: 1.6, wind: 0.55 }, knockRes: 0.6, scaleSound: 0.7, aura: { col: [0.3, 0.7, 0.9], rate: 2 }, xp: 14 });
+def('sporeling', { name: 'Sporeling', type: 'hostile', hp: 10, speed: 2.6, size: [0.6, 1.0], drops: [['mushroom_red', 0, 2], ['mushroom_brown', 0, 1]], sounds: { idle: 'squeak', hurt: 'squeak', death: 'creak' }, attack: { dmg: 2, reach: 1.3, cd: 0.9, poison: 0.35 }, aura: { col: [0.95, 0.5, 0.45], rate: 1.5 }, scaleSound: 0.7, xp: 3 });
+def('shardling', { name: 'Shardling', type: 'hostile', hp: 30, speed: 1.8, size: [0.95, 1.6], drops: [['sunstone_shard', 0, 1, 0.4], ['frostite_shard', 0, 1, 0.3], ['diamond', 0, 1, 0.12], ['cobblestone', 1, 4]], sounds: { idle: 'rumble', hurt: 'clatter', death: 'rumble' }, attack: { dmg: 5, reach: 1.9, cd: 1.5, wind: 0.45 }, knockRes: 0.7, scaleSound: 1.3, xp: 9 });
+def('pirate', { name: 'Pirate', type: 'hostile', hp: 24, speed: 3, size: [0.6, 1.9], drops: [['gold_ingot', 0, 2], ['emerald', 0, 1, 0.3], ['cutlass', 1, 1, 0.1], ['bread', 0, 1, 0.3]], sounds: { hurt: 'hurt', death: 'death' }, attack: { dmg: 4, reach: 1.9, cd: 1 }, swims: true, xp: 7 });
+def('bandit', { name: 'Bandit', type: 'hostile', hp: 20, speed: 2.8, size: [0.6, 1.9], drops: [['arrow', 1, 5], ['emerald', 0, 1, 0.35], ['leather', 0, 2], ['bread', 0, 1, 0.3]], sounds: { hurt: 'hurt', death: 'death' }, attack: { ranged: true, dmg: 3, cd: 2.1, proj: 'arrow', range: 18, min: 6 }, xp: 7 });
 
 // --------------------------------------------------------------- spawn tables [mob, weight, min, max]
 export const ANIMAL_SPAWNS = {
@@ -98,4 +120,21 @@ export const DAY_SPAWNS = {
   [BIOME.ANCIENT_FOREST]: [['moss_golem', 1, 1, 1]],
 };
 export const CAVE_SPAWNS = [['shambler', 10, 1, 3], ['cave_crawler', 8, 1, 2], ['gloomstalker', 2, 1, 1]];
+// the newer creatures join the tables above
+const join = (T, who, rows) => { for (const [b, ...r] of rows) (T[BIOME[b]] || (T[BIOME[b]] = [])).push([who, ...r]); };
+join(ANIMAL_SPAWNS, 'bear', [['FOREST', 2, 1, 2], ['TAIGA', 3, 1, 2], ['MAPLE_WOODS', 3, 1, 2], ['ANCIENT_FOREST', 2, 1, 1], ['MOUNTAINS', 2, 1, 2]]);
+join(ANIMAL_SPAWNS, 'polar_bear', [['TUNDRA', 3, 1, 2], ['ICE_SPIKES', 3, 1, 2], ['SNOWY_BEACH', 2, 1, 2], ['SNOWY_TAIGA', 1, 1, 1]]);
+join(ANIMAL_SPAWNS, 'elephant', [['SAVANNA', 5, 2, 4]]);
+join(ANIMAL_SPAWNS, 'giraffe', [['SAVANNA', 7, 2, 4]]);
+join(ANIMAL_SPAWNS, 'fox', [['FOREST', 4, 1, 2], ['BIRCH_FOREST', 4, 1, 2], ['MAPLE_WOODS', 4, 1, 3], ['PLAINS', 2, 1, 2], ['TAIGA', 3, 1, 2], ['FLOWER_MEADOW', 2, 1, 2]]);
+join(ANIMAL_SPAWNS, 'red_panda', [['CHERRY_GROVE', 6, 1, 3], ['MAPLE_WOODS', 2, 1, 2]]);
+join(ANIMAL_SPAWNS, 'crab', [['BEACH', 8, 2, 4]]);
+join(ANIMAL_SPAWNS, 'turtle', [['BEACH', 5, 1, 3]]);
+if (!NIGHT_SPAWNS[BIOME.MUSHROOM_GLADE]) NIGHT_SPAWNS[BIOME.MUSHROOM_GLADE] = [['shambler', 5, 1, 2]];
+join(NIGHT_SPAWNS, 'sporeling', [['MUSHROOM_GLADE', 9, 2, 4], ['SWAMP', 3, 1, 3]]);
+join(NIGHT_SPAWNS, 'mummy', [['DESERT', 7, 1, 2], ['BADLANDS', 5, 1, 2]]);
+join(NIGHT_SPAWNS, 'bonewalker', [['FOREST', 6, 1, 2], ['BIRCH_FOREST', 6, 1, 2], ['ANCIENT_FOREST', 4, 1, 2], ['TAIGA', 6, 1, 2], ['MAPLE_WOODS', 6, 1, 2], ['SNOWY_TAIGA', 5, 1, 2], ['TUNDRA', 5, 1, 2], ['JUNGLE', 4, 1, 2], ['STARLIGHT_GROVE', 3, 1, 1], ['ICE_SPIKES', 4, 1, 2]]);
+NIGHT_SPAWNS.default.push(['bonewalker', 8, 1, 2]);
+CAVE_SPAWNS.push(['bonewalker', 7, 1, 2], ['shardling', 3, 1, 1]);
+export const FLUTTER_BIOMES = { day: new Set([BIOME.FLOWER_MEADOW, BIOME.CHERRY_GROVE, BIOME.LAVENDER_FIELDS, BIOME.PLAINS, BIOME.BIRCH_FOREST, BIOME.JUNGLE]), night: new Set([BIOME.STARLIGHT_GROVE, BIOME.MUSHROOM_GLADE, BIOME.FLOWER_MEADOW, BIOME.LAVENDER_FIELDS, BIOME.SWAMP, BIOME.ANCIENT_FOREST]) };
 export const WATER_BIOMES = new Set([BIOME.OCEAN, BIOME.DEEP_OCEAN, BIOME.RIVER, BIOME.SWAMP, BIOME.BEACH, BIOME.FROZEN_OCEAN, BIOME.FROZEN_RIVER, BIOME.JUNGLE]);

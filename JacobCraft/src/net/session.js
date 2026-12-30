@@ -4,6 +4,7 @@
 //
 // Messages are small arrays, [kind, ...]. Whatever arrives is checked before use, and one bad message can do no more than
 // be ignored: a friend's computer is trusted to play, not to be well behaved.
+import { PETS } from '../mobs/mobs.js';
 import { beat, b64, unb64, rid } from './links.js';
 import { RemotePlayer, packPlayer, describe, describeShot, makeCopy, makeShot, readState, writeState, follow, glide, num, int, str, okPos, okStack, plain, r2 } from './remote.js';
 import { playerState, currentLook } from '../game/playerModel.js';
@@ -623,7 +624,7 @@ const fire = e.fireT || 0, root = e.staggerT >= 1.6 ? 1 : 0, msg = { type: src.t
     if (e.kind === 'dragon') { if (e.tamed && e.saddled && n !== 'dragon_treat' && !p.sneaking) { this.askRide(e); return true; } return use(); }
     if ((def.milk && n === 'bucket') || (def.wool && n === 'shears' && !e.sheared && !e.baby) || (def.tame && !e.tamed && n && n === def.tame.item) || (def.rideable && e.tamed && !e.saddled && n === 'saddle')) return use();
     if (n && def.food && def.food.includes(n)) return use();
-    if (e.tamed && (e.kind === 'wolf' || e.kind === 'cat') && !it) return use();
+    if (e.tamed && PETS.has(e.kind) && !it) return use();
     if (def.rideable && !e.baby && !p.sneaking) { if (e.tamed && !e.saddled && !it) return use(); this.askRide(e); return true; }
     return false;
   }

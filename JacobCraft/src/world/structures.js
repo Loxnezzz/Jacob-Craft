@@ -4,65 +4,14 @@ import { B, BLOCKS } from './blocks.js';
 import { BIOME } from './biomes.js';
 import { SEA, HEIGHT } from './constants.js';
 import { RNG, hash2 } from '../core/noise.js';
+import { SB } from './structureBuilder.js';
+import { planLandmarks, buildLandmark, LANDMARKS, NO_CLEAR } from './landmarks.js';
 
 const REGION = 384;
 // Plans are cached per generator: two worlds open in the same page (the title screen's and the player's) must never share them.
 const caches = new WeakMap();
 const cacheOf = (gen) => { let c = caches.get(gen); if (!c) caches.set(gen, c = { regions: new Map(), plans: new Map() }); return c; };
 const touching = (a, b, pad = 0) => !(a[2] + pad < b[0] || a[0] - pad > b[2] || a[3] + pad < b[1] || a[1] - pad > b[3]);
-
-// ---------------------------------------------------------------- builder with rotation
-// local: x right, z into the building, front (door) at z = 0 facing -z.  rot rotates facing by +rot.
-class SB {
-  constructor(ctx, ox, oy, oz, rot) { this.ctx = ctx; this.ox = ox; this.oy = oy; this.oz = oz; this.rot = rot & 3; }
-  w(x, z) {
-    switch (this.rot) {
-      case 0: return [this.ox + x, this.oz + z];
-      case 1: return [this.ox - z, this.oz + x];
-      case 2: return [this.ox - x, this.oz - z];
-      default: return [this.ox + z, this.oz - x];
-    }
-  }
-  inChunk(x, z) { const [wx, wz] = this.w(x, z); return wx >= this.ctx.x0 && wx < this.ctx.x0 + 16 && wz >= this.ctx.z0 && wz < this.ctx.z0 + 16; }
-  rotMeta(id, meta) {
-    const b = BLOCKS[id];
-    const r = this.rot;
-    if (!r) return meta;
-    const s = b.shape;
-    if (s === 4 || s === 6 || s === 9 || b.oriented || b.interact === 'crafting') return (meta & ~3) | (((meta & 3) + r) & 3);
-    if (s === 10) return meta === 4 ? 4 : (meta + r) & 3;
-    if (s === 7) return meta >= 1 && meta <= 4 ? 1 + ((meta - 1 + r) & 3) : meta;
-    if (b.log && (r & 1) && (meta === 1 || meta === 2)) return meta === 1 ? 2 : 1;
-    return meta;
-  }
-  set(x, y, z, id, meta = 0) {
-    const [wx, wz] = this.w(x, z);
-    this.ctx.force(wx, this.oy + y, wz, id, this.rotMeta(id, meta));
-  }
-  setIfAir(x, y, z, id, meta = 0) {
-    const [wx, wz] = this.w(x, z);
-    const cur = this.ctx.get(wx, this.oy + y, wz);
-    if (cur === 0 || (cur > 0 && BLOCKS[cur].replaceable)) this.ctx.force(wx, this.oy + y, wz, id, this.rotMeta(id, meta));
-  }
-  fill(x0, y0, z0, x1, y1, z1, id, meta = 0) {
-    for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) this.set(x, y, z, id, meta);
-  }
-  // foundation: fill from y-1 down to terrain
-  foundation(gen, x0, z0, x1, z1, id) {
-    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
-      const [wx, wz] = this.w(x, z);
-      if (wx < this.ctx.x0 || wx >= this.ctx.x0 + 16 || wz < this.ctx.z0 || wz >= this.ctx.z0 + 16) continue;
-      let y = this.oy - 1;
-      while (y > 1) {
-        const cur = this.ctx.get(wx, y, wz);
-        if (cur > 0 && BLOCKS[cur].solid && !BLOCKS[cur].name.endsWith('_leaves') && !BLOCKS[cur].name.endsWith('_log')) break;
-        this.ctx.force(wx, y, wz, id, 0);
-        y--;
-        if (this.oy - y > 24) break;
-      }
-    }
-  }
-}
 
 // ---------------------------------------------------------------- styles
 const STYLES = {
@@ -222,6 +171,7 @@ function regionStructures(gen, rx, rz) {
     list = list.filter(s => !(['ruin', 'ancient_ruin', 'wizard_tower', 'airstrip', 'plane_wreck'].includes(s.type) && touching(s.bbox, village.bbox)));
     village.avoid = list.filter(s => s !== village && s.type !== 'mineshaft' && touching(s.bbox, village.bbox)).map(s => s.bbox);
   }
+  if (gen.ver >= 2) planLandmarks(gen, rx, rz, REGION, list, touching);
   regionCache.set(key, list);
   if (regionCache.size > 64) regionCache.delete(regionCache.keys().next().value);
   return list;
@@ -250,7 +200,7 @@ export function structureExclusion(gen, x, z) {
     } else if (s.type === 'mammoth_valley' || s.type === 'warden_grove') {
       const r = s.type === 'mammoth_valley' ? 26 : 13;
       if (Math.hypot(x - s.x, z - s.z) < r) return true;
-    } else if (s.type !== 'mineshaft') {
+    } else if (!NO_CLEAR.has(s.type)) {
       const b = s.bbox;
       if (x >= b[0] + 2 && x <= b[2] - 2 && z >= b[1] + 2 && z <= b[3] - 2) return true;
     }
@@ -1014,6 +964,7 @@ export function placeStructures(gen, ctx, cx, cz) {
         case 'dragon_roost': buildDragonRoost(gen, ctx, s, out); break;
         case 'airstrip': buildAirstrip(gen, ctx, s, out); break;
         case 'plane_wreck': buildPlaneWreck(gen, ctx, s, out); break;
+        default: if (LANDMARKS[s.type]) buildLandmark(gen, ctx, s, out);
       }
     } catch (e) { console.error('structure build failed', s.type, e); }
   }
@@ -1023,6 +974,7 @@ export function placeStructures(gen, ctx, cx, cz) {
 export function villageAt(gen, x, z) { const s = nearbyStructures(gen, x, z, x, z).find(q => q.type === 'village'); return s && villagePlan(gen, s); }
 export function villageNear(gen, cx, cz) { return nearbyStructures(gen, cx * 16 - 2, cz * 16 - 2, cx * 16 + 17, cz * 16 + 17).some(s => s.type === 'village'); }
 
+export function landmarksNear(gen, x, z, radius) { return nearbyStructures(gen, x - radius, z - radius, x + radius, z + radius); }
 // For /locate: list structures near a position
 export function locateStructures(gen, x, z, radius) {
   return nearbyStructures(gen, x - radius, z - radius, x + radius, z + radius).map(s => ({ type: s.type, x: s.x, z: s.z }));

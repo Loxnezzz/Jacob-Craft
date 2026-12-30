@@ -1,7 +1,7 @@
 // Procedural animation: fills pose[partIndex] = [rx, ry, rz, tx, ty, tz] from mob state.
 
 // rx > 0 tips a part forward and down (head to the chest) and swings a hanging limb back; rx < 0 raises it forward.
-function set(m, P, name, rx = 0, ry = 0, rz = 0, tx = 0, ty = 0, tz = 0) {
+export function set(m, P, name, rx = 0, ry = 0, rz = 0, tx = 0, ty = 0, tz = 0) {
   const i = m.model.index[name];
   if (i === undefined) return;
   const p = P[i];

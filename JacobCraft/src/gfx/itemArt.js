@@ -20,6 +20,9 @@ export const PAL = {
   raw_red: ['#4a0c0c', '#7e1a1a', '#b02e2e', '#d64e4e', '#f0a0a0'],
   raw_pink: ['#6a3030', '#a85050', '#d87676', '#eea0a0', '#ffdcdc'],
   cooked: ['#2e1606', '#5c3214', '#844c22', '#a86a34', '#cc9056'],
+  crab_raw: ['#5a1c12', '#a83a20', '#de5a34', '#f2905e', '#ffd0a8'],
+  crab_cooked: ['#6a1408', '#c22a12', '#f0502a', '#ff9a5a', '#ffe0b0'],
+  knight: ['#14161e', '#343a48', '#5c667a', '#94a4bc', '#d4e8f8'],
   fish_raw: ['#1e3a56', '#3c6a92', '#6c9cc0', '#a2c8e0', '#e0f0f8'],
   fish_cooked: ['#3e220c', '#6c421c', '#966236', '#ba8650', '#dcb080'],
   elder: ['#14301a', '#24502a', '#3e8038', '#6eb858', '#c0ff9a'],
@@ -498,6 +501,10 @@ const ART = {
     }
     for (let y = 4; y < 13; y++) { const w = Math.abs(y - 8.5); if (w > 0.5) for (let x = 12; x < 12 + Math.min(3, w); x++) s.set(x, y, pal[1]); }
     s.set(4, 7, '#101010'); s.set(4, 6, '#f0f0f0');
+  },
+  crab(s, pal) {
+    for (let y = 5; y < 12; y++) for (let x = 3; x < 13; x++) { const d = ((x - 7.5) / 4.6) ** 2 + ((y - 8.4) / 2.7) ** 2; if (d < 1) s.set(x, y, pick(pal, y < 8 ? 0.7 : 0.4)); }
+    for (const m of [0, 1]) { const X = (x) => m ? 15 - x : x; for (const [x, y, k] of [[2, 6, 2], [1, 5, 2], [1, 4, 3], [2, 3, 3], [3, 3, 2], [0, 4, 2], [0, 3, 3], [2, 9, 1], [1, 10, 1], [2, 11, 1], [1, 12, 1], [4, 11, 1], [3, 12, 1], [3, 13, 1]]) s.set(X(x), y, pal[k]); s.set(X(5), 5, pal[2]); s.set(X(5), 4, '#17120f'); }
   },
   stew(s) {
     ART.bowl(s);

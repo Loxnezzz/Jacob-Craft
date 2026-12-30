@@ -5,6 +5,7 @@ import { installVillagerUI } from '../mobs/villagers.js';
 import '../mobs/bosses.js';
 import '../mobs/dragon.js';
 import '../mobs/stormjaw.js';
+import '../mobs/wild.js';
 import { installKaiju, spawnY } from '../mobs/kaiju.js';
 import { installFirearms } from './firearms.js';
 import { ITEMS, I, enchLevel } from './items.js';
@@ -83,6 +84,8 @@ export function installExtensions(game) {
       } else if (s.type === 'wizard' && fresh) {
         const wz = createMob(game, 'wizard', s.x, s.y + 0.2, s.z, { data: { name: 'Archmage ' + ['Orrin', 'Velma', 'Thalos', 'Ysolde', 'Grimwald', 'Seraphine'][Math.abs(s.seed) % 6], job: 'wizard', look: s.seed } });
         game.entities.add(wz);
+      } else if (s.type === 'mobs' && fresh) { // whoever lives in (or guards) the place
+        for (let i = 0; i < (s.n || 1); i++) { const e = game.mobs.spawn(s.kind, s.x + 0.5 + (i ? (Math.random() - 0.5) * (s.spread || 1.6) : 0), s.y + 0.1, s.z + 0.5 + (i ? (Math.random() - 0.5) * (s.spread || 1.6) : 0), { persistent: true, ...(s.variant !== undefined ? { variant: s.variant } : {}) }); if (e) { e.guard = true; e.home = [s.x + 0.5, s.y, s.z + 0.5]; } }
       } else if (s.type === 'boss') {
         if (!game.bossMarkers.has(s.id)) game.bossMarkers.set(s.id, { id: s.id, kind: s.kind, x: s.x, y: s.y, z: s.z, defeated: false });
       } else if (s.type === 'dragon') {

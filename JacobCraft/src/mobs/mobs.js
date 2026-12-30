@@ -2,7 +2,7 @@
 import { Entity } from '../game/entities.js';
 import { moveEntity, liquidState } from '../game/physics.js';
 import { mat4 } from '../core/math.js';
-import { MOBS, ANIMAL_SPAWNS, NIGHT_SPAWNS, DAY_SPAWNS, CAVE_SPAWNS, WATER_BIOMES } from './defs.js';
+import { MOBS, ANIMAL_SPAWNS, NIGHT_SPAWNS, DAY_SPAWNS, CAVE_SPAWNS, WATER_BIOMES, FLUTTER_BIOMES } from './defs.js';
 import { ANIMS } from './anim.js';
 import { MODELS, PAT } from './models.js';
 import { ITEMS, I } from '../game/items.js';
@@ -13,6 +13,7 @@ import { BIOME } from '../world/biomes.js';
 const TMP = mat4.create();
 let MOB_SEQ = 1;
 export const MOB_CLASSES = {};
+export const PETS = new Set(['wolf', 'cat', 'fox', 'red_panda']); // tamed, these follow you and can be told to sit
 export function createMob(game, kind, x, y, z, opts) { const C = MOB_CLASSES[kind] || Mob; return new C(game, kind, x, y, z, opts); }
 
 // ---------------------------------------------------------------- variants (recoloured model copies)
@@ -54,6 +55,7 @@ const VARIANTS = {
   sheep: [['white', []], ['gray', [['#efe9df', '#8a8a88'], ['#d8d0c4', '#6a6a68']]], ['black', [['#efe9df', '#2a2828'], ['#d8d0c4', '#1a1818']]], ['brown', [['#efe9df', '#7a5a3a'], ['#d8d0c4', '#5a4028']]]],
   wolf: [['gray', []], ['snow', [['#8c8c8a', '#e8e8ec'], ['#7c7c7a', '#d8d8e0']]], ['dark', [['#8c8c8a', '#3a3632'], ['#7c7c7a', '#2a2622']]]],
 };
+VARIANTS.butterfly = [['orange', []], ['blue', [['#f08a24', '#3a7af0'], ['#f8c84a', '#8ad8ff']]], ['pink', [['#f08a24', '#f07ab8'], ['#f8c84a', '#ffd0ea']]], ['white', [['#f08a24', '#f4f0e4'], ['#f8c84a', '#ffe9a8']]], ['violet', [['#f08a24', '#8a4ae0'], ['#f8c84a', '#d0a8ff']]]];
 const SHEEP_WOOL = { white: B.wool_white, gray: B.wool_gray, black: B.wool_black, brown: B.wool_brown };
 
 // ---------------------------------------------------------------- Mob
@@ -181,7 +183,7 @@ export class Mob extends Entity {
         if (chance !== undefined && Math.random() > chance) continue;
         const n = min + Math.floor(Math.random() * (max - min + 1));
         let id = I[item];
-        if (this.fireT > 0 && ITEMS[id]) { const cooked = { raw_beef: 'steak', raw_pork: 'cooked_pork', raw_mutton: 'cooked_mutton', raw_chicken: 'cooked_chicken', raw_venison: 'cooked_venison', raw_fish: 'cooked_fish' }[item]; if (cooked) id = I[cooked]; }
+        if (this.fireT > 0 && ITEMS[id]) { const cooked = { raw_beef: 'steak', raw_pork: 'cooked_pork', raw_mutton: 'cooked_mutton', raw_chicken: 'cooked_chicken', raw_venison: 'cooked_venison', raw_fish: 'cooked_fish', raw_crab: 'cooked_crab' }[item]; if (cooked) id = I[cooked]; }
         if (n > 0 && id !== undefined) { if (this.isBoss && g.dropBossLoot) g.dropBossLoot(this.x, this.y + 0.5, this.z, id, n); else g.entities.dropItem(this.x, this.y + 0.5, this.z, id, n); }
       }
       if (this.kind === 'sheep' && !this.sheared) g.entities.dropItem(this.x, this.y + 0.5, this.z, SHEEP_WOOL[VARIANTS.sheep[this.variant][0]], 1);
@@ -252,7 +254,7 @@ export class Mob extends Entity {
       return false;
     }
     // sit toggle for tamed pets
-    if (this.tamed && (this.kind === 'wolf' || this.kind === 'cat') && !it) { this.sitting = !this.sitting; this.goal = null; return true; }
+    if (this.tamed && PETS.has(this.kind) && !it) { this.sitting = !this.sitting; this.goal = null; return true; }
     // ride horses
     if (def.rideable && !this.baby && !player.sneaking) {
       if (this.tamed && !this.saddled && !it) { g.ui.chat('This horse needs a saddle.', '#ccc'); return true; }
@@ -413,7 +415,7 @@ export class Mob extends Entity {
       }
     }
     // follow owner
-    if (this.tamed && (this.kind === 'wolf' || this.kind === 'cat') && !this.sitting) {
+    if (this.tamed && PETS.has(this.kind) && !this.sitting) {
       if (dp > 24 && g.world.isLoaded(p.x, p.z)) { this.x = p.x + (Math.random() - 0.5) * 2; this.z = p.z + (Math.random() - 0.5) * 2; this.y = p.y; return; }
       if (dp > 4) { this.seekTarget(p, dp > 10 ? def.runSpeed : def.speed * 1.3); this.lookAt = p; return; }
     }
@@ -1085,6 +1087,7 @@ export class MobSystem {
       if (water) {
         if (mine.filter(e => e.def.aquatic).length < 8) this.trySpawnWater();
         if (mine.filter(e => e.kind === 'bat').length < 3 && Math.random() < 0.3) this.trySpawnBat();
+        if (mine.filter(e => e.kind === 'butterfly' || e.kind === 'glowmoth').length < 7) this.trySpawnFlutter();
       }
     };
     if (g.net) g.net.eachPlayer(around); else around(p);
@@ -1170,7 +1173,17 @@ export class MobSystem {
     if (IS_LIQUID[w.getBlock(Math.floor(x), top, Math.floor(z))] !== 1) return;
     let d = 0; while (IS_LIQUID[w.getBlock(Math.floor(x), top - d - 1, Math.floor(z))] === 1 && d < 12) d++;
     if (d < 2) return;
+    if (d >= 6 && g.difficulty !== 'peaceful' && Math.random() < 0.14 && !g.entities.list.some(e => e.kind === 'shark' && !e.dead)) { this.spawn('shark', x, top - 3, z); return; }
     for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) this.spawn('fish', x + Math.random() * 2, top - 1 - Math.random() * (d - 1), z + Math.random() * 2);
+  }
+
+  trySpawnFlutter() {
+    const g = this.game, [x, z] = this.randomSpot(6, 26);
+    if (!g.world.isLoaded(x, z) || g.weather.localRain > 0.2) return;
+    if (!FLUTTER_BIOMES[g.isDay ? 'day' : 'night'].has(g.world.biomeAt(x, z))) return;
+    const y = this.groundAt(x, z);
+    if (y < SEA) return;
+    for (let i = 0; i < 1 + Math.floor(Math.random() * 3); i++) this.spawn(g.isDay ? 'butterfly' : 'glowmoth', x + Math.random() * 2, y + 1 + Math.random(), z + Math.random() * 2);
   }
 
   trySpawnBat() {

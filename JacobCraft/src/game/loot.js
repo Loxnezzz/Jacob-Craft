@@ -12,6 +12,18 @@ export const LOOT = {
   temple: [['gold_ingot', 2, 6, 0.7], ['emerald', 2, 5, 0.6], ['diamond', 1, 3, 0.3], ['sunstone_shard', 3, 8, 0.6], ['bone', 2, 6, 0.5], ['golden_sword', 1, 1, 0.3], ['saddle', 1, 1, 0.2], ['healing_potion', 1, 2, 0.3]],
   airstrip: [['propeller', 1, 1, 0.7], ['plane_engine', 1, 1, 0.5], ['plane_wing', 1, 2, 0.8], ['iron_ingot', 3, 8, 0.9], ['rifle_rounds', 16, 48, 0.8], ['coal', 3, 9, 0.5], ['leather', 1, 4, 0.5], ['bread', 1, 4, 0.5], ['compass', 1, 1, 0.3], ['wool_red', 2, 5, 0.3], ['wool_blue', 2, 5, 0.3]],
   plane_wreck: [['propeller', 1, 1, 0.85], ['iron_ingot', 3, 7, 0.95], ['plane_engine', 1, 1, 0.3], ['plane_wing', 1, 1, 0.45], ['rifle_rounds', 8, 24, 0.5], ['leather', 1, 3, 0.4], ['bread', 1, 2, 0.4], ['compass', 1, 1, 0.25], ['spyglass', 1, 1, 0.25]],
+  castle: [['iron_ingot', 3, 8, 0.8], ['gold_ingot', 2, 5, 0.6], ['emerald', 1, 4, 0.5], ['diamond', 1, 2, 0.25], ['iron_sword', 1, 1, 0.3], ['iron_chestplate', 1, 1, 0.25], ['arrow', 6, 16, 0.6], ['bread', 2, 5, 0.5], ['saddle', 1, 1, 0.25], ['book', 1, 3, 0.4]],
+  royal: [['diamond', 2, 5, 0.85], ['emerald', 4, 9, 0.9], ['gold_ingot', 4, 10, 0.9], ['knight_blade', 1, 1, 0.5], ['magic_wand', 1, 1, 0.2], ['healing_potion', 1, 3, 0.6], ['sunstone_shard', 2, 5, 0.4], ['frostite_shard', 2, 5, 0.4]],
+  pirate: [['gold_ingot', 4, 12, 0.95], ['emerald', 2, 7, 0.8], ['diamond', 1, 3, 0.4], ['cutlass', 1, 1, 0.45], ['compass', 1, 1, 0.4], ['spyglass', 1, 1, 0.35], ['gunpowder', 2, 8, 0.6], ['cooked_fish', 1, 5, 0.5], ['rocket', 1, 3, 0.25], ['rifle_rounds', 8, 24, 0.3]],
+  lighthouse: [['spyglass', 1, 1, 0.6], ['compass', 1, 1, 0.6], ['cooked_fish', 2, 5, 0.7], ['emerald', 1, 3, 0.5], ['oak_boat', 1, 1, 0.4], ['fishing_rod', 1, 1, 0.5], ['iron_ingot', 2, 5, 0.6], ['sunstone_shard', 1, 3, 0.4], ['book', 1, 2, 0.4]],
+  treehouse: [['apple', 2, 6, 0.8], ['berries', 2, 6, 0.6], ['bow', 1, 1, 0.4], ['arrow', 6, 14, 0.6], ['emerald', 1, 3, 0.45], ['leather', 1, 4, 0.5], ['iron_ingot', 1, 4, 0.5], ['spyglass', 1, 1, 0.2], ['book', 1, 2, 0.4]],
+  jungle: [['emerald', 2, 6, 0.8], ['gold_ingot', 2, 7, 0.7], ['diamond', 1, 2, 0.3], ['bone', 2, 5, 0.5], ['sunstone_shard', 1, 4, 0.4], ['golden_sword', 1, 1, 0.25], ['healing_potion', 1, 2, 0.35], ['saddle', 1, 1, 0.2]],
+  igloo: [['cooked_fish', 2, 5, 0.7], ['coal', 3, 8, 0.7], ['frostite_shard', 1, 4, 0.6], ['snowball', 4, 12, 0.6], ['emerald', 1, 3, 0.4], ['healing_potion', 1, 2, 0.4], ['iron_ingot', 1, 4, 0.5], ['leather', 1, 4, 0.5]],
+  camp: [['bread', 1, 4, 0.7], ['arrow', 6, 18, 0.7], ['bow', 1, 1, 0.3], ['emerald', 1, 5, 0.6], ['gold_ingot', 1, 4, 0.5], ['iron_ingot', 1, 5, 0.6], ['rifle_rounds', 8, 20, 0.35], ['leather', 1, 4, 0.5], ['diamond', 1, 1, 0.12]],
+  shrine: [['emerald', 2, 5, 0.7], ['sapling_cherry', 1, 3, 0.7], ['book', 1, 3, 0.5], ['swift_potion', 1, 2, 0.45], ['healing_potion', 1, 2, 0.45], ['gold_ingot', 2, 5, 0.6], ['diamond', 1, 2, 0.25], ['glowdust', 2, 5, 0.4]],
+  cottage: [['mushroom_red', 2, 6, 0.8], ['mushroom_brown', 2, 6, 0.8], ['glowdust', 2, 6, 0.6], ['healing_potion', 1, 2, 0.5], ['night_potion', 1, 2, 0.4], ['emerald', 1, 3, 0.5], ['book', 1, 2, 0.4], ['magic_wand', 1, 1, 0.12]],
+  dungeon: [['bone', 2, 6, 0.7], ['iron_ingot', 2, 6, 0.7], ['gold_ingot', 1, 5, 0.5], ['diamond', 1, 2, 0.3], ['emerald', 1, 4, 0.45], ['saddle', 1, 1, 0.3], ['arrow', 4, 14, 0.6], ['torch', 4, 12, 0.6], ['healing_potion', 1, 1, 0.3], ['iron_pickaxe', 1, 1, 0.2], ['niter', 2, 6, 0.3]],
+  sky: [['diamond', 3, 6, 1], ['emerald', 4, 9, 1], ['frostite_shard', 2, 6, 0.7], ['sunstone_shard', 2, 6, 0.7], ['magic_wand', 1, 1, 0.4], ['swift_potion', 1, 2, 0.6], ['propeller', 1, 1, 0.4], ['plane_engine', 1, 1, 0.4]],
 };
 
 export function rollLoot(table, inv) {

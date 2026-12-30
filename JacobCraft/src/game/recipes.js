@@ -265,7 +265,7 @@ const SMELT = {
   raw_copper: 'copper_ingot', raw_iron: 'iron_ingot', raw_gold: 'gold_ingot', raw_emberite: 'emberite_ingot',
   copper_ore: 'copper_ingot', iron_ore: 'iron_ingot', gold_ore: 'gold_ingot', emberite_ore: 'emberite_ingot',
   sand: 'glass', red_sand: 'glass', cobblestone: 'stone', stone: 'smooth_stone', clay_ball: 'brick', clay: 'baked_clay_orange',
-  raw_beef: 'steak', raw_pork: 'cooked_pork', raw_mutton: 'cooked_mutton', raw_chicken: 'cooked_chicken', raw_fish: 'cooked_fish', raw_venison: 'cooked_venison',
+  raw_beef: 'steak', raw_pork: 'cooked_pork', raw_mutton: 'cooked_mutton', raw_chicken: 'cooked_chicken', raw_fish: 'cooked_fish', raw_crab: 'cooked_crab', raw_venison: 'cooked_venison',
   stone_bricks: 'cracked_stone_bricks', darkstone: 'smooth_stone', ice: 'frost_ice', cactus: 'fern', basalt: 'polished_basalt',
   sunstone_ore: 'sunstone_shard', frostite_ore: 'frostite_shard', diamond_ore: 'diamond', emerald_ore: 'emerald', coal_ore: 'coal',
 };
