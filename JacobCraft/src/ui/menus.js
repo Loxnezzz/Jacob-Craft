@@ -72,6 +72,13 @@ export function makeLogo(texData, text = 'JACOB CRAFT') {
 }
 
 const WHATS_NEW = [
+  ['People to Meet', 'Seventeen characters live in castles, lighthouses, treehouses, airstrips, mineshafts and more. Right click to talk. Ask questions, do jobs for rewards and look at their shops. A yellow ! means they need help. They live in land you have not explored yet.'],
+  ['Shields', 'Six of them. The best ones freeze, burn, throw lightning or bounce arrows back. Put one in the shield slot and hold F, or right click with a sword. Block at the last moment and you take no damage at all.'],
+  ['Glasses', 'Craft sunglasses, heart glasses, star glasses and more. They go in the helmet slot, and some have a little power.'],
+  ['Night Vision Goggles', 'Wear them and press N. Dark caves turn bright and green.'],
+  ['Binoculars', 'Hold right click to look far away and scroll to zoom. They show what you are looking at and how far it is.'],
+  ['So Much Food', 'Pizza, burgers, sushi, ice cream, donuts, pies and lots more, plus a cake you can put down and share. Look under Food in the recipe book.'],
+  ['Bigger Start Screen', 'Bigger buttons and a much bigger title.'],
   ['Stormjaw, the Thunder King', 'A brand new giant. Beat the Thunder Drum under open sky, or type /kit to get one. When it charges up, shoot its glowing throat. Keep it far from your house!'],
   ['New Places', 'Castles, pirate ships, lighthouses, windmills, treehouses, jungle temples, igloos, pagodas, dungeons, islands in the sky and more, all with loot. They are in NEW worlds. Type /locate castle to find one.'],
   ['New Creatures', 'Eighteen of them: elephants, giraffes, bears, sharks, pirates, cursed knights and friends. Tame a fox with berries or a red panda with an apple.'],
@@ -143,14 +150,14 @@ export class Menus {
     btn(row2, 'How to Play', () => this.help(() => this.title()), 'ghost');
     btn(row2, "What's New", () => this.whatsNew(() => this.title()), 'ghost');
     const f = el('div', 'mfoot', m);
-    el('span', '', f, 'Jacob Craft · v1.0 “The Frontier Update”');
+    el('span', '', f, 'Jacob Craft · v1.1 “The Adventurer Update”');
     el('span', '', f, 'An original voxel adventure');
   }
 
   whatsNew(back) {
     const m = this.base(false);
     const d = el('div', 'dialog wide', m);
-    el('h2', '', d, "What's New — The Frontier Update");
+    el('h2', '', d, "What's New in 1.1: The Adventurer Update");
     const g = el('div', 'news', d);
     for (const [t, txt] of WHATS_NEW) { const c = el('div', 'item', g); el('b', '', c, t); el('p', '', c, txt); }
     const btns = el('div', 'btns', d);

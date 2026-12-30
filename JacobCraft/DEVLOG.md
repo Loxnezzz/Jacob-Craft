@@ -154,3 +154,14 @@
 - Creatures out of view are not drawn, and calm far ones update every second or third frame (`entities.js`, `e.owed`). Bosses, giants and planes always do.
 - `game.safeSpot` finds open ground near a point. New worlds and respawning use it, because the terrain height alone can sit over a cave.
 - Measured with Chromebook graphics, distance 5: 20 to 44 % less drawing time and 22 to 52 % fewer triangles in five places.
+
+## Phase 13: update 1.1, "The Adventurer Update" (2026-12)
+- `game/gearData.js` lists glasses, goggles, optics and shields; `game/gear.js` runs them (blocking, shield powers, zoom, night vision). Shapes are in
+  `gfx/eyewear.js` and `gfx/shieldModels.js`, item pictures in `gfx/gearArt.js`. The shield slot is `player.off`, saved next to the armour.
+- Night vision is `u_nv` in both renderers plus more exposure, so really dark places still show their shapes.
+- `mobs/npcs.js` holds the seventeen people: clothes, words, jobs (`need` items or `clear` enemies) and shops. `Villager` plays them when `data.role`
+  is set (`npcBrain`), and `ui/talk.js` is their window. Builders place them with `b.npc(role, x, y, z)`; `settleNPC` finds a free spot next to it.
+  They only appear in chunks that were never generated before. `/summon pilot` and the other role names also work.
+- Foods are appended at the end of `items.js` (item ids must never move). Cake is a block with slices.
+- Multiplayer sends the shield, the optic and blocking with the armour; `PROTO` is 2, so both players need the same version.
+- Start screen: bigger title and buttons that shrink only when the window is small.
