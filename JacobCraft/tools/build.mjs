@@ -17,7 +17,9 @@ const bundle = async (entry, extra = {}) => (await esbuild.build({
 
 // the background helpers that shape the land travel inside the page as text and are started from there
 const [gen, mesh] = await Promise.all([bundle('src/workers/genWorker.js'), bundle('src/workers/meshWorker.js')]);
-const main = await bundle('src/main.js', { define: { 'import.meta.url': '"about:blank"' }, banner: { js: `globalThis.__JC_WORKERS={gen:${JSON.stringify(gen)},mesh:${JSON.stringify(mesh)}};` } });
+const b64 = (p) => readFileSync(join(ROOT, p)).toString('base64');
+const title = { still: 'data:image/jpeg;base64,' + b64('assets/title.jpg'), film: b64('assets/title.webm') };
+const main = await bundle('src/main.js', { define: { 'import.meta.url': '"about:blank"' }, banner: { js: `globalThis.__JC_WORKERS={gen:${JSON.stringify(gen)},mesh:${JSON.stringify(mesh)}};globalThis.__JC_TITLE=${JSON.stringify(title)};` } });
 
 const font = (family, weight, file) => `@font-face{font-family:'${family}';font-weight:${weight};font-display:swap;src:url(data:font/woff2;base64,${readFileSync(join(MODS, file)).toString('base64')}) format('woff2')}`;
 const fonts = [

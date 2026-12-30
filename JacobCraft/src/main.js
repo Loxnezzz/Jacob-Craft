@@ -5,12 +5,11 @@ import { PrecipRenderer } from './gfx/precip.js';
 import { IconFactory } from './ui/icons.js';
 import { UI } from './ui/ui.js';
 import { Menus } from './ui/menus.js';
+import { Backdrop } from './ui/backdrop.js';
 import { Input } from './game/input.js';
 import { Audio } from './audio/audio.js';
 import { SaveDB } from './game/save.js';
 import { Game } from './game/game.js';
-import { World } from './world/world.js';
-import { computeSkyLighting } from './gfx/sky.js';
 import { hashString } from './core/noise.js';
 import { installExtensions } from './game/extensions.js';
 import { Multiplayer } from './ui/multiplayer.js';
@@ -89,8 +88,7 @@ class App {
     document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && this.settings.displayMode !== 'windowed' && this._wantFs) { /* user left fullscreen with Esc: keep their preference for next launch */ } });
     this.applySettings();
 
-    status('Shaping the world…');
-    this.startMenuWorld();
+    this.backdrop = new Backdrop(); this.backdrop.show(); this.mode = 'menu';
     this.menus.title();
     boot.remove();
     this.loop();
@@ -106,7 +104,6 @@ class App {
     if (this.renderer.quality !== S.quality) this.renderer.setQuality(S.quality);
     if ((this.renderer.userScale ?? 1) !== S.renderScale) { this.renderer.userScale = S.renderScale; this.renderer.resize(true); }
     if (this.game.world) this.game.world.renderDistance = S.renderDistance;
-    if (this.menuWorld) this.menuWorld.renderDistance = this.menuDistance();
     this.audio.setVolumes(S.master, S.music, S.sfx, S.ambient, S.steps, S.mobs);
     this.input.binds = Object.assign({}, DEFAULT_BINDS, S.binds || {});
     document.body.classList.toggle('hcCross', !!S.contrastCrosshair);
@@ -144,63 +141,6 @@ class App {
     }).catch(() => {});
   }
 
-  // ---------------- title panorama ----------------
-  menuDistance() { return Math.min(this.settings.renderDistance, this.settings.quality === 'lite' ? 4 : 7); }
-  startMenuWorld() {
-    const seed = hashString('jacobcraft-title-7');
-    this.menuWorld = new World(seed, { renderDistance: this.menuDistance(), ver: 2 });
-    this.menuWorld.events.onMesh = (c, d) => this.renderer.uploadChunk(c, d);
-    this.menuWorld.events.onUnload = (c) => this.renderer.deleteChunk(c);
-    const T = this.menuWorld.terrain;
-    let best = [0, 0], bh = 80, score = -1e9;
-    for (let i = 0; i < 400; i++) {
-      const x = (i % 20) * 32 - 320, z = Math.floor(i / 20) * 32 - 320;
-      const o = T.column(x, z, {});
-      if (![7, 8, 9, 11, 14, 18].includes(o.biome)) continue; // no jungle/ancient forest: their giant trees swallow the camera
-      // prefer moderately elevated spots overlooking lower land / water
-      const lower = T.column(x + 48, z + 48, {}).height;
-      const sc = (o.height - lower) - Math.abs(o.height - 82) * 0.5 + (o.biome === 10 ? 20 : 0);
-      if (sc > score) { score = sc; bh = o.height; best = [x, z]; }
-    }
-    this.menuCam = { x: best[0], z: best[1], y: bh + 18, t: 0 };
-    this.mode = 'menu';
-  }
-  stopMenuWorld() {
-    if (!this.menuWorld) return;
-    this.menuWorld.destroy();
-    for (const c of this.menuWorld.chunks.values()) this.renderer.deleteChunk(c);
-    this.menuWorld = null;
-  }
-
-  renderMenu(dt) {
-    const w = this.menuWorld;
-    if (!w) return;
-    const c = this.menuCam;
-    c.t += dt;
-    w.update(c.x, c.z, dt);
-    // never sit inside terrain or a tree crown: drift upward until the view is clear
-    for (let k = -1; k <= 2; k++) {
-      const id = w.getBlock(Math.floor(c.x), Math.floor(c.y + k), Math.floor(c.z));
-      if (id && id !== 0) { c.y += dt * 12; break; }
-    }
-    const yaw = c.t * 0.035;
-    const dayTime = 0.66;
-    const ang = (dayTime - 0.25) * Math.PI * 2;
-    const sd = [Math.cos(ang) * 0.94, Math.sin(ang), 0.34];
-    const l = Math.hypot(...sd); const sunDir = sd.map(v => v / l);
-    const moonDir = sunDir.map(v => -v);
-    if (!this._menuLight) this._menuLight = computeSkyLighting(sunDir, moonDir, { overcast: 0, rain: 0 });
-    this.renderer.render({
-      camPos: [c.x, c.y, c.z], yaw, pitch: -0.12, fov: 70 * Math.PI / 180, time: c.t, dt,
-      renderDist: w.renderDistance, chunks: w.chunks.values(), sunDir, moonDir, moonPhase: 0.2, light: this._menuLight,
-      blockColor: [1, 0.62, 0.3], fogDensity: 0.0022, fogHeight: 0.022, wetness: 0, flash: 0, wind: 0.4,
-      shadowsOn: this.settings.shadows, cloudsOn: this.settings.clouds, cloudCoverage: 0.45, cloudDensity: 1, cloudWind: [c.t * 0.003, c.t * 0.001],
-      overcast: 0, skyDarken: 1, grayTint: [0.8, 0.85, 0.9], ssrOn: this.settings.ssr, rain: 0, volumetricOn: this.settings.volumetric, volDensity: 0.003,
-      underwater: false, bloomStrength: 0.05, saturation: 1.1, grade: [1.04, 1, 0.97], vignette: 0.7,
-      glare: this.settings.glare === false ? 0 : 0.9, exposureBias: this.settings.brightness || 1,
-    });
-  }
-
   // ---------------- sessions ----------------
   async createWorld(name, seedText, gamemode) {
     if (!seedText) seedText = String(Math.floor(Math.random() * 2 ** 31));
@@ -212,14 +152,14 @@ class App {
 
   async playWorld(meta) {
     this.menus.loading('Generating terrain…');
-    this.stopMenuWorld();
+    this.backdrop.show(false);
     if (await this.enterWorld(meta, null) && this.hostNext) { this.hostNext = false; this.mp.host(); }
   }
   // play in a friend's world: say hello, then build it here from its seed and whatever has been changed since
   async joinWorld(net, me) {
     let h; try { h = await net.connect(me); } catch (e) { this.menus.message('Could not join', e.message, () => this.mp.title()); return; }
-    this.stopMenuWorld();
     this.menus.loading('Building terrain…');
+    this.backdrop.show(false);
     await this.enterWorld({ id: null, name: h.world, seed: h.seed >>> 0, ver: h.ver === 2 ? 2 : 1, seedText: String(h.seedText).slice(0, 60), gamemode: h.gamemode, player: h.player, spawn: h.spawn, dayTime: h.time && h.time.t, day: h.time && h.time.d }, net);
   }
   async enterWorld(meta, net) {
@@ -235,6 +175,7 @@ class App {
       return false;
     }
     this.menus.clear();
+    this.backdrop.hide();
     this.mode = 'game';
     this.ui.setHudVisible(true);
     this.applySettings();
@@ -255,7 +196,7 @@ class App {
     this.game.stopWorld();
     this.ui.setHudVisible(false);
     this.input.unlock();
-    this.startMenuWorld();
+    this.backdrop.show(); this.mode = 'menu';
   }
 
   pause() {
@@ -305,10 +246,7 @@ class App {
   frame(dt) {
     this.fpsAcc = (this.fpsAcc || 0) + dt; this.fpsN = (this.fpsN || 0) + 1;
     if (this.fpsAcc > 0.5) { this.fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0; }
-    if (this.mode === 'menu' || this.mode === 'loading') {
-      if (this.menuWorld) this.renderMenu(dt);
-      return;
-    }
+    if (this.mode === 'menu' || this.mode === 'loading') return;                                            // the backdrop looks after itself
     if (this.mode === 'game') {
       const g = this.game;
       g.update(dt);

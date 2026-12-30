@@ -2,7 +2,7 @@
 import { el } from './ui.js';
 import { TS } from '../gfx/texgen.js';
 import { texLayer } from '../world/blocks.js';
-import { openCustomizer } from './customize.js';
+import { openCustomizer, characterStand } from './customize.js';
 
 const SPLASHES = [
   'Now with weather!', 'Mammoth-sized!', 'Ray traced-ish!', 'Mind the Frost Wyrm!', 'Made of blocks!', 'Also try fishing!',
@@ -122,7 +122,8 @@ export class Menus {
     this.app.hostNext = false;
     btn(b, 'Multiplayer', () => this.app.mp.title());
     const row = el('div', 'brow', b);
-    btn(row, 'Customize Character', () => openCustomizer(this, () => this.title()));
+    btn(row, 'Customize Character', () => openCustomizer(this, () => this.title()), 'narrowOnly');
+    characterStand(this, m, () => this.title());
     btn(row, 'Settings', () => this.settings(() => this.title()));
     const row2 = el('div', 'brow', b);
     btn(row2, 'How to Play', () => this.help(() => this.title()), 'ghost');
@@ -346,7 +347,8 @@ export class Menus {
     if (net) el('p', 'mpGoesOn', d, 'The world keeps going while this menu is open.');
     el('button', 'btn', d, 'Back to Game').onclick = () => this.app.resume();
     el('button', 'btn', d, net ? `Players (${net.players.size + 1})` : 'Play With Friends').onclick = () => this.app.mp.hosting();
-    el('button', 'btn', d, 'Customize Character').onclick = () => openCustomizer(this, () => this.pause());
+    el('button', 'btn narrowOnly', d, 'Customize Character').onclick = () => openCustomizer(this, () => this.pause());
+    characterStand(this, m, () => this.pause());
     el('button', 'btn', d, 'Settings').onclick = () => this.settings(() => this.pause());
     el('button', 'btn', d, 'How to Play').onclick = () => this.help(() => this.pause());
     el('button', 'btn', d, net && net.client ? 'Leave Game' : 'Save & Quit to Title').onclick = () => this.app.quitToTitle();

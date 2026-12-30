@@ -291,7 +291,7 @@ body.gunHud #captions { bottom: 150px; }
 .czLeft { flex: 0 0 230px; display: flex; flex-direction: column; gap: 8px; }
 .czStage { position: relative; height: 320px; background: radial-gradient(ellipse at 50% 40%, #4a5a78 0%, #232a3a 60%, #141822 100%); border: 2px solid #555; cursor: grab; touch-action: none; }
 .czStage:active { cursor: grabbing; }
-.czStage canvas { width: 226px; height: 316px; display: block; }
+.czStage canvas { width: 226px; height: 316px; display: block; margin: 0 auto; }
 .czHint { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 16px; color: rgba(255, 255, 255, 0.55); pointer-events: none; }
 .dialog .czName { flex-direction: row; align-items: center; gap: 8px; }
 .dialog .czName input { flex: 1; min-width: 0; font-size: 20px; padding: 2px 6px; }
@@ -338,3 +338,43 @@ body.gunHud #captions { bottom: 150px; }
 .dialog.mp .mpStep { display: flex; flex-direction: column; gap: 6px; }
 .dialog.mp .mpNote { min-height: 22px; color: #ffcf80; }
 .mpGoesOn { margin: -6px 0 6px; font-size: 18px; color: #ccc; text-align: center; }
+
+/* the player beside the title screen and the pause menu */
+.standing { position: absolute; z-index: 1; right: max(14px, calc((50vw - 220px) / 2 - 135px)); bottom: 7vh; width: 270px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.standing canvas { width: 240px; height: min(360px, 56vh); object-fit: contain; cursor: grab; touch-action: none; filter: drop-shadow(0 10px 8px rgba(0, 0, 0, 0.45)); }
+.standing canvas:active { cursor: grabbing; }
+.standName { font: 20px var(--font-ui); color: #fff; background: rgba(0, 0, 0, 0.5); padding: 1px 12px 2px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.standing .btn { width: 100%; }
+.narrowOnly { display: none; }
+@media (max-width: 1010px) { .standing { display: none; } .narrowOnly { display: block; } }
+.czCell { position: relative; display: flex; }
+.czCell .czPreset { flex: 1; }
+.czPresets { grid-template-columns: repeat(5, 1fr); }
+.czPreset { padding: 5px 2px; min-height: 118px; justify-content: center; }
+.czPreset canvas { max-width: 100%; }
+.czAdd { color: #cfe8c0; border-style: dashed; gap: 2px; }
+.czAdd b { font: 34px var(--font-title); color: #9fe07a; }
+.czAdd span { line-height: 1.05; padding: 0 4px; }
+.czGone { position: absolute; top: 2px; right: 2px; width: 26px; height: 26px; line-height: 20px; font: 22px var(--font-ui); background: #5a2020; color: #fff; border: 2px solid #1c0a0a; cursor: pointer; padding: 0; }
+.czGone:hover { background: #a03030; }
+.czDrop { border: 3px dashed #6a7aa0; background: rgba(60, 80, 130, 0.18); padding: 12px 14px; text-align: center; }
+.czDrop b { font: 22px var(--font-ui); color: #ffe070; }
+.czDrop p { margin: 6px 0 8px; font-size: 18px; }
+.czDrop u { text-decoration: none; color: #bfe6a8; }
+.dropping .czDrop { border-color: #9fe07a; background: rgba(90, 170, 60, 0.3); }
+.dropping .dialog { outline: 4px dashed #9fe07a; outline-offset: -8px; }
+.czFit { display: flex; gap: 14px; align-items: flex-start; }
+.czFit canvas { max-width: 100%; touch-action: none; cursor: move; background: repeating-conic-gradient(#3a3f4c 0 25%, #2c303b 0 50%) 0 0 / 16px 16px; border: 2px solid #484856; }
+.czFitSide { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.czFitSide b { font: normal 20px var(--font-ui); color: #ffe070; }
+.czFitSide p { margin: 4px 0 0; font-size: 18px; }
+@media (max-width: 640px) { .czPresets { grid-template-columns: repeat(3, 1fr); } .czFit { flex-direction: column; } }
+
+/* the film behind the menus */
+#backdrop { position: fixed; inset: 0; background: #1c2a3a; overflow: hidden; }
+#backdrop img, #backdrop video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#backdrop video { opacity: 0; transition: opacity 0.6s; }
+#backdrop video.on { opacity: 1; }
+.czDrop.small { padding: 6px 10px; }
+.czDrop.small .btns { margin-top: 4px; }
+.standing .btn { font-size: 21px; white-space: nowrap; padding-left: 4px; padding-right: 4px; }
