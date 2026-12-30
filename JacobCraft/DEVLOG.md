@@ -147,3 +147,10 @@
   dawn. Fog reads the same table, so land and sky still meet.
 - Sound settings: footsteps and mobs have their own buses. Hands no longer poke through sleeves. Fast plane crashes explode.
 - Fixed: village roofs with gaps, windmill door onto a wall, buildings with chests nobody could reach (checked with a path-finder).
+- **Speed**: `mesher.js` sorts opaque faces of each 16-high slice into `DIR_GROUPS`; `renderer._drawFacing` leaves out groups that face away from the
+  camera, or from the sun in the lite shadow map. `fast` meshing (lite only) drops faces between touching leaves, and `lite.js` draws leaves solid.
+  Switching graphics rebuilds the chunks (`world.setFastLeaves`).
+- Sounds are rendered by `workers/soundWorker.js`; `audio.take` hands them over. Without workers it renders on the main thread as before.
+- Creatures out of view are not drawn, and calm far ones update every second or third frame (`entities.js`, `e.owed`). Bosses, giants and planes always do.
+- `game.safeSpot` finds open ground near a point. New worlds and respawning use it, because the terrain height alone can sit over a cave.
+- Measured with Chromebook graphics, distance 5: 20 to 44 % less drawing time and 22 to 52 % fewer triangles in five places.

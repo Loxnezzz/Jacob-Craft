@@ -78,6 +78,8 @@ const WHATS_NEW = [
   ['Skins', 'Thirty-two ready-made skins, or drop in a Minecraft skin or a picture of one. Your character stands on the title screen now.'],
   ['Dragons', 'Redrawn from horns to tail, in new colors.'],
   ['Emerald Armor', 'A full set with tools to match. Wear all of it for luckier mining.'],
+  ['Much Faster', 'Chromebook graphics draw about half as many shapes as before, and new sounds no longer make the game hitch. Turn it on in Settings, Video.'],
+  ['Safe Starts', 'New worlds always start you on open ground, and so does coming back to life.'],
   ['Sound Sliders', 'Footsteps are much quieter, and Settings, Audio has its own sliders for footsteps and mobs.'],
   ['Villages', 'Every house has a proper closed roof, and the paths are paved streets. Fixed in your old worlds too.'],
   ['Crash Landings', 'Hit the ground fast in a plane and it goes up like a pile of TNT.'],

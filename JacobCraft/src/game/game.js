@@ -126,8 +126,9 @@ export class Game {
     if (this.world !== w) throw new Error('left');
     // settle player on the ground for new worlds
     if (!meta.player) {
-      const top = this.surfaceAt(p.x, p.z);
-      p.y = top + 0.01;
+      const s = this.safeSpot(p.x, p.z);
+      if (s) { p.x = s[0] + 0.5; p.y = s[1] + 0.01; p.z = s[2] + 0.5; if (this.isNewWorld) this.spawn = s; }
+      else p.y = this.surfaceAt(p.x, p.z) + 0.01;
     }
     for (const e of this.pendingEntities) this.restoreEntity(e);
     this.pendingEntities = [];
@@ -188,6 +189,46 @@ export class Game {
     }
     void r;
     return [0, 90, 0];
+  }
+
+  // The nearest good place to stand: open ground at the height the land should have here, so no pit, cave mouth, tree top
+  // or roof, with room around you and no drop beside you. Only looks at land that has loaded.
+  safeSpot(x, z, R = 38) {
+    const w = this.world, T = w.terrain, X = Math.floor(x), Z = Math.floor(z), seen = new Map(), o = {};
+    const solid = (a, b, c) => { const id = w.getBlock(a, b, c); return !!id && (BLOCKS[id].solid || !!IS_LIQUID[id]); };
+    const ground = (a, c) => { // height of the soil, looking down through trees; -1 where there is none to stand on
+      const k = a + ',' + c; let h = seen.get(k); if (h !== undefined) return h;
+      h = -1;
+      if (w.isLoaded(a, c)) for (let y = Math.min(HEIGHT - 2, T.column(a, c, o).height + 40), n = 0; y > SEA - 2 && n < 60; y--, n++) {
+        const id = w.getBlock(a, y, c); if (!id) continue;
+        if (IS_LIQUID[id]) break;
+        const b = BLOCKS[id]; if (!b.solid || /_leaves$|_log$|vine/.test(b.name)) continue;
+        if (Math.abs(y - o.height) <= 3 && b.opaque && !/magma|cactus|ice$/.test(b.name)) h = y;
+        break;
+      }
+      seen.set(k, h); return h;
+    };
+    const good = (a, c) => {
+      const y = ground(a, c); if (y < 0) return null;
+      for (let k = 1; k <= 3; k++) if (solid(a, y + k, c) || w.getBlock(a, y + k, c) === B.fire) return null;
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const h = ground(a + i, c + j); if (h < 0 || Math.abs(h - y) > 2 || solid(a + i, y + 2, c + j)) return null; }
+      return [a, y + 1, c];
+    };
+    for (let r = 0; r <= R; r += r < 8 ? 1 : 2) for (let i = -r; i <= r; i += r < 8 ? 1 : 2) for (const [a, c] of [[i, -r], [i, r], [-r, i], [r, i]]) { const s = good(X + a, Z + c); if (s) return s; }
+    return null;
+  }
+  // after coming back to life, once the land around has loaded: is the place we were sent to still fit to stand in?
+  land() {
+    const p = this.player, w = this.world, s = this.spawn;
+    if (!s) { this.landing = false; return; }
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (!w.isLoaded(s[0] + i * 16, s[2] + j * 16)) { p.vx = p.vy = p.vz = 0; return; }
+    this.landing = false;
+    const at = (k) => { const id = w.getBlock(s[0], s[1] + k, s[2]); return id ? IS_LIQUID[id] ? 2 : BLOCKS[id].solid ? 1 : 0 : 0; };
+    let floor = 0; for (let k = -1; k >= -3 && !floor; k--) floor = at(k);
+    if (!at(0) && !at(1) && floor === 1) return;
+    const q = this.safeSpot(s[0], s[2]);
+    if (q) { this.spawn = q; p.x = q[0] + 0.5; p.y = q[1] + 0.01; p.z = q[2] + 0.5; } else p.y = Math.max(s[1], this.surfaceAt(s[0], s[2]));
+    p.vy = 0; p.fallDist = 0;
   }
 
   surfaceAt(x, z) {
@@ -355,7 +396,7 @@ export class Game {
     let s = this.spawn || this.findSpawn();
     if (this.world.getBlock(s[0], s[1] - 1, s[2]) !== B.bed && this.spawn && this.spawn.bed) s = this.findSpawn();
     p.respawn([s[0] + 0.5, s[1], s[2] + 0.5]);
-    if (this.world.isLoaded(s[0], s[2])) p.y = Math.max(s[1], this.surfaceAt(s[0], s[2]));
+    this.spawn = s; this.landing = true; this.land();
     this.hurtFlash = 0;
   }
   onLightning(x, y, z, dist) {
@@ -478,6 +519,7 @@ export class Game {
     if (this.state === 'paused' && !this.net) return; // the world goes on for the others
 
     this.time += dt;
+    if (this.landing) this.land();
     // ---- time of day
     if (!this.sleeping) {
       const prev = this.dayTime;

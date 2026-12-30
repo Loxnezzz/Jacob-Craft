@@ -75,7 +75,7 @@ class Flutterer extends Mob {
       this.stateT = 0.8 + Math.random() * 1.8;
       const gy = g.surfaceAt(this.x, this.z);
       this.goal = [this.x + (Math.random() - 0.5) * 7, this.z + (Math.random() - 0.5) * 7, gy + 0.8 + Math.random() * 2.4];
-      if ((this.kind === 'butterfly') !== !!g.isDay && Math.random() < 0.3) this.dead = true; // the other shift takes over
+      if (!this.persistent && (this.kind === 'butterfly') !== !!g.isDay && Math.random() < 0.3) this.dead = true; // the other shift takes over
     }
     const dx = this.goal[0] - this.x, dz = this.goal[1] - this.z, l = Math.hypot(dx, dz) || 1;
     this.mx = dx / l; this.mz = dz / l; this.wantSpeed = this.def.speed;
