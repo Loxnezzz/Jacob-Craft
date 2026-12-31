@@ -769,7 +769,7 @@ export class UI {
     const g = this.g;
     if (this.chatOpen) return;
     if (!this.screen) return;
-    if (e.code === 'Escape' || (e.code === g.input.binds.inventory && this.screen !== 'pause' && this.screen !== 'settings' && !g.input.textFocus)) {
+    if (e.code === 'Escape' || (this.screen === 'journal' && e.code === g.input.binds.journal && !g.input.textFocus) || (e.code === g.input.binds.inventory && this.screen !== 'pause' && this.screen !== 'settings' && this.screen !== 'ending' && !g.input.textFocus)) {
       e.preventDefault();
       if (this.screen === 'pause') { this.closeScreen(); return; }
       this.closeScreen();

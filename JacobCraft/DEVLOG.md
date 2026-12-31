@@ -165,3 +165,14 @@
 - Foods are appended at the end of `items.js` (item ids must never move). Cake is a block with slices.
 - Multiplayer sends the shield, the optic and blocking with the armour; `PROTO` is 2, so both players need the same version.
 - Start screen: bigger title and buttons that shrink only when the window is small.
+
+## Phase 14: update 1.2, "The Journal Update" (2026-12)
+- `game/story.js` is only data: chapters, the 67 goals (`after` draws the web, `do` lists the tasks, `get` the rewards), the old tale, creature lore and places.
+- `game/journal.js` keeps the progress in `player.journey` (saved with the player, cleaned by `cleanJournal` on load) and checks open goals once a second.
+  The rest of the game reports through hooks such as `game.onCraft`, `onEaten`, `onMet` and `onTamed`. A goal that is done stays done.
+  Looking for the nearest place is spread over many frames, because searching all at once took over 100 ms.
+- `ui/journal.js` is the book: Web, List, Story, Creatures, Places, Notes. `gfx/sketch.js` draws the creatures from their models.
+- `game/finale.js`: the Keystone on a Runic Altar, the ending, and the dragon egg. A hatchling is small and grows for eight minutes (`Dragon.grow`), faster with treats.
+- In single player the world waits while the journal is open, and its picture is not drawn again. With friends the world goes on.
+- The story, the creature drawings and the idea of the ending come from the older `Jacob-Craft-update-3` version of the game.
+- The big text at the start of a new world is gone; one chat line names the keys instead.

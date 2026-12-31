@@ -18,7 +18,7 @@ import { PerfKeeper, suggestGraphics } from './game/perf.js';
 
 const DEFAULT_SETTINGS = {
   renderDistance: 8, quality: 'high', fov: 75, sensitivity: 1, invertY: false,
-  master: 0.8, music: 0.45, sfx: 1, ambient: 0.8, steps: 0.35, mobs: 1, showFps: true, coords: false, clouds: true, shadows: true, volumetric: true, ssr: true, viewBob: true, blood: true,
+  master: 0.8, music: 0.45, sfx: 1, ambient: 0.8, steps: 0.35, mobs: 1, showFps: true, coords: false, journalNote: true, clouds: true, shadows: true, volumetric: true, ssr: true, viewBob: true, blood: true,
   displayMode: 'windowed', uiScale: 'auto', renderScale: 1, brightness: 1, glare: true, autoPerf: true, perfSet: 0,
   difficulty: 'normal', tooltips: true, autosave: true,
   shake: 1, flashes: true, hurtTilt: true, captions: false, contrastCrosshair: false, binds: null,
@@ -252,8 +252,10 @@ class App {
     if (this.mode === 'game') {
       const g = this.game;
       g.update(dt);
-      if (!(g.net && document.hidden)) g.render(dt);
-      if (g.state === 'playing') this.perf.frame(this.rawDt);
+      // nothing moves behind the open journal, so the picture of the world is not drawn again: easy on small computers
+      const still = !g.net && (this.ui.screen === 'journal' || this.ui.screen === 'ending'); this.stillN = still ? (this.stillN || 0) + 1 : 0;
+      if (!(g.net && document.hidden) && this.stillN < 3) g.render(dt);
+      if (g.state === 'playing' && !still) this.perf.frame(this.rawDt);
       this.ui.updateHUD(dt);
       if (g.net) g.net.labels();
       this.ui.setFPS(`${Math.round(this.fps || 0)} fps`, this.settings.showFps);

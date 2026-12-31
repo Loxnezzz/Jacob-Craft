@@ -236,7 +236,7 @@ export class Mob extends Entity {
       if (Math.random() < def.tame.chance || charmed(player)) {
         this.tamed = true; this.owner = 'player'; this.persistent = true; this.angryT = 0; this.target = null;
         g.particles.hearts(this.x, this.y + this.h, this.z);
-        g.ui.chat(`You tamed a ${def.name}!`, '#7f7');
+        g.ui.chat(`You tamed a ${def.name}!`, '#7f7'); g.onTamed && g.onTamed(this.kind);
       } else g.particles.smoke(this.x, this.y + this.h, this.z, 4, 0.7);
       return true;
     }
@@ -731,7 +731,7 @@ export class Mob extends Entity {
       mat4.rotateX(W, W, -front * k);
       mat4.rotateZ(W, W, -side * k);
     }
-    const s = (this.baby ? 0.55 : 1) * (this.def.scale || 1) / 16;
+    const s = (this.baby ? this.babyScale || 0.55 : 1) * (this.def.scale || 1) / 16;
     mat4.scale(W, W, s, s, s);
     if (this.baby && m.index.head !== undefined) { /* big-headed babies */ }
     const l = this.game.world.getLight(Math.floor(this.x), Math.floor(this.y + this.h * 0.6), Math.floor(this.z));

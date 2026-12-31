@@ -506,7 +506,7 @@ function tradeRows(game, v, list, trades) {
         game.giveItem(I[give[0]], give[1]);
         game.audio.play('pickup');
         v.game.particles.sparkle(v.x, v.y + 2, v.z, [0.4, 1, 0.5], 6);
-        p.xp += 1;
+        p.xp += 1; game.onTrade && game.onTrade();
         render();
       };
     }
@@ -520,6 +520,7 @@ export function installVillagerUI(game) {
   ui.openVillager = (v) => {
     if (v.data && NPCS[v.data.role]) { openTalk(game, v, tradeRows); return; }
     v.talking = true;
+    if (v.kind === 'wizard' && game.onMet) game.onMet('wizard');
     const p = game.player;
     game.audio.mob('hmm', v);
     ui.openScreen('villager', (root) => {
@@ -542,7 +543,7 @@ export function installVillagerUI(game) {
         btn.onclick = () => {
           for (const [n, c] of q.need) p.inventory.remove(I[n], c);
           for (const [n, c] of q.reward) game.giveItem(I[n], c);
-          v.data.quest = (v.data.quest || 0) + 1;
+          v.data.quest = (v.data.quest || 0) + 1; game.onJobDone && game.onJobDone();
           game.audio.play('levelup');
           game.particles.sparkle(v.x, v.y + 2, v.z, [0.8, 0.7, 1], 20);
           ui.toast('Quest complete', escapeHtml(q.done));

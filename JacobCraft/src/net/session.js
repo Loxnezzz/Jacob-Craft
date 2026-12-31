@@ -4,6 +4,7 @@
 //
 // Messages are small arrays, [kind, ...]. Whatever arrives is checked before use, and one bad message can do no more than
 // be ignored: a friend's computer is trusted to play, not to be well behaved.
+import { popEgg } from '../game/finale.js';
 import { PETS } from '../mobs/mobs.js';
 import { beat, b64, unb64, rid } from './links.js';
 import { RemotePlayer, packPlayer, describe, describeShot, makeCopy, makeShot, readState, writeState, follow, glide, num, int, str, okPos, okStack, plain, r2 } from './remote.js';
@@ -185,6 +186,7 @@ export class HostSession extends Session {
     this.wrap(g, 'gainXP', (f) => (n) => { if (this.ctx) this.ctx.tell(['xp', n]); else f(n); });
     this.wrap(g, 'onPickup', (f) => (id, n) => { if (!this.ctx) f(id, n); });
     this.wrap(g, 'onMobKilled', (f) => (m) => { if (this.ctx) this.ctx.tell(['killed', m.kind]); else f(m); });
+    this.wrap(g, 'onTamed', (f) => (k) => { if (this.ctx) this.ctx.tell(['tamed', k]); else f(k); });
     this.wrap(g, 'hitMarker', (f) => (k) => { if (!this.ctx) f(k); else if (k === 'kill') this.ctx.tell(['mark']); });
     this.wrap(g, 'hurtFX', (f) => (e, n, src = {}) => { f(e, n, src); const d = src.dir || (src.entity ? [e.x - src.entity.x, 0, e.z - src.entity.z] : [0, 0, 0]); this.near(['hfx', e.id, r2(n), d.map(r2)], e.x, e.y, e.z, 48, this.ctx && src.entity === this.ctx ? this.ctx.peer : null, true); });
     this.wrap(g, 'grantBlessing', (f) => (kind) => { this.as(me, () => f(kind)); this.cast(['bless', kind]); });
@@ -381,7 +383,7 @@ export class HostSession extends Session {
     else if (d.t === 'xp') e = new XPOrb(g, d.x, d.y, d.z, int(d.n, 1, 1, 50));
     else if (d.t === 'tnt') { e = this.quietly(() => new PrimedTNT(g, d.x, d.y, d.z, num(d.fuse, 4, 0.05, 20))); e.vx = v[0]; e.vy = v[1]; e.vz = v[2]; }
     else if (d.t === 'mob' && Object.prototype.hasOwnProperty.call(MOBS, d.k)) { const c = plain(d); c.home = d.home; if (g.entities.count(q => q.type === 'mob') < 260) { const b = g.mobs.instantiate(c); if (b) { b.persistent = !!d.p && !b.isBoss; if (d.p && b.tamed) b.ownerGid = rp.gid; } } return; }
-    else if (d.t === 'boat' || d.t === 'plane') { g.restoreSpecial(plain(d)); return; }
+    else if (d.t === 'boat' || d.t === 'plane' || d.t === 'dragon_egg') { g.restoreSpecial(plain(d)); return; }
     if (e) g.entities.add(e);
   }
 
@@ -469,7 +471,7 @@ export class HostSession extends Session {
     const q = p.rp, add = [], rows = [], here = new Set(), R = slow ? 0.8 : 1;
     for (const e of this.g.entities.list) {
       if (e.dead || e._ghost || e === p.ride) continue;
-      const base = e.type === 'mob' ? (e.def.giant ? 230 : e.isBoss || e.kind === 'dragon' ? 150 : 80) : e.type === 'plane' ? 180 : e.type === 'boat' ? 90 : e.type === 'item' || e.type === 'xp' ? 44 : e.type === 'tnt' ? 70 : 0;
+      const base = e.type === 'mob' ? (e.def.giant ? 230 : e.isBoss || e.kind === 'dragon' ? 150 : 80) : e.type === 'plane' ? 180 : e.type === 'boat' ? 90 : e.type === 'item' || e.type === 'xp' ? 44 : e.type === 'tnt' || e.type === 'dragon_egg' ? 70 : 0;
       if (!base) continue;
       const k = p.known.get(e.id), d = Math.hypot(e.x - q.x, e.z - q.z);
       if (d > base * R + (k ? 10 : 0)) continue;
@@ -580,7 +582,7 @@ export class ClientSession extends Session {
 
   // ---- things you make appear: the host makes the real one
   added(e, add) {
-    if (e._copy || e._ghost || this.localRide || ['decor', 'seat', 'falling', 'player'].includes(e.type)) return add(e);
+    if (e._copy || e._ghost || this.localRide || ['decor', 'seat', 'falling', 'player', 'ritual'].includes(e.type)) return add(e);
     if (['projectile', 'spear', 'rocket', 'fx'].includes(e.type)) { const r = add(e), d = describeShot(e); if (d) this.send(['shot', d]); return r; }
     if (e.isBoss) this.g.bossAlive.delete('free:' + e.id);
     Promise.resolve().then(() => { // wait until whoever made it has finished setting it up
@@ -690,6 +692,8 @@ const fire = e.fireT || 0, root = e.staggerT >= 1.6 ? 1 : 0, msg = { type: src.t
       case 'killed': if (MOBS[m[1]]) g.onMobKilled({ def: MOBS[m[1]], kind: m[1], x: p.x, y: p.y, z: p.z }); break;
       case 'shake': g.camShake = Math.max(g.camShake || 0, num(m[1], 0, 0, 1)); break;
       case 'mark': if (g.hitMarker) g.hitMarker('kill'); break;
+      case 'tamed': if (typeof m[1] === 'string' && MOBS[m[1]] && g.onTamed) g.onTamed(m[1]); break;
+      case 'hatched': if (okPos(m.slice(1, 4))) { popEgg(g, m[1], m[2], m[3]); g.onHatched && g.onHatched(); } break;
       case 'bless': g.grantBlessing(str(m[1], 40)); break;
       case 'intro': if (MOBS[m[1]] && g.bossIntro) g.bossIntro({ def: MOBS[m[1]], kind: m[1] }); break;
       case 'fell': if (MOBS[m[1]]) { g.ui.toast('Boss defeated!', esc(MOBS[m[1]].name) + ' has fallen.'); g.ui.subtitle('Victory!', esc(MOBS[m[1]].name) + ' defeated', 4); g.audio.play('victory'); } break;

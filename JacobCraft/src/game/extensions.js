@@ -19,6 +19,7 @@ import { installPlayerModel } from './playerModel.js';
 import { installMilestones } from './milestones.js';
 import { Boat } from './boats.js';
 import { installPlanes } from './planes.js';
+import { installJournal } from './journal.js';
 import { rollLoot } from './loot.js';
 import { locateStructures, villagerName } from '../world/structures.js';
 import { RNG } from '../core/noise.js';
@@ -338,4 +339,5 @@ export function installExtensions(game) {
   installFirearms(game);
   installKaiju(game);
   installPlanes(game);
+  installJournal(game);
 }

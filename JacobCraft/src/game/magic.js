@@ -312,7 +312,7 @@ export function installMagic(game) {
           b.addEventListener('mousedown', (e) => {
             e.stopPropagation();
             if (!ok || (!p.creative && lv < cost)) { game.audio.play('click'); return; }
-            item.ench = merged; inv.slots[1] = null;
+            item.ench = merged; inv.slots[1] = null; game.onEnchanted && game.onEnchanted();
             if (!p.creative) p.xp = Math.max(0, p.xp - (xpForLevel(lv) - xpForLevel(lv - cost)));
             game.audio.play('enchant'); inv.changed(); render();
           });
@@ -334,7 +334,7 @@ export function installMagic(game) {
               const cur = inv.slots[1]; if (cur) { cur.count -= o.dust; if (cur.count <= 0) inv.slots[1] = null; }
               p.xp = Math.max(0, p.xp - (xpForLevel(lv) - xpForLevel(Math.max(0, lv - (i + 1)))));
             }
-            game.enchantSeed = (Math.random() * 1e9) | 0;
+            game.enchantSeed = (Math.random() * 1e9) | 0; game.onEnchanted && game.onEnchanted();
             game.audio.play('enchant');
             for (let k = 0; k < 24; k++) game.particles.add({ x: x + 0.5 + (Math.random() - 0.5) * 3, y: y + 1.5 + Math.random(), z: z + 0.5 + (Math.random() - 0.5) * 3, vx: 0, vy: -0.6, vz: 0, size: 0.08, r: 0.4, g: 0.9, b: 1, a: 1, a0: 1, fade: true, layer: -2, life: 1.2, emis: 3, add: true });
             inv.changed(); render();

@@ -111,7 +111,7 @@ item('warden_heart', 'Heartwood Core', { art: 'core', pal: 'elder', rare: true }
 item('titan_shard', 'Titan Sandstone Shard', { art: 'shard', pal: 'sand', rare: true });
 item('wyrm_scale', 'Frost Wyrm Scale', { art: 'scale', pal: 'frostite', rare: true });
 item('behemoth_horn', 'Behemoth Horn', { art: 'tusk', pal: 'emberite', rare: true });
-item('dragon_egg', 'Dragon Egg', { art: 'egg', rare: true, stack: 1 });
+item('dragon_egg', 'Dragon Egg', { art: 'egg', rare: true, stack: 1, special: true, desc: 'Warm, and it knocks. Put it on the ground and stay close until it hatches.' });
 item('magic_wand', 'Apprentice Wand', { art: 'wand', stack: 1, tool: { type: 'wand', dur: 200 } });
 item('frost_staff', 'Frost Staff', { art: 'staff', pal: 'frostite', stack: 1, tool: { type: 'wand', dur: 400, spell: 'frost' } });
 item('ember_staff', 'Ember Staff', { art: 'staff', pal: 'emberite', stack: 1, tool: { type: 'wand', dur: 400, spell: 'fire' } });
@@ -240,6 +240,7 @@ for (const [kind, label, c1, c2] of [
 // ---- appended for 1.1 (keep order!) ----
 for (const [name, label, food, extra] of FOODS) item(name, label, { art: name, ...(food ? { food } : {}), ...extra });
 for (const [name, label, extra] of GEAR) item(name, label, { art: name, ...extra });
+item('worldheart_keystone', 'Worldheart Keystone', { art: 'keystone', rare: true, glow: true, stack: 1, special: true, desc: 'Five colours, one heartbeat. Free all five great beasts, then use it on a Runic Altar under open sky.' });
 
 export const NUM_ITEMS = nid;
 export function itemByName(n) { return byName[n]; }

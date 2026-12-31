@@ -22,7 +22,7 @@ function portraitParts(model) {
 
 export function openTalk(game, v, tradeRows) {
   const ui = game.ui, p = game.player, D = v.data, R = NPCS[D.role], pitch = 0.9 + (D.look % 40) / 100 + (D.gender ? 0.25 : 0);
-  v.talking = true;
+  v.talking = true; game.onMet && game.onMet(D.role);
   game.audio.mob('hmm', v, pitch);
   ui.openScreen('villager', (root) => {
     const panel = el('div', 'panel talk', root), top = el('div', 'talk-top', panel);
@@ -84,7 +84,7 @@ export function openTalk(game, v, tradeRows) {
       b.onclick = () => {
         if (q.need) for (const [n, c] of q.need) p.inventory.remove(I[n], c);
         for (const [n, c] of q.reward) game.giveItem(I[n], c);
-        D.quest = (D.quest || 0) + 1; p.xp += 10;
+        D.quest = (D.quest || 0) + 1; p.xp += 10; game.onJobDone && game.onJobDone();
         game.audio.play('levelup'); game.particles.hearts(v.x, v.y + 1.8, v.z);
         ui.toast('Job done!', escapeHtml(q.reward.map(([n, c]) => (c > 1 ? c + ' ' : '') + ITEMS[I[n]].label).join(', ')));
         say(q.done); showJob(); if (shop.childNodes.length) openShop();

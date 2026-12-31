@@ -138,8 +138,7 @@ export class Game {
     this.lightCache = null;
     this.precip.updateHeightmap(w, p.x, p.z, 0, true);
     if (this.isNewWorld) {
-      this.ui.subtitle('Jacob Craft', 'Explore · Mine · Craft · Build · Fight · Discover', 4);
-      this.ui.chat('Welcome to Jacob Craft! Press E for inventory & recipes, T for chat, /help for commands.', '#ffe070');
+      this.ui.chat('Welcome! Press J for your journal, E for your things and recipes, T for chat.', '#ffe070');
     }
     this.isNewWorld = false;
     if (guest) guest.ready();
@@ -508,6 +507,7 @@ export class Game {
       else if (input.mouse.wheel) { p.selected = (p.selected + (input.mouse.wheel > 0 ? 1 : -1) + 9) % 9; }
       for (let i = 1; i <= 9; i++) if (input.keyPressed('Digit' + i)) p.selected = i - 1;
       if (input.was('inventory')) { ui.openInventory(); input.unlock(); }
+      else if (input.was('journal') && performance.now() - (ui.journalShut || 0) > 200) ui.openJournal();
       if (input.was('drop')) {
         const s = p.held();
         if (s) { const n = input.key('ControlLeft') ? s.count : 1; this.dropFromPlayer(Object.assign({ id: s.id, count: n, dmg: s.dmg }, stackExtra(s) || {})); s.count -= n; if (s.count <= 0) p.inventory.set(p.selected, null); else p.inventory.changed(); }
@@ -519,7 +519,7 @@ export class Game {
     if (input.was('debug')) ui.showDebug = !ui.showDebug;
     if (input.was('hideHud')) { this.hideHud = !this.hideHud; ui.setHudVisible(!this.hideHud); }
 
-    if (this.state === 'paused' && !this.net) return; // the world goes on for the others
+    if ((this.state === 'paused' || ui.screen === 'journal' || ui.screen === 'ending') && !this.net) return; // nobody bothers you while you read; with friends the world goes on
 
     this.time += dt;
     if (this.landing) this.land();

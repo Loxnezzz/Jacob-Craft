@@ -157,7 +157,7 @@ export class Interaction {
   finishEating(held) {
     const g = this.game, p = g.player;
     const it = ITEMS[held.id];
-    if (it.food) p.eat(held.id);
+    if (it.food) { p.eat(held.id); g.onEaten && g.onEaten(held.id); }
     if (it.heal) p.heal(it.heal);
     for (const k of it.cure || []) delete p.effects[k];
     for (const k in it.fx) p.effects[k] = Math.max(p.effects[k] || 0, it.fx[k]);
@@ -293,6 +293,7 @@ export class Interaction {
   useRight(t, held, sneaking) {
     const g = this.game, p = g.player, w = g.world;
     const it = held ? ITEMS[held.id] : null;
+    if (it && it.special && g.useSpecial && g.useSpecial(t, held, it)) { p.swing = 1; this._lastUseWasInteract = true; return; }
     // entity interaction
     if (t && t.type === 'entity' && t.e.interact) {
       if (t.e.interact(p, held)) { p.swing = 1; this._lastUseWasInteract = true; return; }
@@ -400,7 +401,7 @@ export class Interaction {
       p.food = Math.min(20, p.food + 3); p.saturation = Math.min(p.food, p.saturation + 2);
       const n = (t.meta & 7) + 1;
       w.setBlock(t.x, t.y, t.z, n >= bd.slices ? 0 : B.cake, n >= bd.slices ? 0 : n);
-      g.particles.blockBreak(t.x, t.y, t.z, B.cake); g.audio && g.audio.play('eat'); p.swing = 1; this.useCooldown = 0.45;
+      g.onEaten && g.onEaten(I.cake); g.particles.blockBreak(t.x, t.y, t.z, B.cake); g.audio && g.audio.play('eat'); p.swing = 1; this.useCooldown = 0.45;
       return true;
     }
     void p;

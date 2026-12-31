@@ -99,7 +99,7 @@ export class Gear {
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), x = p.x + fx * 0.8, y = p.eyeY - 0.25, z = p.z + fz * 0.8;
     g.audio.play(perfect ? 'shield_perfect' : 'shield_block', null, sh.guard < 1 ? 0.8 : 1);
     g.particles.sparkle(x, y, z, perfect ? [1, 0.9, 0.4] : [0.9, 0.95, 1], perfect ? 16 : 6);
-    if (perfect) g.ui.actionText('Perfect block!', 1.1);
+    if (perfect) { g.ui.actionText('Perfect block!', 1.1); g.onPerfectBlock && g.onPerfectBlock(); }
     if (!perfect && !p.creative) {
       s.dmg = (s.dmg || 0) + 1 + Math.floor(amount / 3);
       if (s.dmg >= sh.dur) { p.off.set(0, null); g.audio.play('break_tool'); g.particles.sparkle(x, y, z, [0.8, 0.8, 0.8], 14); g.ui.actionText('Your shield broke!', 2); }

@@ -72,6 +72,8 @@ export function makeLogo(texData, text = 'JACOB CRAFT') {
 }
 
 const WHATS_NEW = [
+  ['Your Journal', 'Press J. A big web of 67 goals tells the story of the five old hearts and shows you what you could do next, with rewards to claim. Go in any order you like, or follow the list. It also draws the creatures you meet, remembers the places you find and has room for your own notes.'],
+  ['An Ending', 'Free all five great beasts, build the Worldheart Keystone and use it on a Runic Altar. What you get at the end is worth looking after.'],
   ['People to Meet', 'Seventeen characters live in castles, lighthouses, treehouses, airstrips, mineshafts and more. Right click to talk. Ask questions, do jobs for rewards and look at their shops. A yellow ! means they need help. They live in land you have not explored yet.'],
   ['Shields', 'Six of them. The best ones freeze, burn, throw lightning or bounce arrows back. Put one in the shield slot and hold F, or right click with a sword. Block at the last moment and you take no damage at all.'],
   ['Glasses', 'Craft sunglasses, heart glasses, star glasses and more. They go in the helmet slot, and some have a little power.'],
@@ -150,14 +152,14 @@ export class Menus {
     btn(row2, 'How to Play', () => this.help(() => this.title()), 'ghost');
     btn(row2, "What's New", () => this.whatsNew(() => this.title()), 'ghost');
     const f = el('div', 'mfoot', m);
-    el('span', '', f, 'Jacob Craft · v1.1 “The Adventurer Update”');
+    el('span', '', f, 'Jacob Craft · v1.2 “The Journal Update”');
     el('span', '', f, 'An original voxel adventure');
   }
 
   whatsNew(back) {
     const m = this.base(false);
     const d = el('div', 'dialog wide', m);
-    el('h2', '', d, "What's New in 1.1: The Adventurer Update");
+    el('h2', '', d, "What's New in 1.2: The Journal Update");
     const g = el('div', 'news', d);
     for (const [t, txt] of WHATS_NEW) { const c = el('div', 'item', g); el('b', '', c, t); el('p', '', c, txt); }
     const btns = el('div', 'btns', d);
@@ -287,7 +289,7 @@ export class Menus {
       range('Mouse Sensitivity', 'sensitivity', 0.2, 3, 0.05, pct);
       toggle('Invert Mouse', 'invertY');
       const kb = el('div', 'keybinds', d);
-      const NAMES = { forward: 'Walk Forward', back: 'Walk Backward', left: 'Strafe Left', right: 'Strafe Right', jump: 'Jump / Swim', sneak: 'Sneak', sprint: 'Sprint', inventory: 'Inventory', drop: 'Drop Item', reload: 'Reload Gun', aim: 'Aim (hold)', block: 'Shield Up (hold)', nightVision: 'Night Vision On/Off', chat: 'Chat', command: 'Command', perspective: 'Camera View', hideHud: 'Hide HUD', debug: 'Debug Info' };
+      const NAMES = { forward: 'Walk Forward', back: 'Walk Backward', left: 'Strafe Left', right: 'Strafe Right', jump: 'Jump / Swim', sneak: 'Sneak', sprint: 'Sprint', inventory: 'Inventory', drop: 'Drop Item', reload: 'Reload Gun', aim: 'Aim (hold)', block: 'Shield Up (hold)', nightVision: 'Night Vision On/Off', journal: 'Journal', chat: 'Chat', command: 'Command', perspective: 'Camera View', hideHud: 'Hide HUD', debug: 'Debug Info' };
       const binds = this.app.input.binds;
       const pretty = (c) => c.replace(/^Key/, '').replace(/^Digit/, '').replace('ControlLeft', 'L-Ctrl').replace('ShiftLeft', 'L-Shift').replace('Space', 'Space');
       for (const k in NAMES) {
@@ -311,6 +313,7 @@ export class Menus {
       choice('Difficulty', 'difficulty', [['peaceful', 'Peaceful'], ['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]);
       toggle('Impact Effects (stylized blood)', 'blood');
       toggle('Show Coordinates', 'coords');
+      toggle('Journal Note on Screen', 'journalNote');
       toggle('Item Tooltips', 'tooltips');
       toggle('Auto-save every 2 min', 'autosave');
     } else {
@@ -334,6 +337,7 @@ export class Menus {
 <p><b>Left click</b> mine / attack (hold to break blocks)</p>
 <p><b>Right click</b> place blocks, use items, open doors & chests, eat (hold)</p>
 <p><b>1–9 / wheel</b> hotbar · <b>E</b> inventory & recipe book · <b>Q</b> drop</p>
+<p><b>J</b> your journal: the story, a web of goals with rewards, creatures, places and notes. Follow a goal and an arrow shows the way</p>
 <p><b>T</b> chat · <b>/</b> commands · <b>F3</b> debug · <b>F5</b> camera · <b>F1</b> hide HUD · <b>Esc</b> pause</p>
 <p><b>Creative:</b> double-tap Space to fly, middle-click to pick blocks</p>
 <p><b>Getting started:</b> punch a tree for logs → craft planks & sticks → a crafting table → wooden pickaxe → stone tools. Build a shelter before your first night!</p>
@@ -371,6 +375,7 @@ export class Menus {
     el('h2', '', d, net ? 'Menu' : 'Game Paused').style.cssText = 'font:28px Silkscreen,monospace;text-align:center;margin:0 0 10px;text-shadow:2px 2px 0 #000';
     if (net) el('p', 'mpGoesOn', d, 'The world keeps going while this menu is open.');
     el('button', 'btn', d, 'Back to Game').onclick = () => this.app.resume();
+    el('button', 'btn', d, 'Journal').onclick = () => { this.clear(); this.app.game.state = 'playing'; this.app.ui.openJournal(); };
     el('button', 'btn', d, net ? `Players (${net.players.size + 1})` : 'Play With Friends').onclick = () => this.app.mp.hosting();
     el('button', 'btn narrowOnly', d, 'Customize Character').onclick = () => openCustomizer(this, () => this.pause());
     characterStand(this, m, () => this.pause());

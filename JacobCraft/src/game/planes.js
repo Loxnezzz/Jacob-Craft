@@ -232,6 +232,7 @@ export class Plane extends Entity {
   fireball(force) {
     const g = this.game, p = this.rider, { x, z } = this, y = this.y + 0.8;
     this.wreck();
+    if ((p || this.pilot) === g.player && g.onPlaneCrash) g.onPlaneCrash();
     if (p && !p.creative) p.damage((force - 6) * 0.7, 'plane');
     const k = Math.min(1, (force - FAST) / 22);
     g.explode(x, y, z, 5.5 + k * 2.5, { source: this, fire: true, mobMul: 1.5 });
@@ -317,7 +318,7 @@ export class Plane extends Entity {
   mount(player) {
     const g = this.game;
     if (this.rider || player.riding) return;
-    this.rider = player; player.riding = this; player.yaw = this.yaw; player.pitch = 0; player.chute = false; this.bailT = -0.4;
+    this.rider = this.pilot = player; player.riding = this; player.yaw = this.yaw; player.pitch = 0; player.chute = false; this.bailT = -0.4;
     g.thirdPersonBeforeRide = g.thirdPerson; if (!g.thirdPerson) g.thirdPerson = 1;
     // climbing back in while airborne (after loading a save)
     if (this.age < 3 && this.y - g.mobs.groundAt(this.x, this.z) > 3) { this.spd = this.pd.top * 0.7; this.throttle = 0.8; }

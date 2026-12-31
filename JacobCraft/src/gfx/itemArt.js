@@ -258,6 +258,16 @@ const ART = {
       return null;
     });
   },
+  keystone(s) {
+    // a cut stone that holds the five colours of the great beasts
+    const cols = ['#e8dcc0', '#5ad06a', '#f0b040', '#8ad0ff', '#ff6a2a'];
+    for (let y = 1; y < 16; y++) for (let x = 2; x < 15; x++) {
+      const dy = Math.abs(y - 8.5), dx = Math.abs(x - 8.5), e = dx + dy * 0.85;
+      if (e > 7) continue;
+      const k = Math.floor((Math.atan2(y - 8.5, x - 8.5) + Math.PI) / (Math.PI * 2) * 5) % 5;
+      s.set(x, y, e > 5.8 ? '#3a3046' : Math.hypot(x - 8.5, y - 8.5) < 1.8 ? '#ffffff' : cols[k]);
+    }
+  },
   tide_horn(s) {
     // a spiral conch: widening coils with a coral-pink mouth
     const sh = PAL.gill, k = ['#7a2a44', '#b8486a', '#e87a96', '#ffb4c4'];

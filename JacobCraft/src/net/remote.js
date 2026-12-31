@@ -1,5 +1,6 @@
 // What one computer shows of things that live on another: the other players, and copies of the creatures, items and
 // vehicles the host is running. Copies only glide between the positions they are sent; they never think for themselves.
+import { DragonEgg } from '../game/finale.js';
 import { ITEMS, maxStack } from '../game/items.js';
 import { cloneStack, stackExtra } from '../game/inventory.js';
 import { Entity, ItemEntity, FallingBlock } from '../game/entities.js';
@@ -64,7 +65,7 @@ export function glide(e, dt) {
 // ---------------------------------------------------------------- what is sent about a creature or thing
 const KEYS = ['hp', 'maxHp', 'hurtT', 'deathT', 'grazeT', 'rearing', 'swipe', 'chargePose', 'slamPose', 'slamArm', 'throwPose', 'jawOpen', 'brace', 'spin', 'gulp', 'rooted', 'dormant', 'awake', 'stunT', 'enraged',
   'riseT', 'leaveT', 'charge', 'groundY', 'lureHp', 'flying', 'flapAmt', 'pitch', 'roll', 'breathing', 'breathingWild', 'angryT', 'fireT', 'sitting', 'sheared', 'saddled', 'tamed', 'sleeping', 'working',
-  'talking', 'waveT', 'staggerT', 'onGround', 'baby', 'headYaw', 'headPitch', 'trust', 'broken', 'gear', 'fuse', 'sink'];
+  'talking', 'waveT', 'staggerT', 'onGround', 'baby', 'headYaw', 'headPitch', 'trust', 'broken', 'gear', 'fuse', 'sink', 'growT'];
 // numbers that count down by themselves only matter while they are above zero, and roughly
 const COARSE = new Set(['angryT', 'stunT', 'fireT', 'waveT', 'grazeT', 'staggerT', 'fuse', 'groundY']);
 const REST = { deathT: -1 };
@@ -73,6 +74,7 @@ export function readState(e) {
   for (const k of KEYS) {
     let v = e[k];
     if (v === undefined || v === null || typeof v === 'object') continue;
+    if (k === 'growT') v = e.baby && e.fit ? Math.ceil(v / 10) * 10 : 0; // only dragons change size as they grow
     if (typeof v === 'number') v = COARSE.has(k) ? Math.round(v * 5) / 5 : r2(v); else if (v === true) v = 1; else if (v === false) v = 0; else continue;
     if (v === (REST[k] ?? 0)) continue;
     (o || (o = {}))[k] = v;
@@ -100,6 +102,7 @@ export function writeState(e, o) {
   if (o.n !== undefined && e.type === 'item') e.stack.count = int(o.n, 1, 1, 6400);
   if (e._copy) e.rider = o.ridden ? OTHER : null;
   if (remodel && e.setModel) e.setModel();
+  if (e.fit) e.fit();
 }
 const OTHER = { other: true, dead: false, x: 0, y: 0, z: 0 }; // stands for "somebody else is riding this"
 
@@ -109,7 +112,7 @@ export function describe(e) {
   if (e.type === 'item') return { t: 'item', s: cloneStack(e.stack), label: e.label || undefined };
   if (e.type === 'xp') return { t: 'xp', v: e.value };
   if (e.type === 'tnt') return { t: 'tnt', fuse: e.fuse };
-  if (e.type === 'boat' || e.type === 'plane') return e.serialize();
+  if (e.type === 'boat' || e.type === 'plane' || e.type === 'dragon_egg') return e.serialize();
   return null;
 }
 
@@ -146,6 +149,7 @@ export function makeCopy(net, id, d, x, y, z, yaw) {
     e.hurt = (amount, src = {}) => net.hitCopy(e, amount, src);
     if (d.t === 'boat') e.interact = () => (e.rider ? false : (net.askRide(e), true)); else e.mount = () => { net.askRide(e); };
   }
+  else if (d.t === 'dragon_egg') { e = new DragonEgg(g, x, y, z, num(d.hatch, 60, 0, 60)); e.update = function (dt) { this.age += dt; if (this.hatch > 0.5) this.hatch -= dt; this.twinkle(dt); }; }
   if (!e) return null;
   e._copy = true; e._id = id; e.persistent = false;
   e.x = x; e.y = y; e.z = z; e.yaw = yaw;

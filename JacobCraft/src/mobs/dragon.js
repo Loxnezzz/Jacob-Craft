@@ -16,6 +16,7 @@ MOBS.dragon = Object.assign({}, MOBS.horse, {
 const TRUST_FRIEND = 3, TRUST_TAME = 6;
 const SEAT = 3.72; // how high the rider sits above its feet
 
+const GROW = 480; // seconds from the egg to a full grown dragon
 export class Dragon extends Mob {
   constructor(game, kind, x, y, z, opts = {}) {
     super(game, kind, x, y, z, Object.assign({ persistent: true }, opts));
@@ -37,7 +38,17 @@ export class Dragon extends Mob {
     this.setModel();
   }
   setModel() { this.model = dragonLook(this.col ?? 1); }
-  get name() { return this.tamed ? 'Your Dragon' : 'Wild Dragon'; }
+  get name() { return this.baby ? 'Dragon Hatchling' : this.tamed ? 'Your Dragon' : 'Wild Dragon'; }
+  // a hatchling is as small as a dog and grows a little every second, until it is big enough to carry somebody
+  get babyScale() { return 0.2 + 0.5 * (1 - Math.max(0, Math.min(1, this.growT / GROW))); }
+  fit() { const k = this.baby ? this.babyScale : 1; this.hw = this.def.size[0] / 2 * k; this.h = this.def.size[1] * k; }
+  grow(dt) {
+    if (!this.baby) return;
+    this.growT -= dt;
+    const up = this.growT <= 0; if (up) this.baby = false;
+    this.fit();
+    if (up) { this.game.ui.toast('Your dragon is all grown up!', 'Put a saddle on it and fly.'); this.game.audio.play('levelup'); this.game.particles.hearts(this.x, this.y + this.h, this.z); }
+  }
   extraData() { return { col: this.col, trust: this.trust, tamed: this.tamed, saddled: this.saddled, roost: this.roost, flying: this.flying }; }
   loadExtra(d) { this.col = d.col ?? 0; this.setModel(); Object.assign(this, { trust: d.trust || 0, tamed: !!d.tamed, saddled: !!d.saddled, roost: d.roost || this.roost, flying: d.flying ?? true }); }
 
@@ -73,12 +84,14 @@ export class Dragon extends Mob {
           g.ui.toast('Dragon tamed!', 'Put a saddle on your dragon to ride it.');
           g.ui.subtitle('A bond is forged', 'The dragon is yours', 4);
           for (let i = 0; i < 30; i++) g.particles.sparkle(this.x, this.y + Math.random() * 4, this.z, [1, 0.8, 0.4], 1);
-          g.audio.play('levelup');
+          g.audio.play('levelup'); g.onTamed && g.onTamed('dragon');
         } else if (this.trust < TRUST_FRIEND) g.ui.chat(`The dragon eyes the treat warily... (${this.trust}/${TRUST_TAME})`, '#fd9');
         else g.ui.chat(`The dragon nuzzles your hand. (${this.trust}/${TRUST_TAME})`, '#fd9');
       } else g.particles.hearts(this.x, this.y + this.h * 1.2, this.z);
+      if (this.baby) { this.growT = Math.max(1, this.growT - 60); g.ui.actionText(`Your hatchling grows! About ${Math.ceil(this.growT / 60)} min to go`, 1.6); }
       return true;
     }
+    if (this.baby) { g.ui.chat(it && it.name === 'saddle' ? 'Your dragon is still too small to carry you.' : 'Your hatchling chirps happily. Dragonfruit Treats help it grow.', '#ccc'); return true; }
     if (this.tamed && !this.saddled && it && it.name === 'saddle') {
       this.saddled = true; g.interaction.consumeHeld(); g.audio.play('craft'); g.ui.chat('Saddled! Right-click to ride. Space to rise, Shift to descend, W to fly, attack to breathe fire.', '#9cf');
       return true;
@@ -196,6 +209,7 @@ export class Dragon extends Mob {
       this.flapT += dt * (this.flying ? 7 : 2) * (0.5 + this.flapAmt);
       return;
     }
+    this.grow(dt);
     const g = this.game, p = g.player;
     this.age += dt;
     if (this.hurtT > 0) this.hurtT -= dt;

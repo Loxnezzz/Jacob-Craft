@@ -387,7 +387,7 @@ export class Player {
       x: this.x, y: this.y, z: this.z, yaw: this.yaw, pitch: this.pitch,
       health: this.health, food: this.food, saturation: this.saturation, air: this.air,
       inventory: this.inventory.toJSON(), armor: this.armor.toJSON(), off: this.off.toJSON(), nvOff: this.nvOff ? 1 : 0, selected: this.selected,
-      gamemode: this.gamemode, spawn: this.spawn, flying: this.flying, xp: this.xp, effects: this.effects, blessings: this.blessings || [],
+      gamemode: this.gamemode, spawn: this.spawn, flying: this.flying, xp: this.xp, effects: this.effects, blessings: this.blessings || [], journey: this.journey,
       riding: this.riding && this.riding.persistent === true ? { kind: this.riding.kind || this.riding.type, x: this.riding.x, y: this.riding.y, z: this.riding.z } : null,
     };
   }
@@ -402,7 +402,7 @@ export class Player {
     this.flying = !!d.flying;
     this.xp = d.xp || 0;
     this.effects = d.effects || {};
-    this.blessings = d.blessings || [];
+    this.blessings = d.blessings || []; this.journey = d.journey;
     this.maxHealth = 20 + (this.blessings.includes('woolly_mammoth') ? 4 : 0);
     if (this.health <= 0) this.health = 20;
     // the mount is restored with its chunk a moment later; hold the player in place until it can be remounted
