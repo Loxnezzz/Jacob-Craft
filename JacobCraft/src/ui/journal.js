@@ -105,7 +105,9 @@ export function openJournal(game, page) {
         v.x = Math.max(keep - W * k, Math.min(w - keep, v.x)); v.y = Math.max(keep - H * k, Math.min(h - keep, v.y));
         map.style.transform = `translate(${v.x}px,${v.y}px) scale(${k})`; map.classList.toggle('far', k < 0.62); last.view = v;
       };
-      const centre = (q, k = v ? v.k : 1) => { v = { k, x: view.clientWidth / 2 - px(q.x) * k, y: view.clientHeight / 2 - py(q.y) * k }; place(); };
+      // in the middle, but without showing a lot of empty paper past the edge of the web
+      const edge = (at, size, room) => (size > room ? Math.max(room - size, Math.min(0, at)) : (room - size) / 2);
+      const centre = (q, k = v ? v.k : 1) => { v = { k, x: edge(view.clientWidth / 2 - px(q.x) * k, W * k, view.clientWidth), y: edge(view.clientHeight / 2 - py(q.y) * k, H * k, view.clientHeight) }; place(); };
       const zoom = (f, cx = view.clientWidth / 2, cy = view.clientHeight / 2) => { const k = Math.max(0.3, Math.min(1.5, v.k * f)), r = k / v.k; v = { k, x: cx - (cx - v.x) * r, y: cy - (cy - v.y) * r }; place(); };
       const pick = (q, move) => { sel = q; last.sel = q.id; draw(); if (move) centre(q); };
       const draw = () => {
